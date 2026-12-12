@@ -329,6 +329,172 @@
     .accounts-tools { gap: 8px; }
     .year-card dd { font-size: 17px; }
   }
+  /* 下月收付与计划核对 */
+  .app-main .panel.plan-check { padding-block: 4px; overflow-wrap: anywhere; }
+  .finance-app .plan-preview { grid-column: 1 / -1; padding-block: 16px; overflow-wrap: anywhere; }
+  .plan-row, .plan-heading, .plan-open, .plan-notes { display: flex; align-items: center; gap: 12px; }
+  .plan-row { justify-content: space-between; gap: 24px; }
+  .plan-heading { flex: none; }
+  .plan-heading span { background: #e6f4ee; color: #116653; display: grid; place-items: center; border-radius: 13px; width: 44px; height: 44px; }
+  .plan-heading p, .plan-row dt, .plan-notes { color: #577168; font-size: 13px; }
+  .plan-row dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; flex: 1; max-width: 650px; }
+  .plan-row dl > div { padding-left: clamp(16px,3vw,44px); border-left: 1px solid #e3ebe5; }
+  .plan-row dd { font-size: 21px; font-weight: 620; margin-top: 2px; }
+  .plan-open, .plan-edit { font-size: 14px; font-weight: 600; color: #106450; border-radius: 11px; min-height: 44px; padding: 0 14px; gap: 6px; background: #eff7f3; }
+  .plan-open, .plan-edit { flex-shrink: 0; }
+  .plan-edit { font-size: 13px; padding: 0 8px; }
+  .plan-edit:hover, .plan-open:hover { background: #dcefe5; }
+  .plan-notes { flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; border-top: 1px solid var(--ui-line); padding-top: 10px; }
+  .plan-notes button { text-align: left; color: #106450; font-weight: 500; padding-block: 5px; }
+  .plan-notes .plan-urgent { color: #934a10; background: #fff5e3; border-radius: 7px; padding-inline: 8px; }
+  @media(max-width: 860px) {
+    .plan-row { display: grid; grid-template-columns: 1fr auto; gap: 14px 6px; }
+    .plan-open { grid-column: 2; grid-row: 1; padding-inline: 10px; font-size: 13px; }
+    .plan-row dl, .plan-row > p { grid-column: 1 / -1; max-width: none; gap: 6px; }
+    .plan-heading { gap: 8px; }
+    .plan-heading span { width: 37px; height: 37px; }
+    .plan-row dd { font-size: clamp(15px,4.6vw,20px); }
+    .plan-row dl > div { padding-left: 0; border: 0; }
+    .plan-row dl > div:nth-child(2) { text-align: center; }
+    .plan-row dl > div:last-child { text-align: right; }
+    .plan-row dl.plan-large { display: block; }
+    .plan-row dl.plan-large > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .plan-row dl.plan-large dt { flex: none; }
+    .plan-row dl.plan-large dd { text-align: right; }
+    .plan-notes { gap: 2px 12px; }
+  }
+  .plan-editor .pe-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .plan-editor :is(input,select) { width:100%; min-width:0; max-width:100%; padding:8px 10px; border-radius:10px; border:1px solid #d5e0db; font-size:14px; background-color:white; }
+  .plan-editor .pe-add { display:inline-flex; align-items:center; gap:5px; font-size:14px; font-weight:550; color:var(--ui-accent); }
+  .plan-editor .pe-row { display:grid; gap:8px; padding:10px; border-radius:12px; background:#f3f7f5; }
+  @media (max-width: 420px) {
+    .finance-app .plan-editor .ui-dialog-body, .finance-app .plan-editor .ui-dialog-footer { padding:14px; }
+    .plan-editor .pe-grid { gap:10px; }
+    .plan-editor :is(input,select) { padding-inline:6px; }
+    .plan-editor .pe-grid > div:has(input[type=date]) { grid-column:1/-1; }
+  }
+  /* 收付日历 */
+  .plan-calendar { max-width: 720px; --pc-out: #e6a14e; --pc-in: #239778; }
+  .pc-heading, .pc-month, .pc-item { display: flex; align-items: center; gap: 9px; }
+  .pc-heading { flex-shrink: 0; border-bottom: 1px solid var(--ui-line); padding: 8px 14px 8px 20px; }
+  .pc-heading > svg, .pc-heading button { color: var(--ui-accent); }
+  .pc-heading button { min-width: 44px; padding: 0 7px; border-radius: 12px; font-weight: 550; display: grid; place-items: center; }
+  .pc-heading button:hover, .pc-item:hover, .pc-bars button:hover { background: #f3f8f6; }
+  .pc-heading button:last-child { background: #f3f6f5; color: #35544c; border-radius: 50%; }
+  .plan-calendar .range-switch { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.65fr; }
+  .plan-calendar .range-switch button { padding: 0 2px; }
+  .pc-overview { color: var(--ui-muted); font-size: 13px; margin-top: 20px; }
+  .pc-overview dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+  .pc-overview dt { display: flex; align-items: center; gap: 6px; }
+  .pc-overview dl > div:not(:last-child) dt::before { content: ''; width: 9px; height: 9px; flex: none; border-radius: 3px; background: var(--pc-out); }
+  .pc-overview dl > div:nth-child(2) dt::before, .pc-bars i:nth-child(2) { background: var(--pc-in); }
+  .pc-overview dd { color: var(--ui-ink); font-size: clamp(16px,4.4vw,25px); font-weight: 620; margin-top: 3px; }
+  .pc-overview dl > div:nth-child(2) dd { color: var(--ui-accent); }
+  .pc-bars { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 6px 2px; margin-top: 14px; }
+  .pc-bars button { border-radius: 10px; padding: 9px 3px 6px; font-size: 13px; color: var(--ui-muted); }
+  .pc-bars button[aria-pressed=true] { background: #e7f4ed; color: #105544; box-shadow: inset 0 0 0 1px #77b09d; font-weight: 650; }
+  .pc-bars span { display: flex; align-items: end; justify-content: center; gap: 3px; height: 88px; border-bottom: 1px solid #dfeae5; margin-bottom: 4px; }
+  .pc-bars i { width: min(35%,19px); background: var(--pc-out); border-radius: 4px 4px 0 0; }
+  .pc-high { color: #905214; font-size: 13px; margin-top: 9px; }
+  .pc-month { margin-top: 18px; border-top: 1px solid var(--ui-line); padding-top: 16px; justify-content: space-between; font-size: 16px; }
+  .pc-sub, .pc-month span { display: block; font-size: 13px; color: var(--ui-muted); margin-top: 2px; }
+  .pc-peak { background: #edf7f2; color: #155d4b; border-radius: 10px; padding: 11px 13px; margin: 11px 0 7px; }
+  .pc-peak.unknown { color: #845314; background: #fff6e8; }
+  .pc-item { width: 100%; text-align: left; padding-block: 13px; }
+  .pc-item + .pc-item { border-top: 1px solid var(--ui-line); }
+  .pc-date { flex: 0 0 42px; text-align: center; background: #f0f5f2; color: #49675f; padding: 7px 0; border-radius: 8px; font-size: 13px; }
+  .pc-item strong { margin-left: auto; text-align: right; max-width: 43%; font-size: 15px; font-weight: 600; flex: none; }
+  .pc-item svg { color: var(--ui-muted); }
+  @media(max-width: 660px) {
+    .finance-app .plan-calendar .ui-dialog-body { padding: 14px; }
+    .pc-heading { padding: 6px 10px 6px 15px; gap: 6px; }
+    .pc-bars { grid-template-columns: repeat(6,minmax(0,1fr)); }
+    .pc-bars span { height: 54px; }
+    .pc-item { gap: 6px; }
+    .pc-overview dl.pc-large { display: block; }
+    .pc-overview dl.pc-large > div { display: flex; align-items: center; gap: 10px; }
+    .pc-overview dl.pc-large dt { flex: none; }
+    .pc-overview dl.pc-large dd { margin-left: auto; text-align: right; }
+  }
+  .pc-bars.pc-quarter { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  @media(max-width: 365px) {
+    .account-list > div:has(.plan-edit) { flex-direction: column; align-items: stretch; }
+    .account-list > div:has(.plan-edit) > div:last-child { justify-content: flex-end; }
+    .account-list .plan-edit { margin-right: auto; }
+    .pc-overview dd { font-size: 14px; }
+    .pc-bars { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .plan-calendar .range-switch { grid-template-columns: 1fr 1fr; }
+  }
+  /* 现金流预测 */
+  .cf-entry, .cf-entry > span, .cf-between, .cf-end, .cf-link { display: flex; align-items: center; gap: 10px; }
+  .cf-entry { padding: 10px 12px; text-align: left; width: 100%; margin-top: 10px; background: #edf6f1; color: #155e4c; border-radius: 12px; }
+  .cf-entry:hover { filter: brightness(.98); }
+  .cf-entry > span { flex: 1; gap: 14px; }
+  .cf-entry strong { flex: none; font-size: 14px; }
+  .cf-entry small { font-size: 13px; }
+  .cf-entry.cf-warn, .cf-dialog .cf-alert { background: #fff3e1; color: #91440e; }
+  .cf-dialog { max-width: 760px; }
+  .cf-dialog .range-switch button { flex: 1; font-size: 14px; }
+  .cf-sub, .cf-inputs p { color: #587067; font-size: 13px; margin-top: 8px; line-height: 1.55; }
+  .cf-dialog .cf-inputs { margin-top: 10px; border-block: 1px solid var(--ui-line); }
+  .cf-inputs[open] { padding-bottom: 12px; }
+  .cf-inputs summary { font-size: 14px; font-weight: 600; }
+  .cf-inputs summary span { float: right; color: #106450; font-size: 13px; }
+  .cf-inputs > div { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .cf-inputs label { font-size: 13px; font-weight: 500; }
+  .cf-inputs input { background: #fff; padding: 8px 10px; width: 100%; font-size: 16px; border-radius: 10px; border: 1px solid #cddcd5; display: block; margin-top: 6px; min-height: 44px; }
+  .cf-advice, .cf-alert, .cf-info { border-radius: 14px; padding: 14px 16px; margin-top: 14px; background: #eaf5ee; color: #135a46; font-size: 14px; line-height: 1.55; }
+  .cf-advice p { font-size: 13px; margin-top: 3px; }
+  .cf-advice strong { font-weight: 650; font-size: 20px; letter-spacing: -.015em; }
+  .cf-dialog .cf-advice summary { font-weight: 600; color: inherit; }
+  .cf-advice li { font-size: 13px; padding-block: 2px; }
+  .cf-section { margin-top: 20px; }
+  .cf-dialog h4 { font-size: 16px; font-weight: 650; }
+  .cf-between { font-size: 13px; justify-content: space-between; flex-wrap: wrap; row-gap: 3px; }
+  .cf-between > span { color: #4a6058; }
+  .cf-between:first-child > b { font-size: 15px; }
+  .cf-info { background: #f5f8f6; color: var(--ui-ink); padding-bottom: 4px; }
+  .cf-info .cf-between + .cf-between, .cf-info p { margin-top: 6px; }
+  .cf-info p { font-size: 13px; color: #537067; }
+  .cf-info dl { margin-top: 12px; padding-block: 12px; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; border-block: 1px solid var(--ui-line); }
+  .cf-info dt { font-size: 13px; color: #586d67; }
+  .cf-info dd { font-weight: 600; font-size: 16px; }
+  .cf-link { color: #106450; font-weight: 600; font-size: 13px; gap: 6px; }
+  .cf-debt-bars { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 3px; margin-top: 9px; }
+  .cf-debt-bars button { font-size: 13px; color: #586d67; border-radius: 8px; padding: 9px 3px 5px; }
+  .cf-debt-bars button:hover, .cf-end:hover { background: #f1f7f3; }
+  .cf-debt-bars button[aria-pressed=true] { background: #e3f2eb; box-shadow: inset 0 0 0 1px #89bcab; color: #105544; font-weight: 650; }
+  .cf-debt-bars span { display: flex; justify-content: center; align-items: flex-end; height: 66px; margin-bottom: 4px; border-bottom: 1px solid #dfeae5; }
+  .cf-debt-bars i { width: 56%; max-width: 26px; background: #e5a450; border-radius: 4px 4px 0 0; }
+  .cf-end { width: 100%; text-align: left; margin-top: 8px; padding-block: 6px; font-size: 14px; border-top: 1px solid var(--ui-line); }
+  .cf-end svg { margin-left: auto; }
+  @media(max-width: 660px) {
+    .cf-entry > span { display: grid; gap: 1px; }
+    .finance-app .cf-dialog .ui-dialog-body { padding: 14px; }
+    .cf-info dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .cf-advice, .cf-alert, .cf-info { padding-inline: 12px; }
+    .cf-debt-bars { grid-template-columns: repeat(6,minmax(0,1fr)); }
+    .cf-debt-bars span { height: 46px; }
+    .cf-advice strong { font-size: 18px; }
+  }
+  @media(max-width: 360px) {
+    .cf-inputs > div { grid-template-columns: minmax(0,1fr); }
+    .cf-inputs summary span { float: none; display: block; }
+    .cf-debt-bars { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  }
+  .cash-trend { margin-top: 12px; min-width: 0; color: #4a6058; }
+  .ct-legend, .ct-legend span { display: flex; align-items: center; gap: 6px; }
+  .ct-legend { flex-wrap: wrap; column-gap: 16px; font-size: 13px; margin-bottom: 8px; }
+  .ct-legend span::before { content: ''; width: 16px; border-top: 3px solid #106451; }
+  .ct-legend span:nth-child(2)::before { border-top: 2px dashed #cd8029; }
+  .ct-legend small { margin-left: auto; font-size: 12px; color: var(--ui-muted); }
+  .ct-plot { position: relative; font-size: 12px; }
+  .ct-plot svg { display: block; }
+  .ct-targets { display: flex; position: absolute; inset: 0 0 0 auto; }
+  .ct-targets button { flex: 1 1 0; min-width: 0; border-radius: 6px; }
+  .ct-targets button:hover { background: #1064510a; }
+  .finance-app .ct-targets button:focus-visible { outline-offset: -2px; }
+
 </style>
 </head>
 <body class="bg-slate-100">
@@ -815,7 +981,7 @@ function markLaterMonthsForReview(meta, month, records, monthStatus) {
 function cleanAccountMeta(meta, id, draftOnly = false) {
   return Object.fromEntries(Object.entries(meta).map(([month, item]) => {
     const next = { ...item };
-    (draftOnly ? ['pendingAmountDrafts', 'pendingAmountOriginals'] : ['pendingAmountDrafts', 'pendingAmountOriginals', 'changeReasons']).forEach((field) => {
+    (draftOnly ? ['pendingAmountDrafts', 'pendingAmountOriginals'] : ['pendingAmountDrafts', 'pendingAmountOriginals', 'changeReasons', 'planAmounts']).forEach((field) => {
       if (next[field]) { next[field] = { ...next[field] }; delete next[field][id]; }
     });
     if (!draftOnly) ['inheritedBalanceIds', 'reviewedBalanceIds', 'initialFlowIds', 'reviewedFlowIds'].forEach((field) => {
@@ -826,6 +992,209 @@ function cleanAccountMeta(meta, id, draftOnly = false) {
 }
 
 const validMonth = (value) => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+
+// 收付计划按本地自然月展开。实际账本仅在月结录入或明确确认后更新。
+const planMoney = (value) => '¥' + value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+const planCents = (value) => Math.round(value * 100);
+const planTotal = (items) => items.reduce((sum, item) => sum + planCents(item.amount), 0) / 100;
+const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+
+function validPlanDate(value) {
+  return typeof value === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
+
+function planDueDate(plan, month) {
+  const offset = monthIndexFromKey(month) - monthIndexFromKey(plan.start);
+  if (offset < 0 || (plan.interval ? offset % plan.interval !== 0 : offset !== 0)) return '';
+  const [year, index] = month.split('-').map(Number);
+  const day = Math.min(Number(plan.start.slice(-2)), new Date(Date.UTC(year, index, 0)).getUTCDate());
+  const due = month + '-' + String(day).padStart(2, '0');
+  return plan.end && due > plan.end ? '' : due;
+}
+
+function validPlanAmount(value) {
+  return typeof value === 'number' && value > 0 && Number.isSafeInteger(planCents(value)) && planCents(value) / 100 === value;
+}
+
+// 原固定支出可能已预填到草稿，改计划时保留实录并提示核实这笔钱。
+function reviewConvertedFixed(meta, month, id, accounts) {
+  const previous = meta[month] || {};
+  const initial = previous.initialFlowIds ?? (previous.inheritedBalanceIds ? accounts.filter(isTrackedFlowAccount).map(a => a.id) : []);
+  return { ...meta, [month]: { ...previous,
+    initialFlowIds: [...new Set([...initial, id])],
+    reviewedFlowIds: (previous.reviewedFlowIds || []).filter(key => key !== id),
+  } };
+}
+
+function planError(plan, accountType, accounts) {
+  if (!plan || !['income', 'expense'].includes(accountType)) return '仅收入和支出账户可设置计划。';
+  if (!validPlanDate(plan.start)) return '请填写有效的首次收付日期。';
+  if (plan.end !== '' && (!validPlanDate(plan.end) || plan.end < plan.start || !plan.interval)) return '请检查结束日期，不能早于首次收付日。';
+  if (!Number.isInteger(plan.interval) || plan.interval < 0 || plan.interval > 120) return '请选择一次性或间隔 1 至 120 个月。';
+  if (!validPlanAmount(plan.amount)) return '每期金额须大于 0，最多保留两位小数。';
+  if (![0, 1, 3, 7, 14].includes(plan.reminderDays)) return '请选择有效的提前提醒时间。';
+  if (plan.debtId !== '' && (accountType !== 'expense' || !accounts.some(a => a.type === 'liability' && a.id === plan.debtId))) return '关联的负债账户无效。';
+  if (!Array.isArray(plan.changes) || !Array.isArray(plan.extras)) return '请检查调整和额外收付列表。';
+  const seen = new Set();
+  for (const change of plan.changes) {
+    if (!validMonth(change?.month) || !plan.interval || !planDueDate(plan, change.month)) return '调整月份须在计划周期内，且该月有常规收付。';
+    if (seen.has(change.month)) return '同一月份只能调整一次常规金额。';
+    seen.add(change.month);
+    if (!['once','future'].includes(change.scope) || !(validPlanAmount(change.amount) || (change.amount === 0 && change.scope === 'once'))) return '调整金额须大于 0，最多两位小数。仅本期填 0 可跳过。';
+  }
+  const extraCents = new Map();
+  for (const extra of plan.extras) {
+    if (!validPlanDate(extra?.date) || extra.date < plan.start || (plan.end && extra.date > plan.end) || (!plan.interval && extra.date !== plan.start)) return '额外收付日期须在计划起止日内。';
+    if (!validPlanAmount(extra.amount) || typeof extra.label !== 'string') return '请检查额外收付说明及金额。金额须大于 0，最多两位小数。';
+    const month = extra.date.slice(0, 7);
+    extraCents.set(month, (extraCents.get(month) || 0) + planCents(extra.amount));
+  }
+  for (const [month, cents] of extraCents) {
+    const total = cents + planCents(regularPayment(plan, month)?.amount || 0);
+    if (!Number.isSafeInteger(total) || planCents(total / 100) !== total) return '当月收付总额过大，请检查金额。';
+  }
+  return '';
+}
+
+function regularPayment(plan, month) {
+  const date = planDueDate(plan, month);
+  if (!date) return null;
+  let effective = null;
+  for (const change of plan.changes) {
+    if ((change.month === month || (change.scope === 'future' && change.month < month))
+      && (!effective || change.month > effective.month)) effective = change;
+  }
+  const amount = effective?.amount ?? plan.amount;
+  return amount > 0 ? { date, amount } : null;
+}
+
+function planItems(account, month) {
+  const plan = account.plan;
+  const common = { accountId: account.id, name: account.name, member: account.member, type: account.type };
+  if (!plan) {
+    const amount = Number(account.fixedAmount);
+    return account.type === 'expense' && account.isFixed && validPlanAmount(amount)
+      ? [{ ...common, date: '', amount, label: '每月固定' }] : [];
+  }
+  const items = [];
+  const regular = regularPayment(plan, month);
+  if (regular) items.push({ ...common, ...regular, label: plan.debtId ? '常规还款' : '', single: plan.interval === 0 });
+  for (const extra of plan.extras) {
+    if (extra.date.startsWith(month + '-')) items.push({ ...common, date: extra.date, amount: extra.amount, label: extra.label || '额外收付', extra: true });
+  }
+  return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function planMonth(accounts, month) {
+  const byId = new Map(accounts.map(a => [a.id, a]));
+  const items = accounts.filter(isActive).flatMap(account => planItems(account, month).map(item => ({
+    ...item, debtName: byId.get(account.plan?.debtId)?.name || '', reminderDays: account.plan?.reminderDays || 0,
+  })));
+  // 同日先付后收，避免把当天尚未到账的钱算作可用。没有日期时只给月度合计。
+  items.sort((a, b) => (a.date || '9999-12-32').localeCompare(b.date || '9999-12-32') || a.type.localeCompare(b.type));
+  let balance = 0, peak = 0, peakDate = '';
+  for (const item of items) {
+    balance += (item.type === 'expense' ? 1 : -1) * planCents(item.amount);
+    if (balance > peak) { peak = balance; peakDate = item.date; }
+  }
+  const dated = items.every(item => item.date);
+  return { month, items, income: planTotal(items.filter(i => i.type === 'income')), expense: planTotal(items.filter(i => i.type === 'expense')),
+    peak: dated ? peak / 100 : null, peakDate: dated ? peakDate : '' };
+}
+
+// 只读取现金余额与计划。期初和收付以分累计，不以结余或负债余额再次增减现金。
+function cashBasis(accounts, records, status, meta, currentPlan) {
+  const cash = accounts.filter(a => a.type === 'asset' && getAssetCategory(a) === 'cash' && isActive(a));
+  if (!cash.length) return { amount: null, note: '没有启用的现金账户' };
+  const current = currentPlan.month;
+  const previous = Object.keys(records).filter(key => key < current).sort().pop();
+  const closed = key => key && status[key] === 'closed' && !meta[key]?.reviewRequired && !meta[key]?.reopenedAt;
+  const key = closed(current) ? current : previous;
+  if (!closed(key) || !records[key] || (key !== current && nextMonth(key) !== current)) {
+    return { amount: null, note: '本月或上月缺少可用的结账余额' };
+  }
+  const rec = records[key], state = meta[key] || {};
+  const incomplete = cash.some(({ id }) => !hasRecordValue(rec, id)
+    || Object.hasOwn(state.pendingAmountDrafts || {}, id)
+    || (state.inheritedBalanceIds?.includes(id) && !state.reviewedBalanceIds?.includes(id)));
+  if (incomplete) return { amount: null, note: key + ' 的现金余额不全或待核对' };
+  const cents = cash.reduce((sum, a) => sum + planCents(recordAmount(rec, a.id)), 0);
+  const bridge = key !== current;
+  const amount = cents + (bridge ? planCents(currentPlan.income) - planCents(currentPlan.expense) : 0);
+  if (!Number.isSafeInteger(amount)) return { amount: null, note: '现金金额超出可计算范围' };
+  return {
+    amount: amount / 100, bridge,
+    note: key + ' 已结账的启用现金账户' + (bridge ? '，加本月全部计划收入、减本月全部计划支出，不叠加草稿' : ''),
+  };
+}
+
+function cashForecast(months, opening, monthlyCost = 0) {
+  const cost = planCents(monthlyCost);
+  const initial = planCents(opening);
+  const topUps = [];
+  let balance = initial, covered = 0;
+  let large;
+  let safe = Number.isSafeInteger(balance) && Number.isSafeInteger(cost);
+  const rows = months.map((plan, index) => {
+    const start = balance;
+    balance -= cost;
+    const knownDates = plan.peak !== null;
+    let low = balance;
+    let lowDate = plan.month + '-01';
+    let breach = low < -covered ? lowDate : '';
+    let debt = 0;
+    for (const item of plan.items) {
+      const cents = planCents(item.amount);
+      balance += item.type === 'expense' ? -cents : cents;
+      if (item.debtName && item.type === 'expense') debt += cents;
+      if (balance < low) { low = balance; lowDate = item.date; }
+      if (!breach && balance < -covered) breach = item.date;
+      if (item.type === 'expense' && (!large || item.amount > large.amount)) large = { ...item, index, month: plan.month };
+      if (!Number.isSafeInteger(balance) || !Number.isSafeInteger(debt)) safe = false;
+    }
+    // 未定日的旧固定支出排在最后，算出的缺口只是下限。预留建议不回写余额曲线。
+    if (low < -covered) {
+      topUps.push({ month: plan.month, date: knownDates ? breach : '', amount: (-low - covered) / 100 });
+      covered = -low;
+    }
+    if (!Number.isSafeInteger(low) || !Number.isSafeInteger(start - cost)) safe = false;
+    return {
+      ...plan, index, start: start / 100, end: balance / 100, debt: debt / 100, floor: low / 100,
+      low: knownDates ? low / 100 : null, lowDate: knownDates ? lowDate : '',
+    };
+  });
+  const worst = rows.reduce((a,b) => a.floor <= b.floor ? a : b);
+  const peakDebt = Math.max(...rows.map(row => row.debt));
+  const required = Math.max(0, initial - planCents(worst.floor));
+  return { rows, first: topUps[0] ?? null, worst, topUps, peakDebt, large, safe: safe && Number.isSafeInteger(required),
+    partial: rows.some(r => r.low === null), required: required / 100 };
+}
+
+function repaymentEnds(accounts, months) {
+  const debts = new Map(accounts.filter(a => a.type === 'liability').map(a => [a.id, a]));
+  const byMonth = new Map();
+  for (const a of accounts) {
+    const plan = a.plan;
+    if (!isActive(a) || !plan?.debtId || !debts.has(plan.debtId)) continue;
+    const date = plan.interval ? plan.end : plan.start;
+    if (!date) continue;
+    const key = date.slice(0, 7);
+    if (!byMonth.has(key)) byMonth.set(key, []);
+    byMonth.get(key).push({ debt: debts.get(plan.debtId), date });
+  }
+  return months.flatMap(({ month }, index) => {
+    const group = byMonth.get(month);
+    return group ? [{ index, month, loans: group.sort((a,b) => a.date.localeCompare(b.date)) }] : [];
+  });
+}
+
+function trialCents(text, allowNegative) {
+  const amount = Number(text);
+  if (!/^-?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(text) || (!allowNegative && amount < 0)) return null;
+  const cents = planCents(amount);
+  return Number.isSafeInteger(cents) && cents / 100 === amount ? cents : null;
+}
 
 function normalizeImportedData(obj) {
   const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -852,6 +1221,17 @@ function normalizeImportedData(obj) {
     accountIds.add(account.id);
     return { ...account, active: account.active !== false };
   });
+
+  const scheduledDebts = new Set();
+  for (const account of accounts) {
+    if (account.plan === undefined) continue;
+    const problem = planError(account.plan, account.type, accounts);
+    if (problem || account.isFixed) throw new Error(`「${account.name}」收付计划无效。${problem || '同一支出不能同时设置月度默认值和计划。'}`);
+    if (account.plan.debtId) {
+      if (scheduledDebts.has(account.plan.debtId)) throw new Error('同一负债不能关联多份还款计划。');
+      scheduledDebts.add(account.plan.debtId);
+    }
+  }
 
   const records = {};
   Object.entries(obj.records).forEach(([month, record]) => {
@@ -897,6 +1277,10 @@ function normalizeImportedData(obj) {
         else if (typeof value !== 'string') throw new Error(`${month} 的 ${field} 中「${id}」应为文本。`);
       });
     });
+    if (meta.planAmounts != null && (!isObject(meta.planAmounts) || Object.entries(meta.planAmounts).some(([id, value]) =>
+      !accountIds.has(id) || !Object.hasOwn(records[month], id) || !validPlanAmount(value)))) {
+      throw new Error(`${month} 的计划核对金额无效。`);
+    }
     if (meta.actions != null && (!Array.isArray(meta.actions) || meta.actions.some((action) => !isObject(action) || typeof action.id !== 'string' || typeof action.text !== 'string' || typeof action.done !== 'boolean' || action.metric != null && !Object.hasOwn(ACTION_METRICS, action.metric)))) throw new Error(`${month} 的行动列表格式无效。`);
   });
   Object.entries(obj.goalHistory || {}).forEach(([month, snapshots]) => {
@@ -1017,6 +1401,8 @@ function FamilyFinance({ onChangePassword }) {
   const saved = loaded.data;
   const [loadError, setLoadError] = useState(loaded.error);
 
+  const today = useLocalDay();
+  const [planTarget, setPlanTarget] = useState('');
   const [accounts, setAccounts] = useState(() =>
     saved ? saved.accounts.map((a) => ({ ...a, active: a.active !== false })) : demo.accounts.map((a) => ({ ...a }))
   );
@@ -1284,11 +1670,13 @@ function FamilyFinance({ onChangePassword }) {
   const cashflow = useMemo(() => {
     const last3 = series.slice(-3);
     const predIncome = last3.length ? last3.reduce((s, x) => s + x.inc, 0) / last3.length : 0;
-    const fixedExp = accounts
-      .filter((a) => a.type === 'expense' && a.isFixed && isActive(a))
-      .reduce((s, a) => s + (Number(a.fixedAmount) || 0), 0);
+    const target = nextMonth(today.slice(0, 7));
+    const fixedExp = accounts.filter(a => a.type === 'expense' && isActive(a)).reduce((sum, a) => {
+      if (a.plan?.interval === 1) return sum + (regularPayment(a.plan, target)?.amount || 0);
+      return sum + (a.isFixed ? Number(a.fixedAmount) || 0 : 0);
+    }, 0);
     return { predIncome, fixedExp, disposable: predIncome - fixedExp };
-  }, [series, accounts]);
+  }, [series, accounts, today]);
 
   const annual = useMemo(() => {
     const byYear = {};
@@ -1449,6 +1837,29 @@ function FamilyFinance({ onChangePassword }) {
     setTab('accounts');
   };
 
+  const selectedAccount = accounts.find(a => a.id === planTarget);
+  const selectedDebt = selectedAccount?.type === 'liability' ? selectedAccount : null;
+  const plannedAccount = selectedDebt ? accounts.find(a => a.plan?.debtId === selectedDebt.id) : selectedAccount;
+  const managePlan = (id) => id ? setPlanTarget(id) : setTab('accounts');
+  const applyPlan = ({ accountId, name, plan }) => {
+    const month = latest?.month;
+    if (month && plan && accounts.find(a => a.id === accountId)?.isFixed && Object.hasOwn(records[month], accountId)
+      && monthStatus[month] !== 'closed' && !monthMeta[month]?.reopenedAt) {
+      setMonthMeta(prev => reviewConvertedFixed(prev, month, accountId, accounts));
+    }
+    setAccounts(prev => {
+      if (!accountId) return [...prev, { id: `acc_${Date.now()}`, name, type: 'expense', member: selectedDebt.member, active: true, isFixed: false, plan }];
+      return prev.map(a => {
+        if (a.id !== accountId) return a;
+        const updated = { ...a, isFixed: false, fixedAmount: 0 };
+        if (plan) updated.plan = plan;
+        else delete updated.plan;
+        return updated;
+      });
+    });
+    setPlanTarget('');
+  };
+
   const primaryTabs = [
     { key: 'overview', label: '总览', icon: Grid },
     { key: 'annual', label: '年度小结', icon: BarChart3 },
@@ -1544,14 +1955,14 @@ function FamilyFinance({ onChangePassword }) {
         <PageHeading tab={tab} setTab={setTab} latestDataLabel={latestDataLabel} lagMonths={dataIsStale ? dataLagMonths : 0}
           summary={latestInputSummary} reviewMonths={reviewMonths} monthlyAction={latest && monthlyAction} />
         {tab === 'overview' && (
-          <Overview latest={latest} chartData={chartData} series={series} fire={fire} cashflow={cashflow}
+          <Overview today={today} onManage={managePlan} latest={latest} chartData={chartData} series={series} fire={fire} cashflow={cashflow}
             withdrawalRate={withdrawalRate} setWithdrawalRate={setWithdrawalRate}
             accounts={accounts} records={records} range={range} setRange={setRange} goals={goals} setTab={setTab}
             monthMeta={monthMeta} monthStatus={monthStatus} lastExportAt={lastExportAt} onExport={() => exportData()}
             onOpenLatestClosing={() => { setClosingRequestedMonth(latest?.month || null); setTab('closing'); }} />
         )}
         {tab === 'accounts' && (
-          <Accounts onStart={() => setTab('closing')} accounts={accounts} setAccounts={setAccounts} setRecords={setRecords}
+          <Accounts today={today} onManage={managePlan} onStart={() => setTab('closing')} accounts={accounts} setAccounts={setAccounts} setRecords={setRecords}
             latest={latest} records={records} monthStatus={monthStatus} monthMeta={monthMeta} setMonthMeta={setMonthMeta} goals={goals} />
         )}
         {tab === 'closing' && (
@@ -1567,6 +1978,8 @@ function FamilyFinance({ onChangePassword }) {
         </>}
       </main>
 
+      {selectedAccount && <PlanEditor account={plannedAccount || null} accounts={accounts} debt={selectedDebt}
+        today={today} onApply={applyPlan} onClose={() => setPlanTarget('')} />}
       {resetOpen && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div ref={resetDialogRef} role="dialog" aria-modal="true" aria-labelledby="reset-data-title" tabIndex="-1" className="ui-dialog max-w-sm">
@@ -1602,6 +2015,7 @@ function FamilyFinance({ onChangePassword }) {
               <MiniStat label="家庭目标" value={`${importPreview.summary.goalCount} 个`} c="text-pine-600" />
             </div>
             <div className="rounded-lg bg-slate-50 border border-slate-100 p-3 text-xs text-slate-600 space-y-1">
+              <p>收付计划将从 {accounts.filter(a => a.plan).length} 项替换为 {importPreview.data.accounts.filter(a => a.plan).length} 项（不含旧版每月固定项）。</p>
               <p>数据范围：{importPreview.summary.monthRange}</p>
               <p>备份时间：{importPreview.data.lastExportAt ? new Date(importPreview.data.lastExportAt).toLocaleString('zh-CN') : '文件中未记录'}</p>
               {importPreview.data.isDemoData && <p className="text-amber-700">该文件标记为演示数据。</p>}
@@ -1669,7 +2083,635 @@ function PageHeading({ tab, setTab, latestDataLabel, lagMonths, summary, reviewM
 }
 
 // ---------- 总览 ----------
-function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, setWithdrawalRate, accounts, records, range, setRange, goals, setTab, monthMeta, monthStatus, lastExportAt, onExport, onOpenLatestClosing }) {
+function useLocalDay() {
+  const [day, setDay] = useState(localDay);
+  useEffect(() => {
+    const now = new Date();
+    const update = () => setDay(localDay());
+    const timer = setTimeout(update, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now + 250);
+    document.addEventListener('visibilitychange', update);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', update); };
+  }, [day]);
+  return day;
+}
+
+function CashTrend({ rows, selected, onSelect }) {
+  const gradient = React.useId();
+  const plot = useRef(null);
+  const [width, setWidth] = useState(320);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(plot.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const values = rows.flatMap(row => [row.end, row.low]).filter(Number.isFinite);
+  const min = Math.min(0, ...values), max = Math.max(0, ...values) || (min < 0 ? 0 : 1);
+  const rough = (max - min) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(0.01, [1, 2, 2.5, 5, 10].find(n => n * power >= rough) * power);
+  const first = Math.floor(min / step), last = Math.ceil(max / step);
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  const limit = Math.max(-first, last) * step;
+  const [unit, scale] = limit >= 1e12 ? ['万亿元', 1e12] : limit >= 1e8 ? ['亿元', 1e8] : limit >= 1e4 ? ['万元', 1e4] : ['元', 1];
+  const label = v => String(Number((v / scale).toFixed(3)));
+  const left = 9 + Math.max(...ticks.map(v => label(v).length)) * 7;
+  const stride = Math.max(1, width - left) / rows.length;
+  const every = Math.ceil(46 / stride);
+  const x = i => left + (i + 0.5) * stride;
+  const y = v => 9 + (last - v / step) * 114 / (last - first);
+  const path = key => rows.map((r, i) => r[key] == null ? '' :
+    (rows[i - 1]?.[key] == null ? 'M' : 'L') + x(i) + ' ' + y(r[key])).join(' ');
+  const endLine = path('end'), lowLine = path('low').trim();
+
+  return (
+    <div className="cash-trend">
+      <div className="ct-legend"><span>月末现金</span><span>月内最低现金</span><small>{unit}</small></div>
+      <div ref={plot} className="ct-plot" role="group" aria-label="按月查看现金预测">
+        <svg aria-hidden="true" width="100%" height="152">
+          <defs><linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="9" y2={y(0)}>
+            <stop stopColor="#239778" stopOpacity=".22" /><stop offset="1" stopColor="#239778" stopOpacity="0" />
+          </linearGradient></defs>
+          {min < 0 && <rect x={left} y={y(0)} width={stride * rows.length} height={123 - y(0)} fill="#fff1ee" />}
+          {ticks.map(v => <g key={v}>
+            <line x1={left} x2="100%" y1={y(v)} y2={y(v)} stroke={v ? '#dce6e1' : '#879990'} strokeDasharray={v ? '3 4' : 'none'} />
+            <text x={left - 7} y={y(v) + 4} textAnchor="end" fill={v < 0 ? '#a84a40' : '#60736c'}>{label(v)}</text>
+          </g>)}
+          <path d={endLine + 'V' + y(0) + 'H' + x(0) + 'Z'} fill={'url(#' + gradient + ')'} />
+          <line x1={x(selected)} x2={x(selected)} y1="4" y2="130" stroke="#77aa9a" />
+          <path d={endLine} fill="none" stroke="#106451" strokeWidth="2.4" strokeLinejoin="round" />
+          {lowLine && <path d={lowLine} fill="none" stroke="#cd8029" strokeWidth="2" strokeDasharray="4 3" />}
+          {rows.map((r, i) => <g key={r.month}>
+            {['end', 'low'].map(key => r[key] != null && <circle key={key} cx={x(i)} cy={y(r[key])}
+              r={(selected === i ? 5 : 3) - (key === 'low' && r.low === r.end ? 1.5 : 0)}
+              fill={key === 'end' ? '#106451' : '#cd8029'} stroke="white" strokeWidth="1.2" />)}
+            {(i === selected || (i % every === 0 && Math.abs(i - selected) >= every)) &&
+              <text x={Math.min(width - 18, x(i))} y="147" textAnchor="middle" fill={i === selected ? '#106451' : '#60736c'}
+                fontWeight={i === selected ? 650 : 400}>{r.month.slice(2)}</text>}
+          </g>)}
+        </svg>
+        <div className="ct-targets" style={{ left }}>
+          {rows.map((r, i) => {
+            const name = r.month + ' 月末现金 ' + cashValue(r.end) + '，月内最低现金' + (r.low == null ? '待补日期' : ' ' + cashValue(r.low));
+            return <button key={r.month} aria-label={name} title={name} aria-pressed={i === selected} onClick={() => onSelect(i)}
+              onKeyDown={event => {
+                const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: rows.length - 1 }[event.key];
+                if (!rows[next]) return;
+                event.preventDefault();
+                event.currentTarget.parentElement.children[next].focus({ preventScroll: true });
+                onSelect(next);
+              }} />;
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const cashMonth = key => Number(key.slice(5, 7)) + ' 月';
+const cashDay = key => cashMonth(key) + (key.length === 10 ? ' ' + Number(key.slice(-2)) + ' 日' : '');
+const cashValue = value => (value < 0 ? '-' : '') + planMoney(Math.abs(value));
+const cashPeriod = months => months[0].month + ' 至 ' + months[months.length - 1].month;
+
+function RepaymentView({ forecast, ends, onMonth }) {
+  const { rows, peakDebt, large, safe } = forecast;
+  const [picked, setPicked] = useState(null);
+  const highs = rows.filter(row => row.debt === peakDebt);
+  const active = rows[picked] || highs[0];
+  const loans = active.items.filter(item => item.debtName && item.type === 'expense');
+  const extra = planTotal(loans.filter(i => i.extra));
+  const ending = ends.find(group => group.index === active.index);
+  const count = ends.reduce((sum, group) => sum + group.loans.length, 0);
+  if (!safe) return <p role="alert">金额超出计算范围，请检查收付计划。</p>;
+  return <>
+    {large && <div className="cf-advice">
+      <strong>最大单笔支出 · {planMoney(large.amount)}</strong>
+      <p>{large.date ? cashDay(large.date) : cashMonth(large.month) + '（日期待补）'} · {large.member} · {large.name}{large.label && ' · ' + large.label}</p>
+      <p>{large.index === 0 ? '下月即将支付，可提前核对扣款账户。' :
+        <>若单独为这笔备款，从下月起分 {large.index + 1} 次，每月初预留 {planMoney(Math.ceil(planCents(large.amount) / (large.index + 1)) / 100)}。</>}已计入预测，无需重复扣减。</p>
+    </div>}
+    <div className="cf-section">
+      <h4>还款集中月份</h4>
+      {peakDebt > 0 ? <>
+        <p className="cf-sub">{highs.length === rows.length ? '每月计划还款相同' : highs.map(r => Number(r.month.slice(-2))).join('、') + ' 月计划还款最高'}，{planMoney(peakDebt)} / 月</p>
+        <div className="cf-debt-bars" role="group" aria-label="按月查看还款">
+          {rows.map(r => <button key={r.month} aria-label={r.month + ' 还款 ' + planMoney(r.debt)} aria-pressed={r === active} onClick={() => setPicked(r.index)}>
+            <span><i style={{ height: r.debt ? 'max(3px,' + r.debt / peakDebt * 100 + '%)' : 0 }} /></span>{cashMonth(r.month)}
+          </button>)}
+        </div>
+        <div className="cf-info" aria-live="polite">
+          <div className="cf-between"><b>{active.month} · 还款 {planMoney(active.debt)}</b><span>{loans.length} 笔</span></div>
+          {loans.map((item, index) => <div key={index} className="cf-between">
+            <span>{Number(item.date.slice(-2))} 日 · {item.member} · {item.debtName} · {item.label}</span><b>{planMoney(item.amount)}</b>
+          </div>)}
+          {!!extra && <p>其中额外还款 {planMoney(extra)}</p>}
+          {ending && <p>本月有 {ending.loans.length} 份还款计划结束</p>}
+          <button className="cf-link" onClick={() => onMonth(active.month)}>查看当月全部收付 <ArrowRight width="15" /></button>
+        </div>
+      </> : <p className="cf-sub">未来 12 个月没有关联负债的还款。可在「账户管理」的负债旁设置还款计划。</p>}
+    </div>
+    <div className="cf-section">
+      <h4>还款计划到期 · {count} 份</h4>
+      <p className="cf-sub">按已关联负债的计划结束日或一次性付款日统计。没有结束日的计划不推算清偿日期。</p>
+      {ends.map(group => (
+        <button key={group.month} className="cf-end" onClick={() => onMonth(group.month)}>
+          <div>
+            <b className={group.loans.length > 1 ? 'text-amber-800' : ''}>
+              {group.month} · {group.loans.length} 份{group.loans.length > 1 && '集中'}到期
+            </b>
+            {group.loans.map(({ debt, date }) => <p key={debt.id} className="cf-sub">{Number(date.slice(-2))} 日 · {debt.member} · {debt.name}</p>)}
+          </div>
+          <ChevronLeft className="rotate-180" width="15" />
+        </button>
+      ))}
+    </div>
+  </>;
+}
+
+function CashOutlook({ basis, months, accounts, invalidFixed, onMonth, onClose }) {
+  const dialogRef = useDialogA11y(true, onClose);
+  const [debtView, setDebtView] = useState(false);
+  const [openingText, setOpeningText] = useState('');
+  const [costText, setCostText] = useState('');
+  const [picked, setPicked] = useState(null);
+  const opening = openingText === '' ? (basis.amount == null ? null : planCents(basis.amount)) : trialCents(openingText, true);
+  const cost = costText === '' ? 0 : trialCents(costText, false);
+  const invalidCash = openingText !== '' && opening === null;
+  const forecast = debtView ? cashForecast(months, 0) : cashForecast(months, (opening ?? 0) / 100, (cost ?? 0) / 100);
+  const { worst, first, rows, partial, topUps, required, safe } = forecast;
+  const active = rows[picked] || worst;
+  const balanceReady = opening !== null && cost !== null && safe;
+  const noIncome = !rows.some(row => row.income);
+  const noDates = partial ? '部分扣款日期待补，实际最低值可能更低，缺口可能更早出现。' : '';
+  const limited = partial || !!invalidFixed;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3">
+      <div className="ui-dialog cf-dialog" ref={dialogRef} role="dialog" aria-modal="true" tabIndex="-1" aria-labelledby="cf-title">
+        <div className="pc-heading">
+          <TrendUp width="21" aria-hidden="true" /><h3 id="cf-title" className="font-semibold">现金流预测</h3>
+          <button className="ml-auto" aria-label="关闭现金流预测" data-dialog-autofocus onClick={onClose}><X width="20" /></button>
+        </div>
+        <div className="ui-dialog-body">
+          <div className="range-switch" role="group" aria-label="预测视图">
+            <button aria-pressed={!debtView} onClick={() => setDebtView(false)}>现金余额</button>
+            <button aria-pressed={debtView} onClick={() => setDebtView(true)}>备款与还款</button>
+          </div>
+          <p className="cf-sub">{cashPeriod(months)} · 仅按已登记计划推演</p>
+          {debtView ? <RepaymentView forecast={forecast} ends={repaymentEnds(accounts, months)} onMonth={onMonth} /> : <>
+            <details className="cf-inputs" open={basis.amount === null || openingText !== '' || costText !== ''}>
+              <summary>{basis.amount === null ? '输入下月初可用现金' : '调整试算'}<span>{basis.amount !== null && !openingText ? '期初 ' + cashValue(basis.amount) : '仅本次预览'}</span></summary>
+              <div>
+                <label>下月初可用现金（元）<input inputMode="decimal" value={openingText} placeholder={basis.amount === null ? '请填写' : String(basis.amount)}
+                  aria-invalid={invalidCash} onChange={e => setOpeningText(e.target.value)} /></label>
+                <label>每月计划外支出（元）<input inputMode="decimal" value={costText} placeholder="0"
+                  aria-invalid={cost === null} onChange={e => setCostText(e.target.value)} /></label>
+              </div>
+              <p>计划外支出按每月初先预留，已登记项目无需重复填写。清空恢复默认，关闭即清除试算值。</p>
+            </details>
+            <p className="cf-sub">{openingText ? '期初采用本次输入的金额' : basis.note}。{noIncome && '尚未登记未来收入。'}</p>
+            {invalidCash || cost === null || !safe ? <p className="cf-alert" role="alert">{!safe ? '金额超出计算范围，请检查输入与计划。' : '请输入有效金额，最多两位小数。计划外支出不能为负。'}</p>
+            : <div aria-live="polite" className={'cf-advice' + (balanceReady && first ? ' cf-alert' : '')}>
+              {!balanceReady ? <>
+                <strong>覆盖全年{limited && '至少'}需备 {planMoney(required)}</strong>
+                <p>这是覆盖未来 12 个月计划所需的期初现金。填写下月初可用金额后，可查看预计缺口。</p>
+              </> : first ? <>
+                <strong>{limited ? '已知缺口至少' : '最大缺口'} {planMoney(-worst.floor)}</strong>
+                <p>{cashDay(first.date || first.month)}{limited ? '已有可见缺口' : '首次出现缺口'}。{cashDay(worst.lowDate || worst.month)}{limited ? '已知缺口最大' : '现金最低'}。</p>
+                {!limited && (topUps.length <= 2
+                  ? <p>{topUps.map((item, i) => cashDay(item.date) + (i ? '前再补 ' : '前补入 ') + planMoney(item.amount)).join('，')}。</p>
+                  : <details><summary>分 {topUps.length} 次补足缺口</summary>
+                      <ol>{topUps.map(item => <li key={item.month}>{cashDay(item.date)}前补入 {planMoney(item.amount)}</li>)}</ol>
+                    </details>)}
+              </> : <>
+                <strong>{limited ? '已知最低余额' : '最低现金余额'} {cashValue(worst.floor)}</strong>
+                <p>{cashDay(worst.lowDate || worst.month)}余额最低。{!limited && '按当前假设，已登记收付未出现资金缺口。'}</p>
+              </>}
+              {limited && <p>{noDates}{!!invalidFixed && '待核对的固定金额未计入。'}</p>}
+            </div>}
+            {balanceReady && <>
+              <div className="cf-section cf-between">
+                <h4>现金走势</h4><span>12 个月后 <b>{cashValue(rows[11].end)}</b></span>
+              </div>
+              <CashTrend rows={rows} selected={active.index} onSelect={setPicked} />
+              <div className="cf-info" aria-live="polite">
+                <div className="cf-between"><b>{active.month} · 余额推演</b>
+                  <span>{active.low === null ? '日期待补' : '月内最低 ' + cashValue(active.low)}</span>
+                </div>
+                <dl>{[['期初现金', active.start], ['计划收入', active.income], ['计划支出', active.expense], ['月末现金', active.end]].map(([label, amount]) =>
+                  <div key={label}><dt>{label}</dt><dd>{cashValue(amount)}</dd></div>)}</dl>
+                {!!cost && <p>另预留计划外支出 {planMoney(cost / 100)}</p>}
+                <button className="cf-link" onClick={() => onMonth(active.month)}>查看当月全部收付 <ArrowRight width="15" /></button>
+              </div>
+              <p className="cf-sub">同日先付后收。负数逐月结转，图中未假设已补足缺口。余额未剔除为目标预留的现金。</p>
+            </>}
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ForecastEntry({ accounts, months, records, monthMeta, monthStatus, invalidFixed, onMonth }) {
+  const [open, setOpen] = useState(false);
+  const basis = cashBasis(accounts, records, monthStatus, monthMeta, months[0]);
+  const future = months.slice(1);
+  const result = cashForecast(future, basis.amount ?? 0);
+  const limited = result.partial || !!invalidFixed;
+  const warning = result.safe && basis.amount !== null && result.first;
+  const message = !future.some(m => m.items.length) ? '未来 12 个月暂无计划收付'
+    : !result.safe ? '请核对计划金额'
+    : basis.amount === null ? '填入期初现金，查看未来 12 个月的缺口'
+    : warning ? cashDay(result.first.date || result.first.month) + ' 出现缺口 · ' + cashMonth(result.worst.month) + (limited ? '至少' : '最大缺口') + ' ' + planMoney(-result.worst.floor)
+    : (limited ? '已知最低余额 ' : '最低余额 ') + cashValue(result.worst.floor) + ' · ' + cashMonth(result.worst.month);
+  return <>
+    <button className={'cf-entry' + (warning ? ' cf-warn' : '')} aria-label="现金流预测" aria-describedby="cf-message" onClick={() => setOpen(true)}>
+      <TrendUp width="19" height="19" aria-hidden="true" />
+      <span><strong>现金流预测</strong><small id="cf-message">{message}{basis.bridge && '（含本月计划估算）'}</small></span>
+      <ChevronLeft className="rotate-180" width="17" />
+    </button>
+    {open && <CashOutlook basis={basis} months={future} accounts={accounts} invalidFixed={invalidFixed}
+      onClose={() => setOpen(false)} onMonth={month => { setOpen(false); onMonth(month); }} />}
+  </>;
+}
+
+function PlanCalendar({ months, initialMonth, onManage, onClose }) {
+  const dialogRef = useDialogA11y(true, onClose);
+  const [range, setRange] = useState(initialMonth === months[0].month ? 0 : initialMonth === months[1].month ? 1 : 12);
+  const [selected, setSelected] = useState(initialMonth);
+  const period = range === 0 ? months.slice(0, 1) : months.slice(1, range + 1);
+  const active = period.find(m => m.month === selected) || period[0];
+  const multi = period.length > 1;
+  const monthName = key => key.slice(0, 4) + ' 年 ' + Number(key.slice(5)) + ' 月';
+  const sum = field => period.reduce((total, m) => total + planCents(m[field]), 0);
+  const expense = sum('expense'), income = sum('income');
+  const metrics = [
+    ['计划支出', expense], ['计划收入', income], [expense >= income ? '计划净流出' : '计划净流入', Math.abs(expense - income)],
+  ];
+  const highest = Math.max(...period.map(m => m.expense));
+  const scale = Math.max(highest, ...period.map(m => m.income));
+  const heavy = period.filter(m => m.expense === highest && highest > 0);
+  const detail = active.items.length > 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3">
+      <div className="ui-dialog plan-calendar" ref={dialogRef} role="dialog" aria-modal="true" tabIndex="-1" aria-labelledby="plan-calendar-title">
+        <div className="pc-heading">
+          <CalendarClock width="21" height="21" aria-hidden="true" />
+          <h3 id="plan-calendar-title" className="font-semibold">收付日历</h3>
+          <button onClick={() => onManage()} className="ml-auto">管理计划</button>
+          <button aria-label="关闭收付日历" data-dialog-autofocus onClick={onClose}><X width="20" height="20" /></button>
+        </div>
+        <div className="ui-dialog-body">
+          <div className="range-switch" role="group" aria-label="收付范围">
+            {[[0, '本月'], [1, '下月'], [3, '未来 3 个月'], [12, '未来 12 个月']].map(([value, name]) =>
+              <button key={value} aria-pressed={range === value} onClick={() => {
+                setRange(value);
+                if (value <= 1) setSelected(months[value].month);
+              }}>{name}</button>
+            )}
+          </div>
+          <div className="pc-overview" aria-live="polite">
+            <p>{monthName(period[0].month)}{multi && ' 至 ' + monthName(period[period.length - 1].month)} · 仅统计已设计划</p>
+            <dl className={metrics.some(([, cents]) => planMoney(cents / 100).length > 9) ? 'pc-large' : ''}>
+              {metrics.map(([label, cents]) => <div key={label}><dt>{label}</dt><dd>{planMoney(cents / 100)}</dd></div>)}
+            </dl>
+          </div>
+
+          {multi && scale > 0 && <>
+            <div className={'pc-bars' + (range === 3 ? ' pc-quarter' : '')} role="group" aria-label="选择月份查看收付明细">
+              {period.map(m => (
+                <button key={m.month} aria-pressed={m.month === active.month}
+                  aria-label={monthName(m.month) + '，支出 ' + planMoney(m.expense) + '，收入 ' + planMoney(m.income)}
+                  onClick={() => setSelected(m.month)}>
+                  <span aria-hidden="true">
+                    {[m.expense, m.income].map((amount, index) =>
+                      <i key={index} style={{height: amount ? 'max(3px, ' + (amount / scale * 100) + '%)' : 0}} />
+                    )}
+                  </span>
+                  {Number(m.month.slice(-2))} 月
+                </button>
+              ))}
+            </div>
+            {heavy.length > 0 && heavy.length < period.length &&
+              <p className="pc-high">{heavy.map(m => Number(m.month.slice(-2))).join('、')} 月计划支出最高，{heavy.length > 1 ? '每月 ' : ''}{planMoney(highest)}</p>}
+          </>}
+
+          <div aria-live="polite">
+            <div className="pc-month">
+              <h4 className="font-semibold">{monthName(active.month)} · 明细</h4>
+              <span>{active.items.length} 笔</span>
+            </div>
+            {multi && detail && <p className="pc-sub">支出 {planMoney(active.expense)}　收入 {planMoney(active.income)}</p>}
+            {detail ? <>
+              <div className={'pc-peak' + (active.peak == null ? ' unknown' : '')}>
+                {active.peak == null
+                  ? '部分收付日期待补充，已计入合计，暂无法估算备款时间。'
+                  : active.peak > 0
+                    ? <>{Number(active.peakDate.slice(-2))} 日前累计需备 <strong>{planMoney(active.peak)}</strong></>
+                    : '按本月计划，累计收入可覆盖各日支出。'}
+              </div>
+              <p className="pc-sub">按本月计划逐日计算，同日先付后收，未计入账户余额及其他收支。</p>
+            </> : <div className="text-center py-4">
+              <p className="mb-3 text-slate-500">{multi && !scale ? '所选期间' : '该月'}暂无计划收付</p>
+              <button className="ui-button-secondary" onClick={() => onManage()}>去设置计划</button>
+            </div>}
+          </div>
+          {active.items.map((item, index) => (
+            <button key={index} className="pc-item" onClick={() => onManage(item.accountId)}>
+              <span className="pc-date">{item.date ? item.date.slice(-2) + ' 日' : '待补'}</span>
+              <span>
+                <span className="font-semibold">{item.name}</span>
+                <span className="pc-sub">{[item.member, item.debtName, item.label].filter(Boolean).join(' · ')}</span>
+              </span>
+              <strong className={item.type === 'income' ? 'text-pine-600' : ''}>
+                {item.type === 'income' ? '+' : '-'}{planMoney(item.amount)}
+              </strong>
+              <ChevronLeft className="rotate-180" width="15" height="15" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
+  const expenses = accounts.filter(a => a.type === 'expense' && isActive(a) && !a.plan);
+  const [accountId, setAccountId] = useState(account?.id ?? (expenses.length ? null : ''));
+  const target = account || accounts.find(a => a.id === accountId);
+  const type = target?.type || 'expense';
+  const [name, setName] = useState(debt ? debt.name + '还款' : '');
+  const [draft, setDraft] = useState(() => account?.plan || {
+    start: today, end: '', interval: 1, amount: account?.isFixed ? account.fixedAmount : '',
+    debtId: debt?.id || '', reminderDays: 7, changes: [], extras: [],
+  });
+  const [custom, setCustom] = useState(![0, 1, 3, 6, 12].includes(draft.interval));
+  const [attempted, setAttempted] = useState(false);
+  const [confirm, setConfirm] = useState('');
+  const dialogRef = useDialogA11y(true, onClose);
+  const confirmRef = useDialogA11y(Boolean(confirm), () => setConfirm(''));
+  const update = (patch) => setDraft(prev => ({ ...prev, ...patch }));
+  const editRow = (key, index, patch) => update({ [key]: patch
+    ? draft[key].map((row, i) => i === index ? { ...row, ...patch } : row)
+    : draft[key].filter((_, i) => i !== index) });
+  const addRow = (key, row) => {
+    update({ [key]: [...draft[key], row] });
+    requestAnimationFrame(() => document.getElementById('plan-' + key + '-' + draft[key].length)?.focus());
+  };
+
+  const parseAmount = value => /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(String(value)) ? Number(value) : NaN;
+  const plan = {
+    ...draft, amount: parseAmount(draft.amount),
+    interval: custom && !/^\d+$/.test(draft.interval) ? NaN : Number(draft.interval),
+    end: !custom && draft.interval === 0 ? '' : draft.end,
+    changes: draft.changes.map(row => ({ ...row, amount: parseAmount(row.amount) })),
+    extras: draft.extras.map(row => ({ ...row, amount: parseAmount(row.amount), label: row.label.trim() })),
+  };
+  const error = accountId === null ? '请先选择已有支出账户或新建支出账户。'
+    : !target && !name.trim() ? '请填写新支出账户名称。'
+    : custom && !(plan.interval >= 1) ? '自定义周期请填写 1 至 120 的整数。'
+    : planError(plan, type, accounts);
+  const preview = [];
+  if (!error) {
+    const startMonth = plan.start.slice(0, 7);
+    let month = startMonth > today.slice(0, 7) ? startMonth : today.slice(0, 7);
+    const last = plan.interval ? (plan.end || '9999-12-31') : plan.start;
+    for (let count = 0; count <= 360 && month <= last.slice(0, 7) && preview.length < 3; count++, month = nextMonth(month)) {
+      preview.push(...planItems({ plan, type }, month).filter(item => item.date >= today));
+    }
+  }
+  const apply = () => onApply({ accountId, name: target?.name || name.trim(), plan: confirm === 'delete' ? null : plan });
+  const submit = event => {
+    event.preventDefault();
+    if (error) {
+      setAttempted(true);
+      requestAnimationFrame(() => document.getElementById('plan-error')?.focus());
+    } else if (target?.plan || target?.isFixed) {
+      setConfirm('replace');
+    } else {
+      apply();
+    }
+  };
+  const linked = draft.debtId !== '';
+  const repeating = custom || draft.interval !== 0;
+  const debts = accounts.filter(a => a.type === 'liability' && (a.id === draft.debtId ||
+    (isActive(a) && !accounts.some(other => other.id !== accountId && other.plan?.debtId === a.id))));
+  const title = debt ? '还款计划' : type === 'income' ? '收款计划' : '付款计划';
+  const removeButton = (key, i) => (
+    <button type="button" className="text-rose-700 w-11 grid place-items-center" aria-label={'移除第 ' + (i + 1) + ' 条' + (key === 'extras' ? '额外收付' : '金额调整')}
+      onClick={() => editRow(key, i, null)}><Trash2 width="17" height="17" /></button>
+  );
+  return (
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="plan-editor-title" tabIndex="-1" className="fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4">
+      <form className="ui-dialog max-w-lg plan-editor" onSubmit={submit}>
+        <div className="ui-dialog-body space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 id="plan-editor-title" className="font-semibold flex items-center gap-2"><CalendarClock width="21" className="text-pine-600" />{title}</h3>
+              <p className="mt-1 text-sm text-slate-500">{(debt || account).member} · {(debt || account).name}</p>
+            </div>
+            <button type="button" onClick={onClose} aria-label="关闭计划编辑" className="w-11 shrink-0 grid place-items-center rounded-lg hover:bg-slate-100"><X width="20" /></button>
+          </div>
+          {!account && <>
+            <Field label="还款支出账户" htmlFor="plan-target">
+              <select id="plan-target" data-dialog-autofocus value={accountId ?? 'choose'} onChange={event => {
+                const next = expenses.find(a => a.id === event.target.value);
+                setAccountId(next?.id || '');
+                update({ amount: next?.isFixed ? next.fixedAmount : '' });
+              }}>
+                {accountId === null && <option disabled value="choose">请选择还款对应的支出账户</option>}
+                {expenses.map(a => <option key={a.id} value={a.id}>{a.member} · {a.name}{a.isFixed ? '（每月固定）' : ''}</option>)}
+                <option value="">新建支出账户</option>
+              </select>
+            </Field>
+            {accountId === null && <p className="text-xs text-slate-500">已有月供请沿用原支出账户，另建账户会单独计入计划。</p>}
+            {accountId === '' && <Field label="新支出账户名称" htmlFor="plan-name">
+              <input id="plan-name" value={name} onChange={e => setName(e.target.value)} />
+              <p className="text-xs text-slate-500 mt-1">归属{debt.member}。若已有月供，请选用原支出账户，避免重复计算。</p>
+            </Field>}
+          </>}
+          {debt && account && <p className="text-sm text-slate-600">还款支出账户 · {account.member} · {account.name}</p>}
+          {target && !isActive(target) && <p className="text-sm text-amber-800">关联支出已停用，计划暂停。请在账户管理的「已停用」中重新启用该支出。</p>}
+          {target?.isFixed && <p className="text-xs rounded-lg bg-amber-50 text-amber-800 p-3">原每月固定支出 {planMoney(Number(target.fixedAmount) || 0)} 将由此计划替代，已录入的金额保持不变，请在当前月度草稿中核对。</p>}
+          <div className="pe-grid">
+            <Field label="每期金额（元）" htmlFor="plan-amount">
+              <input id="plan-amount" inputMode="decimal" placeholder="0.00" data-dialog-autofocus={account ? true : undefined}
+                value={draft.amount} onChange={e => update({ amount: e.target.value })} />
+            </Field>
+            <Field label="重复周期" htmlFor="plan-cycle">
+              <select id="plan-cycle" value={custom ? 'custom' : draft.interval} onChange={e => {
+                setCustom(e.target.value === 'custom');
+                update({ interval: e.target.value === 'custom' ? 2 : Number(e.target.value) });
+              }}>
+                <option value="1">每月</option><option value="3">每季度</option><option value="6">每半年</option>
+                <option value="12">每年</option><option value="custom">自定义周期</option><option value="0">一次性</option>
+              </select>
+            </Field>
+            {custom && <Field label="间隔月数" htmlFor="plan-interval">
+              <input id="plan-interval" inputMode="numeric" placeholder="1 至 120" value={draft.interval} onChange={e => update({ interval: e.target.value })} />
+            </Field>}
+            <Field label="首次收付日" htmlFor="plan-start">
+              <input id="plan-start" type="date" value={draft.start} onChange={e => update({ start: e.target.value })} />
+            </Field>
+            {repeating && <Field label="结束日期（可选）" htmlFor="plan-end">
+              <input id="plan-end" type="date" value={draft.end} onChange={e => update({ end: e.target.value })} />
+            </Field>}
+            <Field label="提前提醒" htmlFor="plan-reminder">
+              <select id="plan-reminder" value={draft.reminderDays} onChange={e => update({ reminderDays: Number(e.target.value) })}>
+                {[0, 1, 3, 7, 14].map(days => <option key={days} value={days}>{days ? '提前 ' + days + ' 天' : '仅当天'}</option>)}
+              </select>
+            </Field>
+            {type === 'expense' && !debt && debts.length > 0 && <Field label="关联负债" htmlFor="plan-debt">
+              <select id="plan-debt" value={draft.debtId} onChange={e => update({ debtId: e.target.value })}>
+                <option value="">不关联</option>
+                {debts.map(a => <option key={a.id} value={a.id}>{a.member} · {a.name}</option>)}
+              </select>
+            </Field>}
+          </div>
+          {linked && <p className="text-xs text-slate-500">按银行扣款总额填写。若每月只付利息，可在下方单独添加大额还本。</p>}
+          <section className="border-t border-slate-100 pt-2 space-y-2">
+            {(repeating || draft.changes.length > 0) && <>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">金额调整</h4>
+                <button type="button" className="pe-add" disabled={!repeating} onClick={() => addRow('changes', { month: '', scope: 'once', amount: '' })}><PlusCircle width="16" />添加金额调整</button>
+              </div>
+              {draft.changes.length > 0 && <p className="text-xs text-slate-500">{repeating ? '只调整常规收付。「仅本期」填 0 可跳过该期。' : '一次性计划不支持调整，请先移除下列调整。'}</p>}
+              {draft.changes.map((row, i) => (
+                <div key={i} className="pe-row">
+                  <div className="flex items-center gap-2">
+                    <input type="month" id={'plan-changes-' + i} aria-label={'调整月份 ' + (i + 1)} value={row.month} onChange={e => editRow('changes', i, { month: e.target.value })} />
+                    {removeButton('changes', i)}
+                  </div>
+                  <div className="pe-grid">
+                    <select aria-label={'调整范围 ' + (i + 1)} value={row.scope} onChange={e => editRow('changes', i, { scope: e.target.value })}>
+                      <option value="once">仅本期</option><option value="future">从本期起</option>
+                    </select>
+                    <input inputMode="decimal" placeholder="金额（元）" aria-label={'调整金额 ' + (i + 1)} value={row.amount} onChange={e => editRow('changes', i, { amount: e.target.value })} />
+                  </div>
+                </div>
+              ))}
+            </>}
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-semibold">{linked ? '额外还款' : '额外收付'}</h4>
+              <button type="button" className="pe-add" onClick={() => addRow('extras', { date: repeating ? '' : draft.start, label: linked ? '还本' : '', amount: '' })}><PlusCircle width="16" />添加额外收付</button>
+            </div>
+            {draft.extras.length > 0 && <p className="text-xs text-slate-500">每笔会另行计入当月合计，常规金额照常计算。</p>}
+            {draft.extras.map((row, i) => (
+              <div key={i} className="pe-row">
+                <div className="flex items-center gap-2">
+                  <input type="date" id={'plan-extras-' + i} aria-label={'额外日期 ' + (i + 1)} value={row.date} onChange={e => editRow('extras', i, { date: e.target.value })} />
+                  {removeButton('extras', i)}
+                </div>
+                <div className="pe-grid">
+                  <input placeholder="说明（选填）" aria-label={'额外说明 ' + (i + 1)} value={row.label} onChange={e => editRow('extras', i, { label: e.target.value })} />
+                  <input inputMode="decimal" placeholder="金额（元）" aria-label={'额外金额 ' + (i + 1)} value={row.amount} onChange={e => editRow('extras', i, { amount: e.target.value })} />
+                </div>
+              </div>
+            ))}
+          </section>
+          {attempted && error && <p id="plan-error" role="alert" tabIndex="-1" className="text-sm rounded-lg bg-rose-50 text-rose-700 p-3">{error}</p>}
+          {!error && (!target || isActive(target)) && <section className="rounded-xl bg-pine-50 p-3 text-pine-800 text-sm space-y-2">
+            <div className="flex justify-between gap-2 flex-wrap">
+              <h4 className="font-semibold">近期{type === 'income' ? '收款' : '付款'}预览</h4>
+              {plan.interval > 1 && <span className="text-xs">常规月均 {planMoney(plan.amount / plan.interval)}</span>}
+            </div>
+            {preview.slice(0, 3).map((item, i) => <div key={i} className="flex gap-3 justify-between">
+              <span>{item.date} {item.label}</span><strong>{planMoney(item.amount)}</strong>
+            </div>)}
+            {!preview.length && <p className="text-xs">近期暂无后续收付。</p>}
+          </section>}
+          <p className="text-xs text-slate-500">提醒仅在打开首页时显示。实际收支和负债余额需在结账时确认。</p>
+        </div>
+        <div className="ui-dialog-footer">
+          {account?.plan && <button type="button" onClick={() => setConfirm('delete')} className="mr-auto text-sm text-rose-700">删除计划</button>}
+          <button type="button" onClick={onClose} className="ui-button-secondary">取消</button>
+          <button type="submit" className="ui-button-primary">应用计划</button>
+        </div>
+      </form>
+      {confirm && <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+        <div ref={confirmRef} role="alertdialog" aria-modal="true" aria-labelledby="plan-confirm-title" aria-describedby="plan-confirm-text" tabIndex="-1" className="ui-dialog max-w-sm">
+          <div className="ui-dialog-body">
+            <h3 id="plan-confirm-title" className="font-semibold mb-2">{confirm === 'delete' ? '删除收付计划？' : '替换原有设置？'}</h3>
+            <p id="plan-confirm-text" className="text-sm text-slate-600">「{target.member} · {target.name}」{confirm === 'delete' ? '将停止计划提醒与核对，所有调整和额外收付将一并移除。' : target.isFixed ? '的每月固定支出将由新计划替代，新建月份需核对实际金额。' : '将使用这次设置的日期、金额和特殊安排。'}已录入的账本金额与负债余额保持不变。</p>
+          </div>
+          <div className="ui-dialog-footer">
+            <button data-dialog-autofocus onClick={() => setConfirm('')} className="ui-button-secondary">返回修改</button>
+            <button onClick={apply} className={confirm === 'delete' ? 'ui-button-danger' : 'ui-button-primary'}>{confirm === 'delete' ? '确认删除' : '确认替换'}</button>
+          </div>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatus }) {
+  const [opened, setOpened] = useState('');
+  const current = today.slice(0, 7);
+  const months = useMemo(() => {
+    let cursor = current;
+    return Array.from({ length: 13 }, () => {
+      const month = planMonth(accounts, cursor);
+      cursor = nextMonth(cursor);
+      return month;
+    });
+  }, [accounts, current]);
+  const upcoming = months[1];
+  const net = planCents(upcoming.expense) - planCents(upcoming.income);
+  const [year, month] = upcoming.month.split('-');
+  const fixed = upcoming.items.filter(i => i.type === 'expense' && !i.extra && !i.single);
+  const extra = upcoming.items.filter(i => i.type === 'expense' && (i.extra || i.single)).sort((a,b) => b.amount - a.amount)[0];
+  const unknown = upcoming.items.filter(item => !item.date);
+  const soon = [...months[0].items, ...upcoming.items].filter(i => i.date >= today
+    && Date.parse(i.date) - Date.parse(today) <= i.reminderDays * 86400000);
+  const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && !validPlanAmount(Number(a.fixedAmount)));
+  const largeAmounts = [upcoming.expense, upcoming.income].some(value => planMoney(value).length > 9);
+  const hasPlans = accounts.some(a => isActive(a) && (a.plan || (a.type === 'expense' && a.isFixed)));
+  const showDate = (date) => Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(-2)) + ' 日';
+  return (
+    <section className="panel plan-preview" aria-labelledby="plan-preview-heading">
+      <div className="plan-row">
+        <div className="plan-heading">
+          <span><CalendarClock width="21" height="21" /></span>
+          <div><h2 id="plan-preview-heading" className="ui-section-title">下月收付</h2><p>{year} 年 {Number(month)} 月</p></div>
+        </div>
+        {hasPlans ? <dl className={largeAmounts ? 'plan-large' : ''}>
+          <div><dt>计划支出</dt><dd>{planMoney(upcoming.expense)}</dd></div>
+          <div><dt>计划收入</dt><dd className="text-pine-600">{planMoney(upcoming.income)}</dd></div>
+          <div><dt>{net >= 0 ? '计划净流出' : '计划净流入'}</dt><dd>{planMoney(Math.abs(net) / 100)}</dd></div>
+        </dl> : <p className="text-sm text-slate-500">为收入、支出或负债设置计划，提前查看每月需要准备的钱。</p>}
+        <button className="plan-open" onClick={() => hasPlans ? setOpened(upcoming.month) : onManage()}>
+          {hasPlans ? '查看收付日历' : '设置计划'}<ArrowRight width="16" height="16" />
+        </button>
+      </div>
+      {hasPlans && <div className="plan-notes">
+        {soon.length > 0 && <button className="plan-urgent" onClick={() => setOpened(soon[0].date.slice(0,7))}>
+          {soon[0].date === today ? '今天' : showDate(soon[0].date)}计划{soon[0].type === 'expense' ? '付' : '收'} {planMoney(soon[0].amount)} · {soon[0].name}
+          {soon.length > 1 ? ' 等 ' + soon.length + ' 笔' : ''}</button>}
+        {extra && extra !== soon[0] && <button className="plan-urgent" onClick={() => setOpened(upcoming.month)}>
+          {showDate(extra.date)} · {extra.name} · {extra.label || '一次性'} {planMoney(extra.amount)}</button>}
+        {fixed.length > 0 && <span>含固定及周期支出 {planMoney(planTotal(fixed))}</span>}
+        {upcoming.peak > 0 && <span>按计划，{showDate(upcoming.peakDate)}前累计需备 {planMoney(upcoming.peak)}</span>}
+        {unknown.length > 0 && <button onClick={() => setOpened(upcoming.month)}>{unknown.length} 笔待补日期，已计入合计 ›</button>}
+        {invalidFixed.length > 0 && <button className="plan-urgent" onClick={() => onManage()}>{invalidFixed.length} 项固定金额待核对，未计入 ›</button>}
+        {!upcoming.items.length && !invalidFixed.length && <span>下月暂无计划收付</span>}
+      </div>}
+      {hasPlans && <ForecastEntry months={months} accounts={accounts} records={records} monthMeta={monthMeta}
+        monthStatus={monthStatus} invalidFixed={invalidFixed.length} onMonth={setOpened} />}
+      {opened && <PlanCalendar months={months} initialMonth={opened} onClose={() => setOpened('')}
+        onManage={id => { setOpened(''); onManage(id); }} />}
+    </section>
+  );
+}
+
+function planDescription(plan, today) {
+  const end = plan.interval ? plan.end : plan.start;
+  if (end && end < today) return '计划已结束';
+  const frequency = ({ 0: '一次性', 1: '每月', 3: '每季度', 6: '每半年', 12: '每年' })[plan.interval] || '每 ' + plan.interval + ' 个月';
+  const count = plan.extras.filter(row => row.date >= today).length;
+  return frequency + (plan.changes.length ? ' · 分期调整' : ' ' + planMoney(plan.amount)) + (count ? ' · 另有 ' + count + ' 笔' : '');
+}
+
+function Overview({ today, onManage, latest, chartData, series, fire, cashflow, withdrawalRate, setWithdrawalRate, accounts, records, range, setRange, goals, setTab, monthMeta, monthStatus, lastExportAt, onExport, onOpenLatestClosing }) {
   const [expandCat, setExpandCat] = useState(null);
   const [inWan, setInWan] = useState(false);
   const [showDebt, setShowDebt] = useState(true);
@@ -1680,7 +2722,10 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
     requestAnimationFrame(() => document.getElementById('allocation-title')?.focus({ preventScroll: true }));
   };
   const [moreOpen, setMoreOpen] = useState(false);
+  const planPreview = <PlanPreview key={today.slice(0, 7)} accounts={accounts} today={today} onManage={onManage}
+    records={records} monthMeta={monthMeta} monthStatus={monthStatus} />;
   if (!latest) return (
+    <div className="overview">
     <div className="panel text-center">
       <CalendarClock className="mx-auto mt-6 text-pine-600" width="36" height="36" />
       <h3 className="ui-section-title mt-3">建立第一份月度记录</h3>
@@ -1688,6 +2733,8 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
       <button onClick={() => setTab(accounts.length > 0 ? 'closing' : 'accounts')} className="ui-button-primary mt-5 mb-6">
         {accounts.length > 0 ? '开始月度结账' : '去账户管理'}
       </button>
+    </div>
+    {accounts.some(a => a.plan || a.isFixed) && planPreview}
     </div>
   );
 
@@ -1967,6 +3014,8 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
           </dl>
         </section>
 
+        {planPreview}
+
         <section className="panel trend-panel" aria-labelledby="trend-title">
           <div className="panel-heading">
             <h2 id="trend-title" className="ui-section-title">净资产趋势</h2>
@@ -2223,7 +3272,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
               <div><div className="text-xs text-slate-500">固定支出</div><div className="font-bold text-slate-700">{fmtWan(cashflow.fixedExp)}</div></div>
               <div><div className="text-xs text-slate-500">固定支出后余额</div><div className={`font-bold ${cashflow.disposable < 0 ? 'text-rose-600' : 'text-pine-600'}`}>{fmtWan(cashflow.disposable)}</div></div>
             </div>
-            <p className="text-sm text-slate-600 mt-2">这里只衡量固定支出覆盖能力，不含日常开销等浮动支出，也不计入净资产。</p>
+            <p className="text-sm text-slate-600 mt-2">这里仅覆盖下月每月固定项和按月计划的常规款。季付、一次性、额外还款见收付日历，未计入浮动开销。</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
             <span>当前区间：{chartRangeLabel}</span>
@@ -2456,7 +3505,7 @@ function AssetStructureTooltip({ active, payload, label }) {
 }
 
 // ---------- 账户管理 ----------
-function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records, monthStatus, monthMeta, setMonthMeta, goals }) {
+function Accounts({ today, onManage, onStart, accounts, setAccounts, setRecords, latest, records, monthStatus, monthMeta, setMonthMeta, goals }) {
   const [modal, setModal] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
@@ -2474,7 +3523,8 @@ function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records,
       if (earliest && monthStatus[earliest] === 'closed') next[earliest] = { ...(next[earliest] || {}), reviewRequired: true, reviewReason: '账户删除改变了历史统计' };
       return next;
     });
-    setAccounts((prev) => prev.filter((a) => a.id !== id));
+    setAccounts((prev) => prev.filter(a => a.id !== id).map(a => a.plan?.debtId === id
+      ? { ...a, plan: { ...a.plan, debtId: '' } } : a));
     setRecords((prev) => {
       const copy = { ...prev };
       Object.keys(copy).forEach((m) => { const r = { ...copy[m] }; delete r[id]; copy[m] = r; });
@@ -2506,9 +3556,9 @@ function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records,
 
   const sections = [
     { type: 'asset', title: '资产账户', hint: '填月末余额' },
-    { type: 'liability', title: '负债账户', hint: '填月末余额' },
-    { type: 'income', title: '收入账户', hint: '填当月发生额' },
-    { type: 'expense', title: '支出账户', hint: '固定支出填月供，浮动按月填' },
+    { type: 'liability', title: '负债账户', hint: '余额与还款计划分别记录' },
+    { type: 'income', title: '收入账户', hint: '可设置工资、租金等收入计划' },
+    { type: 'expense', title: '支出账户', hint: '支持月供、季付和一次性支出' },
   ];
 
   const typeLabel = { asset: '资产', liability: '负债', income: '收入', expense: '支出' };
@@ -2553,9 +3603,14 @@ function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records,
                       <span>{a.member}</span>
                       {a.type === 'asset' && <span>{CATS[getAssetCategory(a)]}</span>}
                       {a.type === 'expense' && a.isFixed && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">固定 {a.fixedAmount}/月</span>}
+                      {a.plan && <span className="text-pine-700">{planDescription(a.plan, today)}</span>}
+                      {a.type === 'liability' && accounts.filter(row => row.plan?.debtId === a.id).map(row =>
+                        <span key={row.id} className={isActive(row) ? 'text-pine-700' : 'text-amber-700'}>{isActive(row) ? '已关联还款计划' : '还款计划已暂停'}</span>)}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
+                    {a.type !== 'asset' && <button className="plan-edit" aria-label={`${a.type === 'liability' ? '还款计划' : '收付计划'} ${a.member} ${a.name}`}
+                      onClick={() => onManage(a.id)}>{a.type === 'liability' ? '还款计划' : '计划'}</button>}
                     <button onClick={() => setModal(a)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-pine-600" title="编辑" aria-label={`编辑 ${a.name}`}><Pencil className="w-4 h-4" /></button>
                     <button onClick={() => setConfirm({ mode: 'deactivate', account: a })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-pine-600" title="停用" aria-label={`停用 ${a.name}`}><Power className="w-4 h-4" /></button>
                     <button onClick={() => setConfirm({ mode: 'delete', account: a })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="删除" aria-label={`删除 ${a.name}`}><Trash2 className="w-4 h-4" /></button>
@@ -2597,10 +3652,10 @@ function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records,
         </div>
       )}
 
-      {modal && <AccountModal account={modal} onSave={save} onClose={() => setModal(null)}
+      {modal && <AccountModal planLinked={Boolean(modal.plan || (modal.id && accounts.some(a => a.plan?.debtId === modal.id)))} account={modal} onSave={save} onClose={() => setModal(null)}
         historyMonthCount={modal.id ? Object.keys(records).filter((month) => Object.prototype.hasOwnProperty.call(records[month] || {}, modal.id)).length : 0} />}
       {confirm && (
-        <ConfirmModal confirm={confirm} records={records} latest={latest} goals={goals}
+        <ConfirmModal accounts={accounts} confirm={confirm} records={records} latest={latest} goals={goals}
           onCancel={() => setConfirm(null)}
           onDeactivate={() => setActiveState(confirm.account.id, false)}
           onDelete={() => remove(confirm.account.id)} />
@@ -2609,7 +3664,7 @@ function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records,
   );
 }
 
-function ConfirmModal({ confirm, records, latest, goals, onCancel, onDeactivate, onDelete }) {
+function ConfirmModal({ accounts, confirm, records, latest, goals, onCancel, onDeactivate, onDelete }) {
   const { mode, account } = confirm;
   const dialogRef = useDialogA11y(true, onCancel);
   const id = account.id;
@@ -2629,6 +3684,8 @@ function ConfirmModal({ confirm, records, latest, goals, onCancel, onDeactivate,
             : <AlertTriangle className="w-5 h-5 text-rose-600" />}
           <h3 id="account-confirm-title" className="font-semibold">{isDeactivate ? '停用账户' : '删除账户'}</h3>
         </div>
+        {account.plan && <p className="text-sm text-amber-700 mb-2">{isDeactivate ? '收付计划将暂停，重新启用时恢复。' : '此账户的收付计划也将永久删除。'}</p>}
+        {accounts.some(a => a.plan?.debtId === id) && <p className="text-sm text-amber-700 mb-2">支出账户上的还款计划将继续生效。{!isDeactivate && '删除负债仅解除计划关联。'}如不再还款，请另外结束计划。</p>}
         {isDeactivate ? (
           <div className="text-sm text-slate-600 space-y-2 mb-4">
             <p>确定停用「<span className="font-medium">{account.name}</span>」吗？</p>
@@ -2672,7 +3729,7 @@ function MiniStat({ label, value, c }) {
   );
 }
 
-function AccountModal({ account, onSave, onClose, historyMonthCount }) {
+function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount }) {
   const [form, setForm] = useState({ ...account });
   const [pendingSave, setPendingSave] = useState(null);
   const [nameError, setNameError] = useState('');
@@ -2713,7 +3770,7 @@ function AccountModal({ account, onSave, onClose, historyMonthCount }) {
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" placeholder="如 工资 / 房贷（无需填写成员）" />
           </Field>
           <Field label="类型" htmlFor="account-type">
-            <select id="account-type" value={form.type} onChange={(e) => set('type', e.target.value)} disabled={Boolean(account.id) && historyMonthCount > 0}
+            <select id="account-type" value={form.type} onChange={(e) => set('type', e.target.value)} disabled={Boolean(account.id) && (planLinked || historyMonthCount > 0)}
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500">
               <option value="asset">资产</option>
               <option value="liability">负债</option>
@@ -2738,7 +3795,8 @@ function AccountModal({ account, onSave, onClose, historyMonthCount }) {
               </p>
             </div>
           )}
-          {form.type === 'expense' && (
+          {planLinked && <p className="text-xs text-pine-700">该账户关联了收付计划，类型已锁定。请从账户列表进入计划调整金额或日期。</p>}
+          {form.type === 'expense' && !form.plan && (
             <div>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.isFixed} onChange={(e) => set('isFixed', e.target.checked)} className="accent-pine-600" />
@@ -2801,6 +3859,36 @@ function Field({ label, htmlFor, error, children }) {
 }
 
 // ---------- 月度结账 ----------
+function PlanReconciliation({ rows, isClosed, onLocate, onUse }) {
+  if (!rows.length) return null;
+  const waiting = rows.filter(r => r.pending).length;
+  return (
+    <details className="panel plan-check">
+      <summary>
+        <span className="font-semibold text-slate-800">计划与实际</span>
+        <span className="ml-3 text-sm">{rows.length} 项{waiting > 0 ? ' · ' + waiting + ' 项待核对' : ''}</span>
+      </summary>
+      <p className="text-xs text-slate-500 pb-3">{isClosed ? '显示结账时的计划金额。' : '按账户汇总当月计划，含额外还款。确认收付后再填入实际金额，负债余额请单独核对。'}</p>
+      {rows.map(({ account, amount, actual, pending, canUse }) => (
+        <div key={account.id} className="flex items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
+          <div className="min-w-0">
+            <div className="font-medium">{account.member} · {account.name}</div>
+            <div className="text-xs text-slate-600 mt-1 flex flex-wrap gap-x-3">
+              <span>计划{account.type === 'expense' ? '支出' : '收入'} {planMoney(amount)}</span>
+              <span className={pending || actual !== amount ? 'text-amber-700' : 'text-pine-700'}>
+                {pending ? '待核对' : '实际 ' + planMoney(actual)}
+              </span>
+            </div>
+          </div>
+          {!isClosed && (canUse
+            ? <button className="ui-button-secondary shrink-0" aria-label={'确认实收实付 ' + account.member + ' ' + account.name} onClick={() => onUse(account, amount)}>{account.type === 'expense' ? '确认已付' : '确认已收'}</button>
+            : <button className="text-pine-700 shrink-0 min-h-11" onClick={() => onLocate(account.id)}>核对实录 ›</button>)}
+        </div>
+      ))}
+    </details>
+  );
+}
+
 function Closing({ accounts, setAccounts, records, setRecords, series, monthStatus, setMonthStatus, monthMeta, setMonthMeta, goals, goalHistory, setGoalHistory, initialMonth, isDataPersisted, storageIssue, onRetrySave, onExportCopy, onReloadSaved }) {
   const months = Object.keys(records).sort();
   const [sel, setSel] = useState(initialMonth || months[months.length - 1]);
@@ -3167,6 +4255,25 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const hasValidAmount = (account) => !amountErrors[account.id] && !hasInvalidPendingDraft(account)
     && Object.prototype.hasOwnProperty.call(rec, account.id) && rec[account.id] !== '' && rec[account.id] != null
     && Number.isFinite(Number(rec[account.id]));
+  const planRows = closingAccounts.flatMap(account => {
+    const id = account.id;
+    const amount = preserveMonthAccounts ? currentMonthMeta.planAmounts?.[id]
+      : isActive(account) && (account.plan || account.isFixed) ? planTotal(planItems(account, sel)) : 0;
+    if (!amount) return [];
+    const actual = recordAmount(rec, id);
+    const pending = !isClosed && (pendingInputAccounts.includes(account) || !hasValidAmount(account));
+    const canUse = pending && !hasPendingAmountDraft(account) && (!Object.hasOwn(rec, id) ||
+      (actual === 0 && pendingFlowAccounts.includes(account) && hasValidAmount(account)));
+    return [{ account, amount, actual, pending, canUse }];
+  });
+  const usePlannedAmount = (account, amount) => {
+    if (isClosed || !planRows.some(row => row.account.id === account.id && row.canUse)) return;
+    setRecords(prev => ({ ...prev, [sel]: { ...prev[sel], [account.id]: amount } }));
+    setAmountDrafts(prev => ({ ...prev, [account.id]: String(amount) }));
+    setAmountOriginals(prev => ({ ...prev, [account.id]: amount }));
+    setMonthMeta(prev => markLaterMonthsForReview(prev, sel, records, monthStatus));
+    markInputReviewed(account);
+  };
   const closeBlockers = closingAccounts.flatMap((account) => {
     if (amountErrors[account.id] || hasInvalidPendingDraft(account)) return [{ id: account.id, member: account.member, name: account.name, message: `账户「${account.member} · ${account.name}」金额尚未保存` }];
     if (!hasValidAmount(account)) {
@@ -3196,6 +4303,9 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const closeMonth = () => {
     setMonthMeta((prev) => {
       const next = { ...(prev[sel] || {}) };
+      if (!preserveMonthAccounts && planRows.length) {
+        next.planAmounts = Object.fromEntries(planRows.map(row => [row.account.id, row.amount]));
+      }
       delete next.reviewRequired;
       delete next.reviewReason;
       delete next.reopenedAt;
@@ -3467,6 +4577,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                   </div>
                 </div>)}
           </div>}
+          <PlanReconciliation key={sel} rows={planRows} isClosed={isClosed} onLocate={locateClosingAccount} onUse={usePlannedAmount} />
           <div className={`grid gap-3 items-start ${populatedMembers.length === 3 ? 'lg:grid-cols-3' : populatedMembers.length === 2 ? 'md:grid-cols-2' : ''}`}>
             <div role="group" aria-label="切换录入成员" className="sticky top-[calc(var(--bar)+env(safe-area-inset-top))] z-10 grid grid-cols-3 gap-1 bg-white rounded-xl p-1 border border-slate-200 sm:hidden">
               {closingMembers.map((member) => (
@@ -3505,6 +4616,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                           const amountError = amountErrors[a.id];
                           const originalAmount = Object.prototype.hasOwnProperty.call(amountOriginals, a.id) ? amountOriginals[a.id] : rec[a.id];
                           const canRestoreAmount = originalAmount !== '' && originalAmount != null && Number.isFinite(Number(originalAmount));
+                          const expected = planRows.find(row => row.account.id === a.id);
                           const errorId = `amount-error-${a.id}`;
                           return (
                             <div key={a.id} className="flex items-start gap-3">
@@ -3514,6 +4626,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                                   {!isActive(a) && <span className="ml-1 text-xs text-slate-400">已停用 · 本月有记录</span>}
                                   {a.type === 'expense' && a.isFixed && <span className="ml-1 text-xs text-amber-600">固定</span>}
                                 </label>
+                                {expected && !a.isFixed && <div className="text-xs text-pine-700 mt-1">计划 {planMoney(expected.amount)}</div>}
                                 {showPrevious && (
                                   previousMonth ? (
                                     <div className="ui-number text-xs text-slate-500 mt-1 leading-5 break-words">
@@ -3524,7 +4637,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                                 )}
                               </div>
                               <div className="w-36 max-w-[48%] shrink-0">
-                                <input id={`closing-amount-${a.id}`} data-closing-account-id={a.id} type="text" inputMode="decimal" aria-label={`${member} ${a.name}${isPendingInput ? ' 待处理' : ''}`} aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? errorId : undefined} title={isPendingBalance ? previousMonth ? `沿用${previousPeriodLabel}金额，结账时将统一确认` : '首月余额初始为 0，结账时将统一确认' : isPendingFlow ? '本月仍为初始值 0，结账时将统一确认' : isPendingAmount ? '本次修改尚未确认，离开时会保留草稿' : undefined} value={inputValue}
+                                <input id={`closing-amount-${a.id}`} data-closing-account-id={a.id} type="text" inputMode="decimal" aria-label={`${member} ${a.name}${isPendingInput ? ' 待处理' : ''}`} aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? errorId : undefined} title={isPendingBalance ? previousMonth ? `沿用${previousPeriodLabel}金额，结账时将统一确认` : '首月余额初始为 0，结账时将统一确认' : isPendingFlow ? '本月收付金额待核对，结账时将统一确认' : isPendingAmount ? '本次修改尚未确认，离开时会保留草稿' : undefined} value={inputValue}
                                   enterKeyHint={a === entryOrder[entryOrder.length - 1] ? 'done' : 'next'} onKeyDown={(e) => advanceAmount(e, a)} placeholder="待填写"
                                   onFocus={(e) => e.currentTarget.select()}
                                   onChange={(e) => setAmountValue(a, e.target.value)} onBlur={(e) => finishAmountEdit(a, e.target.value)}
@@ -3552,7 +4665,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
           </div>
 
           {!isClosed && <p className="text-xs text-slate-500 px-1">
-            {sel === latestMonth ? '最新月份的固定支出修改后，会同步为以后月份的默认金额。' : '历史月份的修改只影响当月，不会改变以后月份的默认金额。'}
+            {sel === latestMonth ? '普通固定支出会同步默认金额。有收付计划的账户只修改当月实录。' : '历史月份的修改只影响当月，不会改变以后月份的默认金额。'}
           </p>}
 
           {selectedSummary?.netChange != null && (
@@ -3760,11 +4873,11 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
             )}
             {pendingFlowAccounts.length > 0 && (
               <div className="mb-4">
-                <p className="text-sm font-medium text-amber-700 mb-2">以下收入或非固定支出仍使用本月初始值 0：</p>
+                <p className="text-sm font-medium text-amber-700 mb-2">请核对以下收支，可能仍为初始值或调整计划前带入的金额。</p>
                 <ul className="space-y-1 text-sm text-amber-800 bg-amber-50 rounded-lg p-3">
-                  {pendingFlowAccounts.map((account) => <li key={account.id}>• {account.member} · {account.name}：{fmtYuan(rec[account.id] || 0)}</li>)}
+                  {pendingFlowAccounts.map((account) => <li key={account.id}>• {account.member} · {account.name}：{planMoney(recordAmount(rec, account.id))}</li>)}
                 </ul>
-                <p className="text-xs text-slate-500 mt-2">确认结账后，系统会把这些项目视为本月确实为 0。</p>
+                <p className="text-xs text-slate-500 mt-2">确认结账后，将按上面列出的金额计入本月实际收支。</p>
               </div>
             )}
             {closeWarnings.length > 0 ? (

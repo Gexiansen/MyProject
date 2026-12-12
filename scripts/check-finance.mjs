@@ -19,6 +19,156 @@ vm.runInContext(between('const STORAGE_KEY =', '// ---------- 演示数据 -----
 vm.runInContext(between('const isActive =', 'const missingMonthsBetween ='), context);
 vm.runInContext(between('function resolveGoalCurrentAmount(', 'function getGoalProgress('), context);
 const run = (code) => vm.runInContext(code, context);
+// 收付按自然月排期，保留原始扣款日，月末截短不能改变后续月份。
+vm.runInContext(between('function nextMonth(', 'function resolveGoalCurrentAmount('), context);
+const makePlan = (start, amount, interval, opts = {}) => ({
+  start, amount, interval, end: '', debtId: '', changes: [], extras: [], reminderDays: 7, ...opts,
+});
+const flows = [
+  { id: 'mortgage', name: '房贷月供', type: 'expense', plan: makePlan('2026-12-05', 8000, 1, { debtId: 'loan' }) },
+  { id: 'loan', name: '房贷', type: 'liability' },
+  { id: 'rent', name: '季度交租', type: 'expense', plan: makePlan('2026-10-08', 12000, 3) },
+  { id: 'let', name: '季度收租', type: 'income', plan: makePlan('2027-01-25', 15000, 3, { end: '2027-04-25' }) },
+  { id: 'interest', name: '短借', type: 'expense', plan: makePlan('2027-01-10', 600, 1, {
+    changes: [{ month: '2027-03', scope: 'once', amount: 0 }, { month: '2027-02', scope: 'future', amount: 420.25 }],
+    extras: [{ date: '2027-01-18', amount: 30000, label: '还本' }],
+  }) },
+].map(a => ({ member: '共同', ...a }));
+const planBook = { accounts: flows, records: { '2026-12': { loan: 100000, mortgage: 8000 } } };
+context.planBook = planBook;
+const monthlyPlans = (accounts, key) => {
+  context.flowAccounts = accounts;
+  context.flowMonth = key;
+  return run('planMonth(flowAccounts, flowMonth)');
+};
+const january = monthlyPlans(run('normalizeImportedData(planBook).accounts'), '2027-01');
+assert.equal(january.expense, 50600);
+assert.equal(january.income, 15000);
+assert.equal(january.peak, 50600, '晚收租金不能抵扣月初备款需求');
+assert.equal(january.peakDate, '2027-01-18');
+assert.equal(january.items.length, 5);
+assert.equal(monthlyPlans(flows, '2027-02').expense, 8420.25);
+assert.equal(monthlyPlans(flows, '2027-03').expense, 8000, '仅跳过本期');
+assert.equal(monthlyPlans(flows, '2027-04').expense, 20420.25);
+assert.equal(monthlyPlans(flows, '2027-04').income, 15000, '结束日包含在内');
+assert.equal(monthlyPlans(flows, '2027-07').income, 0);
+assert.deepEqual(planBook.records, { '2026-12': { loan: 100000, mortgage: 8000 } });
+const monthEnd = [{ ...flows[0], plan: makePlan('2027-12-31', 0.1, 1) }];
+assert.equal(monthlyPlans(monthEnd, '2028-02').items[0].date, '2028-02-29');
+assert.equal(monthlyPlans(monthEnd, '2028-03').items[0].date, '2028-03-31');
+assert.equal(monthlyPlans(monthEnd, '2029-02').items[0].date, '2029-02-28');
+const single = { ...flows[3], plan: makePlan('2028-02-29', 1, 0) };
+assert.equal(monthlyPlans([single], '2028-03').income, 0);
+assert.equal(monthlyPlans([single, ...monthEnd], '2028-02').peak, 0.1, '同一天先扣后收');
+const legacyExpense = { id: 'fixed', type: 'expense', isFixed: true, fixedAmount: '0.20' };
+const legacyMonth = monthlyPlans([legacyExpense, ...monthEnd], '2028-02');
+assert.equal(legacyMonth.expense, 0.3);
+assert.equal(legacyMonth.peak, null, '缺少日期时不猜备款时间');
+assert.equal(legacyMonth.items.at(-1).date, '');
+assert.equal(monthlyPlans([{ ...legacyExpense, active: false }, { ...flows[0], active: false }], '2028-02').expense, 0);
+for (const fixedAmount of [null, '', 0, -1, 1e15]) assert.equal(monthlyPlans([{ ...legacyExpense, fixedAmount }], '2027-01').items.length, 0);
+const originalDraft = { initialFlowIds: ['let'], reviewedFlowIds: ['let', 'rent'], pendingAmountDrafts: { rent: '-' } };
+context.beforeConversion = { '2027-01': originalDraft, '2026-12': { reviewRequired: true } };
+const converted = run('reviewConvertedFixed(beforeConversion, "2027-01", "rent", planBook.accounts)');
+assert.deepEqual(Array.from(converted['2027-01'].initialFlowIds), ['let', 'rent'], '重新核对旧默认值');
+assert.deepEqual(Array.from(converted['2027-01'].reviewedFlowIds), ['let']);
+assert.equal(converted['2027-01'].pendingAmountDrafts.rent, '-');
+assert.equal(converted['2026-12'], context.beforeConversion['2026-12']);
+assert.deepEqual(originalDraft.initialFlowIds, ['let']);
+for (const patch of [
+  ...[null, '', -1, 0, 1.001, '20', NaN].map(amount => ({ amount })),
+  { interval: -1 }, { interval: 1.5 }, { interval: 121 }, { start: '2027-02-29' }, { end: '2025-01-01' },
+  { debtId: 'rent' }, { debtId: 'missing' }, { changes: [null] }, { extras: [{}] }, { reminderDays: -1 },
+  { changes: [{ month: '2027-01', scope: 'future', amount: 0 }] },
+  { changes: [{ month: '2027-01', scope: 'once', amount: 20 }, { month: '2027-01', scope: 'future', amount: 40 }] },
+  { start: '2027-01-31', interval: 3, changes: [{ month: '2027-02', scope: 'once', amount: 80 }] },
+  { extras: [{ date: '2026-12-02', label: '还本', amount: 20 }] },
+  { amount: 5e13, extras: [{ date: '2027-01-18', label: '还本', amount: 5e13 }] },
+]) {
+  context.badPlan = { ...planBook, accounts: [{ ...flows[0], plan: { ...flows[0].plan, ...patch } }, ...flows.slice(1)] };
+  assert.throws(() => run('normalizeImportedData(badPlan)'), /收付计划/);
+}
+context.duplicateDebt = { ...planBook, accounts: [...flows, { ...flows[0], id: 'another' }] };
+assert.throws(() => run('normalizeImportedData(duplicateDebt)'), /同一负债/);
+context.double = { ...planBook, accounts: [{ ...flows[0], isFixed: true }, ...flows.slice(1)] };
+assert.throws(() => run('normalizeImportedData(double)'), /收付计划/);
+for (const planAmounts of [{ missing: 1 }, { mortgage: 'x' }, { mortgage: -1 }, { interest: 2 }]) {
+  context.badMeta = { ...planBook, monthMeta: { '2026-12': { planAmounts } } };
+  assert.throws(() => run('normalizeImportedData(badMeta)'), /计划核对/);
+}
+assert.equal(run('cleanAccountMeta({"2027-01":{planAmounts:{rent:12000}}},"rent")["2027-01"].planAmounts.rent'), undefined);
+
+
+// 下月初现金只衔接一次。本月未结账时，不把草稿余额与整月计划叠加。
+const cashAccount = { id: 'cash', type: 'asset', name: '现金', category: 'cash', member: '共同' };
+const basisAccounts = [cashAccount, { ...cashAccount, id: 'other', active: false }, { ...cashAccount, id: 'stock', category: 'investment' }];
+const basisOf = (records, status, meta = {}, accounts = basisAccounts) => {
+  context.basisArgs = [accounts, records, status, meta, { month: '2027-01', income: 800, expense: 400 }];
+  return run('cashBasis(...basisArgs)');
+};
+const actualCash = { cash: 0, stock: 90000, other: 5000 };
+const balances = { '2026-12': { cash: -200 }, '2027-01': actualCash, '2027-02': { cash: 1000000 } };
+const closedNow = { '2027-01': 'closed' };
+assert.equal(basisOf(balances, closedNow).amount, 0);
+assert.equal(basisOf(balances, { '2026-12': 'closed', '2027-01': 'draft' }).amount, 200);
+assert.equal(basisOf({ '2027-01': { cash: -80.13 } }, closedNow).amount, -80.13);
+assert.equal(basisOf({ '2026-10': { cash: 200 } }, { '2026-10': 'closed' }).amount, null);
+assert.equal(basisOf({ '2027-02': { cash: 200 } }, { '2027-02': 'closed' }).amount, null);
+assert.equal(basisOf(balances, closedNow, {}, []).amount, null);
+for (const cash of [undefined, '', null]) assert.equal(basisOf({ '2027-01': { cash } }, closedNow).amount, null);
+for (const check of [{ reviewRequired: true }, { reopenedAt: '2027-02-01' }, { pendingAmountDrafts: { cash: '-' } }, { inheritedBalanceIds: ['cash'] }]) {
+  assert.equal(basisOf(balances, closedNow, { '2027-01': check }).amount, null);
+}
+const cashYear = (accounts, opening, cost = 0) => {
+  context.outlookArgs = [Array.from({ length: 12 }, (_, i) => monthlyPlans(accounts, '2027-' + String(i + 1).padStart(2, '0'))), opening, cost];
+  return run('cashForecast(...outlookArgs)');
+};
+const planOnce = (account, start, amount) => ({ ...account, plan: makePlan(start, amount, 0) });
+const inOut = [planOnce(flows[2], '2027-01-03', 8000), planOnce(flows[3], '2027-01-25', 12000)];
+const recovered = cashYear(inOut, 5000);
+assert.equal(recovered.rows[0].end, 9000);
+assert.equal(recovered.rows[0].low, -3000);
+assert.equal(recovered.first.date, '2027-01-03');
+assert.equal(recovered.topUps[0].amount, 3000);
+assert.equal(recovered.required, 8000);
+assert.equal(cashYear(inOut, 8000).first, null, '余额恰好为零不报警');
+const staggered = cashYear([planOnce(flows[2], '2027-01-02', 20), planOnce(flows[2], '2027-03-06', 90)], 10);
+assert.equal(staggered.rows[1].start, -10);
+assert.equal(staggered.worst.month, '2027-03');
+assert.deepEqual(Array.from(staggered.topUps, item => item.amount), [10, 90], '已覆盖的缺口不重复补入');
+assert.equal(staggered.topUps[1].date, '2027-03-06');
+const twoDips = cashYear([...inOut, planOnce(flows[2], '2027-01-17', 4000), planOnce(flows[2], '2027-04-15', 12000)], 5000);
+assert.equal(twoDips.topUps.length, 1, '一个月有多次扣款，按首次出现缺口的时间备足该月所需');
+assert.equal(twoDips.first.date, '2027-01-03');
+assert.equal(twoDips.first.amount, 7000);
+assert.equal(cashYear(inOut, 10000, 800).rows[11].end, 4400);
+const unknownDates = cashYear([...inOut, legacyExpense], 6000);
+assert.equal(unknownDates.partial, true);
+assert.equal(unknownDates.rows[0].low, null);
+assert.equal(unknownDates.rows[0].end, 9999.8);
+assert.equal(unknownDates.worst.floor, -2000, '未定日的支出不应掩盖已知日期的缺口');
+assert.equal(cashYear([legacyExpense], 0).first.date, '');
+assert.equal(cashYear([], -15).first.date, '2027-01-01');
+assert.equal(cashYear([], 0).worst.floor, 0);
+assert.equal(cashYear([], 1e15).safe, false);
+const debtSchedule = [{ ...flows[0], plan: { ...flows[0].plan, end: '2027-03-05', extras: [{date:'2027-02-19',amount:50000,label:'还本'}] } }, flows[1], flows[2]];
+const debtYear = cashYear(debtSchedule, 100000);
+assert.equal(debtYear.peakDebt, 58000, '不含未关联的房租，也不重复扣除贷款余额');
+assert.equal(debtYear.rows[1].end, 22000);
+context.endArgs = [debtSchedule, debtYear.rows];
+const lastPayment = run('repaymentEnds(...endArgs)');
+assert.equal(lastPayment[0].loans[0].debt.id, 'loan');
+assert.equal(lastPayment[0].index, 2);
+const secondLoan = { ...flows[1], id: 'loan2' };
+const sameMonth = { ...flows[0], id: 'second', plan: makePlan('2027-03-01', 100, 0, { debtId: 'loan2' }) };
+context.endArgs = [[...debtSchedule, secondLoan, sameMonth], debtYear.rows];
+assert.deepEqual(Array.from(run('repaymentEnds(...endArgs)')[0].loans, item => item.debt.id), ['loan2', 'loan'], '同名负债也按账户分别统计，同月按到期日排序');
+assert.equal(run('trialCents("-0.01", true)'), -1);
+for (const input of ['-1', '1e3', '.001', '1.999', 'a', ' ', '']) {
+  context.costInput = input;
+  assert.equal(run('trialCents(costInput, false)'), null);
+}
+
 const base = { accounts: [{ id: 'cash', name: '现金', type: 'asset', member: '共同' }], records: { '2026-01': { cash: 0 }, '2026-02': { cash: -10 } } };
 context.data = base;
 assert.equal(run('normalizeImportedData(data).records["2026-02"].cash'), -10);
@@ -583,4 +733,4 @@ assert.equal(closedLabel(false, null), '已结账 · 保存中');
 assert.equal(closedLabel(false, { status: 'error' }), '已结账 · 修改未保存');
 assert.equal(closedLabel(true, { status: 'conflict' }), '已结账 · 修改未保存', '旧页历史保存过的内容发生冲突后也不能宣称当前已保存');
 assert.equal(closedLabel(true, null), '已结账并保存');
-console.log('财务回归检查通过：读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');
+console.log('财务回归检查通过：现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');
