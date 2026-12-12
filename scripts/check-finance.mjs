@@ -398,6 +398,7 @@ assert.equal(secondYear.growth, -20);
 assert.equal(secondYear.yoyAbs, -20);
 assert.equal(secondYear.yoyPct, null);
 assert.equal(secondYear.comparisonYear, '2026');
+assert.equal(secondYear.comparisonMonth, '2026-01', '年度比较标注此前实际记录月份');
 assert.equal(secondYear.savingsRate, null);
 
 context.newMonth = '2026-01';

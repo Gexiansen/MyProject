@@ -2,16 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
 <meta name="theme-color" content="#ffffff">
 <title>家庭财务</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
   html, body { margin: 0; -webkit-tap-highlight-color: transparent; }
-  body { padding-bottom: env(safe-area-inset-bottom); background: #f1f5f9; }
+  body { background: #f4f7f5; }
   header { padding-top: env(safe-area-inset-top); }
-  .finance-app { --ui-ink: #1e293b; --ui-muted: #64748b; --ui-line: #e2e8f0; --ui-accent: #4f46e5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.5; }
+  .finance-app { --ui-ink: #172f29; --ui-muted: #60736c; --ui-line: #e0e8e4; --ui-accent: #106451; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.5; }
   .finance-app .text-xs, .finance-app [class~="text-[10px]"], .finance-app [class~="text-[11px]"] { font-size: 13px; line-height: 1.5; }
   .finance-app .text-slate-400 { color: var(--ui-muted); }
   .finance-app button { min-height: 44px; transition: background-color 150ms, border-color 150ms, color 150ms; }
@@ -19,12 +20,12 @@
   .finance-app button:focus-visible, .finance-app summary:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
   .finance-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .finance-app select { min-height: 44px; }
   .finance-app input, .finance-app select, .finance-app textarea { accent-color: var(--ui-accent); }
-  .finance-app input:focus-visible, .finance-app select:focus-visible, .finance-app textarea:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 1px; }
+  .finance-app input:focus-visible, .finance-app select:focus-visible, .finance-app textarea:focus-visible { outline: 2px solid #65af99; outline-offset: 1px; }
   .finance-app .ui-number, .finance-app input[inputmode="decimal"], .finance-app dd, .finance-app td:not(:first-child), .finance-app .font-bold { font-variant-numeric: tabular-nums; }
   .finance-app .ui-section-title { font-size: 15px; font-weight: 600; color: var(--ui-ink); }
   .finance-app .ui-button-primary, .finance-app .ui-button-secondary, .finance-app .ui-button-danger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 9px 14px; border: 1px solid transparent; border-radius: 10px; font-size: 14px; font-weight: 500; }
   .finance-app .ui-button-primary { color: #fff; background: var(--ui-accent); }
-  .finance-app .ui-button-primary:hover { background: #4338ca; }
+  .finance-app .ui-button-primary:hover { background: #094b3d; }
   .finance-app .ui-button-secondary { color: #475569; background: #fff; border-color: #cbd5e1; }
   .finance-app .ui-button-secondary:hover { background: #f8fafc; }
   .finance-app .ui-button-danger { color: #fff; background: #be123c; }
@@ -41,8 +42,293 @@
   @media (prefers-reduced-motion: reduce) { .finance-app button { transition: none; } }
   #root.app-loading { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #64748b; font: 14px -apple-system, sans-serif; }
   @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
-  .spin { width: 32px; height: 32px; border: 3px solid #e2e8f0; border-top-color: #6366f1; border-radius: 50%; animation: r 0.8s linear infinite; }
+  .spin { width: 32px; height: 32px; border: 3px solid #e2e8f0; border-top-color: #106451; border-radius: 50%; animation: r 0.8s linear infinite; }
   @keyframes r { to { transform: rotate(360deg); } }
+  /* 页面锁与品牌 */
+  .brand-mark { width: 36px; height: 36px; flex: none; }
+  .landscape { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .lock-screen { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 100svh; padding: 44px max(6vw, (100vw - 1300px)/2) 44px 24px; background: #e6ecda; }
+  .unlock { position: relative; text-align: center; border-radius: 28px; background: #fffefa; width: min(440px, 46vw); padding: 46px 42px 32px; box-shadow: 0 24px 80px #17372d35, 0 2px 6px #17372d0d; }
+  .unlock .brand-mark { width: 56px; height: 56px; margin: auto; }
+  .unlock h1 { font-size: 28px; margin: 14px 0 6px; font-weight: 650; letter-spacing: .04em; }
+  .passcode { display: grid; position: relative; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 9px; margin: 26px 0 0; }
+  .passcode span { display: grid; place-items: center; height: 60px; border: 1px solid #d5e0dc; border-radius: 12px; background: #fff; color: var(--ui-accent); font-size: 24px; }
+  .passcode input { position: absolute; inset: 0; height: 100%; width: 100%; opacity: 0; cursor: text; }
+  .passcode:focus-within .current { border-color: #1a8067; box-shadow: 0 0 0 3px #19846122; }
+  .passcode:focus-within .current:empty::after { content: ''; height: 23px; width: 2px; background: var(--ui-accent); }
+  .passcode input[aria-invalid=true] ~ span { border-color: #d45859; }
+  .finance-app .unlock button { min-height: 54px; margin-top: 24px; font-size: 16px; gap: 12px; border-radius: 13px; width: 100%; }
+  .unlock-note { display: flex; justify-content: center; gap: 6px; color: var(--ui-muted); font-size: 13px; margin-top: 28px; padding-top: 21px; border-top: 1px solid var(--ui-line); }
+  @media(max-width: 760px), (max-aspect-ratio: 6/5) {
+    .lock-screen { flex-direction: column; padding: 0; background: #fffefa; }
+    .lock-screen .landscape { position: relative; flex: 1 0 auto; height: clamp(230px,40svh,440px); }
+    .unlock { width: 100%; border-radius: 26px 26px 0 0; padding: 32px max(25px,(100% - 360px)/2) calc(22px + env(safe-area-inset-bottom)); margin-top: -26px; box-shadow: none; }
+    .unlock .brand-mark { width: 44px; height: 44px; }
+    .unlock h1 { font-size: 24px; margin-top: 10px; }
+    .passcode { gap: 7px; margin-top: 20px; }
+    .passcode span { height: 54px; }
+    .unlock-note { margin-top: 20px; padding-top: 16px; }
+  }
+
+  /* 全局导航 */
+  .finance-app { --bar: 68px; --gap: 20px; --panel: 22px; --nav: 0px; --gutter: clamp(20px,4vw,48px); color: var(--ui-ink); background: #f4f7f5; font-variant-numeric: tabular-nums; }
+  .finance-app.lock-screen { background: #fffefa; }
+  .finance-app svg[stroke] { stroke-width: 1.8; flex: none; }
+  .finance-app :is(input,textarea,select,button,summary) { scroll-margin-block: calc(var(--bar) + env(safe-area-inset-top) + 10px) calc(var(--nav) + env(safe-area-inset-bottom) + 12px); }
+  .finance-app button:not(:disabled):active { filter: brightness(.95); }
+  .finance-app button:disabled { opacity: .56; }
+  .finance-app .ui-button-primary { font-weight: 600; box-shadow: 0 2px 3px #173e3010; }
+  .finance-app .ui-button-secondary { color: #24564c; border-color: #d5e0db; }
+  .finance-app .ui-button-secondary:hover { background: #eef6f1; }
+  .finance-app .ui-section-title { font-size: 17px; font-weight: 650; }
+  .finance-app :is(dd,td,.ui-number,.ui-section-title) { overflow-wrap: anywhere; }
+  .finance-app input[aria-invalid=true] { border-color: #dc5167; }
+  .finance-app .ui-dialog { overflow-wrap: anywhere; border: none; border-radius: 22px; }
+  .ui-dialog h3 { font-size: 18px; }
+  .finance-app .ui-dialog-footer { background: #f9fbfa; }
+  .finance-app div:has(> .ui-dialog) { background: #0a281f66; backdrop-filter: blur(4px); }
+  html:has(.ui-dialog) { overflow: hidden; }
+  .finance-app .ui-dialog :is(input,textarea,select,button) { scroll-margin-block: 8px; }
+  .app-header { position: sticky; z-index: 20; top: 0; background: #fffffffa; border-bottom: 1px solid #e0e8e4; }
+  .app-bar, .app-main { max-width: calc(1160px + 2 * var(--gutter)); padding-inline: var(--gutter); margin-inline: auto; }
+  .app-bar, .app-brand, .app-nav, .app-nav button, .app-tools, .page-top, .save-label, .demo-button, .page-note, .page-top h2 { display: flex; align-items: center; }
+  .app-bar { height: var(--bar); justify-content: space-between; gap: 12px; }
+  .app-brand { gap: 10px; font-size: 20px; font-weight: 700; white-space: nowrap; letter-spacing: .01em; }
+  .app-tools { gap: 14px; }
+  .save-label { font-size: 13px; color: #556d65; gap: 6px; }
+  .save-label[data-feedback=saved] { color: var(--ui-accent); }
+  .save-label svg { padding: 2px; background: #def2e9; border-radius: 100%; color: #116851; width: 18px; height: 18px; stroke-width: 2.5; }
+  .app-nav { gap: 4px; height: 100%; }
+  .app-nav button { position: relative; gap: 8px; padding: 0 clamp(10px,1.3vw,20px); font-weight: 500; border-radius: 11px; color: #53625f; }
+  .app-nav button:hover, .app-tools button:hover { color: var(--ui-accent); background: #f2f7f4; }
+  .app-nav button[aria-current] { color: var(--ui-accent); background: #e5f2ec; font-weight: 650; }
+  .app-nav svg { width: 18px; height: 18px; }
+  .app-tools .more { width: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ui-line); }
+  .app-tools .more[aria-expanded=true] { background: #e8f4ef; color: var(--ui-accent); }
+  .app-tools #more-menu { max-height: calc(100dvh - var(--bar) - 24px - env(safe-area-inset-top)); width: 202px; overflow-y: auto; overscroll-behavior: contain; }
+  #more-menu button { scroll-margin-block: 3px; }
+  .app-tools .demo-button { flex: none; color: #925916; gap: 2px; position: relative; padding-inline: 9px; font-size: 13px; font-weight: 500; }
+  .demo-button::before { content: ''; position: absolute; inset: 8px 0; border-radius: 8px; background: #fff2d6; z-index: -1; }
+  .demo-panel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; padding: 12px 16px; background: #fff7e6; border-radius: 14px; color: #815114; }
+  .demo-panel p { flex: 1 1 350px; }
+  .app-main { padding-top: 28px; padding-bottom: calc(var(--nav) + 46px + env(safe-area-inset-bottom)); outline: none; }
+  .page-top { justify-content: space-between; gap: 8px; margin-bottom: var(--gap); }
+  .page-top h2 { font-size: 27px; font-weight: 690; gap: 10px; letter-spacing: -.02em; }
+  .page-note { flex-wrap: wrap; gap: 2px 12px; color: var(--ui-muted); font-size: 13px; margin-top: 3px; }
+  .page-note strong { font-weight: 500; color: #985807; }
+  .page-top button { flex: none; }
+  .app-main .panel, .app-main .rounded-xl.bg-white.border-slate-200 { background: #fff; border: 1px solid #dfe8e3; border-radius: 19px; box-shadow: 0 2px 5px #143b2804, 0 5px 15px #143b2803; }
+  .app-main .panel { padding: var(--panel); min-width: 0; }
+  .finance-app details summary { min-height: 44px; align-content: center; color: #48635b; }
+  .finance-app details summary:hover { color: var(--ui-accent); }
+  .finance-app :is(td,th) { padding: 12px; }
+  .finance-app thead { background-color: #f3f7f5; }
+  .finance-app tbody tr:hover { background-color: #f0f8f3; }
+  @media (max-width: 1040px) {
+    .app-tools { gap: 6px; }
+    .app-nav button { padding: 0 9px; gap: 6px; }
+  }
+  @media (max-width: 940px) {
+    .finance-app { --bar: 60px; --nav: 65px; --gutter: 16px; --gap: 14px; --panel: 18px; }
+    .app-nav { position: fixed; bottom: 0; left: 0; right: 0; height: auto; padding: 5px 5px calc(5px + env(safe-area-inset-bottom)); background: #fffffff7; backdrop-filter: blur(16px); border-top: 1px solid var(--ui-line); box-shadow: 0 -3px 14px #143b2806; gap: 0; }
+    .app-nav button { flex: 1; flex-direction: column; justify-content: center; gap: 3px; font-size: 12px; min-height: 55px; padding: 0; }
+    .app-nav svg { width: 21px; height: 21px; }
+    .app-brand { font-size: 18px; gap: 7px; }
+    .app-tools .more { border: 0; }
+    .app-tools { margin-right: -9px; }
+    .brand-mark { width: 32px; height: 32px; }
+    .app-main { padding-top: 18px; }
+    .page-top h2 { font-size: 23px; }
+    .page-note { font-size: 12px; }
+    .demo-panel { gap: 6px; }
+    .demo-panel button { font-size: 13px; padding-inline: 9px; }
+  }
+  @media(max-width: 470px) {
+    .page-top .ui-button-primary, .page-top .ui-button-secondary { padding: 8px 12px; font-size: 13px; }
+    .page-note { gap: 1px 6px; }
+    .page-top { align-items: flex-start; }
+    .page-top button { margin-top: 6px; }
+    .app-tools { gap: 4px; }
+    .app-tools .save-label { font-size: 12px; gap: 3px; }
+  }
+  @media(max-width: 360px) {
+    .finance-app { --gutter: 11px; --panel: 15px; }
+    .save-label .saved-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .app-nav button { font-size: 11px; }
+    .app-bar { gap: 4px; }
+  }
+  @media(prefers-reduced-motion: no-preference) {
+    .ui-dialog, #more-menu, .demo-panel { animation: appear .18s ease-out; }
+    @keyframes appear { from { opacity: 0; transform: translateY(5px); } }
+  }
+  /* 总览 */
+  .overview, .dashboard-grid { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1fr); }
+  .dashboard-grid { grid-template-columns: minmax(0,1.42fr) minmax(0,1fr); }
+  .dashboard-grid > * { min-width: 0; }
+  .panel-heading { display: flex; align-items: center; gap: 9px; min-height: 28px; }
+  .panel-heading > svg { width: 21px; height: 21px; color: var(--ui-accent); }
+  .panel-heading > :last-child:not(:first-child):not(h2) { margin-left: auto; }
+  .wealth { position: relative; border-radius: 20px; overflow: hidden; background: #0c5145; color: #fff; }
+  .wealth .landscape { left: auto; width: 75%; transform: scaleX(-1); }
+  .wealth::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0b4b40 0%, #0c5145 24%, #0c5145d9 39%, #0c514507 70%, #0c514511),linear-gradient(0deg,#082f2ba6, transparent 52%); }
+  .balance-content { z-index: 1; position: relative; padding: 18px 28px 25px; display: flex; flex-direction: column; min-height: 100%; }
+  .balance-content h2 { font-weight: 500; font-size: 16px; }
+  .unit-toggle { background: transparent; opacity: .9; display: flex; align-items: center; gap: 5px; font-size: 12px; border-radius: 7px; padding: 0 8px; position: relative; }
+  .unit-toggle::before { content: ''; position: absolute; inset: 9px 0; background: #ffffff21; border-radius: 7px; }
+  .unit-toggle:hover::before { background: #ffffff40; }
+  .finance-app .unit-toggle:focus-visible { outline-color: #fff; }
+  .balance-amount, .balance-detail dd, .flow-total strong, .flow-total b, .flow-rows dd, .change-equation strong, .allocation-center strong { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; letter-spacing: -.015em; overflow-wrap: anywhere; }
+  .balance-amount { font-size: clamp(36px,3.8vw,52px); font-weight: 600; line-height: 1.18; margin: 4px 0 10px; text-shadow: 0 2px 6px #143d3422; }
+  .balance-change, .balance-change span { display: flex; align-items: center; gap: 10px; }
+  .balance-change { color: #d3eee3; font-size: 13px; }
+  .balance-change span { background: #ffffff22; color: #b6ffda; font-weight: 600; border-radius: 8px; padding: 4px 9px; gap: 5px; }
+  .balance-change .negative { color: #ffd1c2; background: #6535236e; }
+  .balance-detail { text-shadow: 0 1px 5px #0d3a33a6; margin-top: auto; padding-top: 26px; display: flex; width: fit-content; max-width: 100%; }
+  .balance-detail dt { font-size: 13px; color: #d6efe7; margin-bottom: 3px; }
+  .balance-detail dd { font-weight: 550; font-size: 21px; }
+  .balance-detail div + div { border-left: 1px solid #ffffff3d; margin-left: 30px; padding-left: 30px; }
+  .flow-panel, .allocation, .trend-panel { display: flex; flex-direction: column; }
+  .flow-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: auto 0; padding-block: 16px; }
+  .flow-total p { font-size: 13px; color: var(--ui-muted); margin-bottom: 4px; }
+  .flow-total strong { font-size: 33px; font-weight: 620; line-height: 1.2; }
+  .flow-total b { font-size: 26px; font-weight: 600; line-height: 1.35; }
+  .flow-rows { border-top: 1px solid var(--ui-line); padding-top: 16px; display: grid; gap: 12px; }
+  .flow-rows > div { display: flex; align-items: center; gap: 14px; --tone: #239778; }
+  .flow-rows dt, .trend-legend, .trend-legend > *, .trend-footer { display: flex; align-items: center; gap: 6px; color: #4a6058; }
+  .flow-rows dt svg { color: var(--tone); }
+  .flow-rows > div + div { --tone: #e4a657; }
+  .flow-rows > div + div svg { transform: rotate(180deg); color: #c97b1b; }
+  .flow-track { flex: 1; height: 8px; background: #eff3f0; border-radius: 8px; }
+  .flow-track div { height: 100%; border-radius: inherit; background: var(--tone); }
+  .flow-rows dd { flex: 0 0 30%; font-weight: 600; font-size: 17px; text-align: right; }
+
+  .range-switch { display: flex; border-radius: 10px; background: #f0f4f2; padding: 0 3px; }
+  .range-switch button { padding: 0 12px; font-size: 13px; color: #4a6058; }
+  .range-switch button[aria-pressed=true] { color: var(--ui-accent); background: white; font-weight: 600; box-shadow: 0 1px 5px #163d3020; border-radius: 8px; }
+  .trend-legend { font-size: 13px; gap: 17px; }
+  .trend-legend > :first-child::before, .trend-legend button::before { content: ''; width: 16px; border-top: 3px solid #108165; }
+  .trend-legend button::before { border-top: 2px dashed #da9242; }
+  .trend-legend button[aria-pressed=false] { text-decoration: line-through; color: #77877e; }
+  .trend-chart { height: 193px; margin: 4px 0 16px -6px; }
+  .trend-footer { justify-content: space-between; margin-top: auto; border-top: 1px solid var(--ui-line); padding-top: 13px; font-size: 13px; flex-wrap: wrap; min-height: 36px; }
+  .trend-footer button { margin: -10px 0; }
+  .allocation > .panel-heading { min-height: 44px; }
+  .allocation-body { display: flex; align-items: center; flex: 1; gap: 6%; padding: 16px 0; }
+  .allocation-donut { position: relative; width: 46%; max-width: 194px; aspect-ratio: 1; flex: none; }
+  .allocation-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: var(--ui-muted); font-size: 12px; }
+  .allocation-center strong { font-size: clamp(15px,1.45vw,22px); color: var(--ui-ink); line-height: 1.3; max-width: 61%; text-align: center; }
+  .allocation-list { flex: 1; min-width: 0; max-height: 232px; overflow-y: auto; }
+  .allocation-row { display: grid; width: 100%; grid-template-columns: 9px minmax(0,1fr) auto auto; align-items: center; gap: 3px 6px; text-align: left; padding: 11px 1px; }
+  .allocation-row + .allocation-row { border-top: 1px solid var(--ui-line); }
+  .allocation-row .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .allocation-row b { font-size: 14px; font-weight: 600; }
+  .allocation-value { color: var(--ui-muted); font-size: 13px; grid-column: 2/-1; overflow-wrap: anywhere; }
+  button.allocation-row:hover { color: var(--ui-accent); background: #f6faf8; }
+  .allocation-row:focus-visible { outline-offset: -2px !important; }
+  .change-equation { display: flex; justify-content: space-evenly; text-align: center; align-items: center; color: var(--ui-muted); background: #f4f8f6; padding: 16px 8px; border-radius: 13px; font-size: 13px; margin-block: 16px; }
+  .change-equation strong { display: block; font-size: 21px; color: var(--ui-ink); }
+  .driver-list > div { padding: 8px 0; display: flex; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+  .driver-list b { flex: none; font-weight: 500; }
+  .review-grid { align-items: start; }
+  .review-grid > .panel:first-child { align-self: stretch; }
+  @media(max-width: 1080px) {
+    .dashboard-grid { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+    .allocation-body { gap: 3%; }
+    .flow-rows > div { gap: 9px; }
+    .allocation-row { font-size: 13px; }
+  }
+  @media(max-width: 820px) {
+    .dashboard-grid { grid-template-columns: minmax(0,1fr); }
+    .allocation-body { gap: 6%; }
+    .allocation-donut { max-width: 186px; }
+    .balance-content { padding: 10px 20px 19px; }
+    .balance-amount { margin: 1px 0 7px; }
+    .balance-detail { padding-top: 19px; }
+    .balance-detail div + div { margin-left: 17px; padding-left: 17px; }
+    .balance-detail dd { font-size: 17px; }
+    .balance-detail dt { font-size: 12px; }
+    .balance-change { font-size: 12px; }
+    .wealth .landscape { width: 73%; }
+    .wealth::after { background: linear-gradient(90deg,#0b4b40 0%,#0c5145 28%,#0c5145db 50%,#0c514520 85%),linear-gradient(0deg,#082f2be8, transparent 62%); }
+    .balance-amount { font-size: clamp(28px, 8.6vw, 37px); }
+    .flow-total { padding-block: 11px; }
+    .flow-total strong { font-size: 28px; }
+    .flow-total b { font-size: 23px; }
+    .flow-rows { gap: 9px; padding-top: 12px; }
+    .flow-rows dd { font-size: 16px; }
+    .trend-footer { font-size: 12px; }
+    .range-switch button { padding: 0 9px; }
+    .change-equation { font-size: 12px; padding-inline: 1px; }
+    .change-equation strong { font-size: 16px; }
+  }
+  @media(max-width: 390px) {
+    .allocation-body { gap: 10px; }
+    .allocation-donut { width: 44%; }
+    .allocation-row { column-gap: 4px; }
+    .allocation-center strong { font-size: 14px; }
+  }
+  /* 账户、目标与年度报告 */
+  .accounts-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .accounts-search { display: flex; align-items: center; gap: 9px; padding: 0 12px; flex: 1 1 220px; background: white; border: 1px solid #d6e0d9; border-radius: 12px; color: var(--ui-muted); }
+  .accounts-search:focus-within { outline: 2px solid #65af99; }
+  .finance-app .accounts-search input { min-width: 0; width: 100%; color: var(--ui-ink); outline: none; }
+  .accounts-grid, .year-grid { display: grid; gap: var(--gap); grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .accounts-grid { align-items: start; }
+  .accounts-grid > div, .year-grid > div { min-width: 0; }
+  .account-icon, .goal-icon { display: grid; place-items: center; border-radius: 12px; width: 42px; height: 42px; flex: none; background: #e2f2eb; color: #116653; }
+  .account-icon.liability { background: #fbeaea; color: #a4474b; }
+  .account-icon.expense { background: #fff1de; color: #a45d0b; }
+  .account-icon.income { background: #e5eff9; color: #336781; }
+  .account-head { display: flex; align-items: center; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid var(--ui-line); }
+  .account-head button { margin-left: auto; }
+  .accounts-grid .account-list > div:last-child { padding-bottom: 0; }
+  .account-list button[title=删除] { color: #ad5760; }
+  .goal-form { max-width: 850px; margin-inline: auto; }
+  .goal-form label:has(input[type=checkbox]) { border-radius: 10px; padding: 10px; }
+  .goal-form label:has(input:checked) { background: #edf7f1; }
+  .goal-form label:has(input[type=checkbox]:not(:disabled)):hover { background: #f3f8f6; }
+  .goal-form button[aria-pressed] { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--ui-muted); background: white; border-radius: 12px; border: 1px solid #d6e0d9; padding: 12px 6px; }
+  .goal-form button[aria-pressed=true] { border-color: var(--ui-accent); color: var(--ui-accent); background: #ebf7f1; font-weight: 600; }
+  .goal-metrics { background: #f5f8f6; border-radius: 12px; padding: 14px; }
+  .year-card { display: flex; flex-direction: column; min-width: 0; }
+  .year-card dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--ui-line); }
+  .year-card dt { color: var(--ui-muted); font-size: 13px; }
+  .year-card dd { font-size: 20px; font-weight: 600; margin-top: 3px; }
+  .year-total { font-size: clamp(26px,3vw,36px); letter-spacing: -.02em; line-height: 1.3; font-weight: 650; color: var(--ui-accent); overflow-wrap: anywhere; }
+  .annual-chart { overflow-x: auto; }
+  .annual-chart .recharts-wrapper { margin-inline: auto; }
+  .annual-chart .recharts-legend-item-text { color: #435d54 !important; }
+  .app-main, .app-main .break-words { overflow-wrap: anywhere; }
+  .finance-app .year-total.loss { color: #be123c; }
+  .finance-app .year-grid .h-60 { max-width: 820px; margin: auto; }
+  @media(max-width: 360px) {
+    .finance-app .ui-section-title { font-size: 16px; }
+    .balance-detail dd { font-size: 15px; }
+    .balance-detail div + div { margin-left: 12px; padding-left: 12px; }
+    .flow-rows dd { flex-basis: 36%; }
+    .page-top .ui-button-primary svg { display: none; }
+    .unlock { padding-inline: 16px; }
+  }
+  @media(max-height: 480px) and (max-width: 760px) {
+    .lock-screen .landscape { position: absolute; height: 100%; }
+    .lock-screen { padding-block: 14px; justify-content: center; }
+    .unlock { width: min(94%, 420px); padding: 18px; border-radius: 22px; margin: 0; }
+    .unlock .brand-mark { display: none; }
+    .unlock h1 { margin-top: 0; }
+    .unlock .passcode, .finance-app .unlock button, .unlock-note { margin-top: 12px; }
+    .unlock-note { padding-top: 12px; }
+    .app-header:has(#more-menu) .app-nav { visibility: hidden; }
+  }
+  .year-grid .recharts-legend-item { padding-inline: 5px; }
+  .year-grid .recharts-default-tooltip { border: none !important; border-radius: 12px; box-shadow: 0 5px 25px #12382c21; white-space: normal !important; font-size: 13px; }
+  @media(max-width: 820px) {
+    .accounts-grid, .year-grid { grid-template-columns: minmax(0,1fr); }
+    .account-head { gap: 8px; }
+    .account-head .ui-button-secondary { padding-inline: 10px; }
+    .goal-icon { width: 35px; height: 35px; }
+    .accounts-tools { gap: 8px; }
+    .year-card dd { font-size: 17px; }
+  }
 </style>
 </head>
 <body class="bg-slate-100">
@@ -143,6 +429,12 @@
   }
 
   function start() {
+    window.tailwind.config = { theme: { extend: { colors: {
+      pine: { 50: '#eaf6f0', 100: '#d3eee3', 200: '#a5d7c6', 300: '#75bda5', 400: '#49a58b', 500: '#218069', 600: '#106451', 700: '#115944', 800: '#0d4739', 900: '#113c32' },
+      slate: { 50: '#f6f9f7', 100: '#edf2ef', 200: '#dee7e2', 300: '#c4d2cc', 400: '#697d75', 500: '#60736c', 600: '#4a5e56', 700: '#334840', 800: '#172f29' },
+      emerald: { 500: '#269477', 600: '#107558', 700: '#086447' },
+      amber: { 500: '#e5a450', 600: '#a45d0b' }
+    } } } };
     styleProbe.remove();
     setMsg('正在渲染…');
     try {
@@ -185,7 +477,6 @@ const Download = icon([['path',{d:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'}],
 const Upload = icon([['path',{d:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'}],['polyline',{points:'17 8 12 3 7 8'}],['line',{x1:12,x2:12,y1:3,y2:15}]]);
 const ChevronLeft = icon([['path',{d:'m15 18-6-6 6-6'}]]);
 const ChevronDown = icon([['path',{d:'m6 9 6 6 6-6'}]]);
-const Home = icon([['path',{d:'m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'}],['polyline',{points:'9 22 9 12 15 12 15 22'}]]);
 const ListChecks = icon([['path',{d:'m3 17 2 2 4-4'}],['path',{d:'m3 7 2 2 4-4'}],['path',{d:'M13 6h8'}],['path',{d:'M13 12h8'}],['path',{d:'M13 18h8'}]]);
 const CalendarClock = icon([['path',{d:'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5'}],['path',{d:'M16 2v4'}],['path',{d:'M8 2v4'}],['path',{d:'M3 10h5'}],['circle',{cx:16,cy:16,r:6}],['path',{d:'M16.5 14v1.7l1 .9'}]]);
 const BarChart3 = icon([['path',{d:'M3 3v18h18'}],['path',{d:'M18 17V9'}],['path',{d:'M13 17V5'}],['path',{d:'M8 17v-3'}]]);
@@ -195,10 +486,114 @@ const Power = icon([['path',{d:'M12 2v10'}],['path',{d:'M18.36 6.64a9 9 0 1 1-12
 const Info = icon([['circle',{cx:12,cy:12,r:10}],['path',{d:'M12 16v-4'}],['path',{d:'M12 8h.01'}]]);
 const Lock = icon([['rect',{x:3,y:11,width:18,height:11,rx:2,ry:2}],['path',{d:'M7 11V7a5 5 0 0 1 10 0v4'}]]);
 
+const Search = icon([['circle',{cx:10.5,cy:10.5,r:7.5}],['path',{d:'m16 16 5 5'}]]);
+const SwitchUnits = icon([['path',{d:'M3 8h17l-4-4M21 16H4l4 4'}]]);
+const Shield = icon([['path',{d:'M12 2c3 2 6 3 9 3v7c0 5-6 9-9 10-3-1-9-5-9-10V5q4 0 9-3Zm-4 9 3 3 5-5'}]]);
+const ArrowRight = icon([['path',{d:'M4 12h16m-6-6 6 6-6 6'}]]);
+const More = icon([['path',{d:'M5 12h.01M12 12h.01M19 12h.01',strokeWidth:3.5}]]);
+const Check = icon([['path',{d:'m5 12 4 4L19 6'}]]);
+const Grid = icon([['path',{d:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'}]]);
+const TrendUp = icon([['path',{d:'M3 17l6-6 4 4L21 6m-7 0h7v7'}]]);
+const ArrowIn = icon([['path',{d:'M18 6 6 18m10 0H6V8'}]]);
+const PieIcon = icon([['path',{d:'M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8z'}]]);
+function BrandMark() {
+  return <svg className="brand-mark" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+    <rect width="44" height="44" rx="13" fill="#115849"/>
+    <path d="M8 23 21 11a1.5 1.5 0 0 1 2 0l13 12" stroke="#f8f6e8" strokeWidth="2.8" strokeLinecap="round"/>
+    <circle cx="23" cy="21" r="3.3" fill="#ffd18c"/>
+    <path d="M10 25q7-1 14 6 4 4 10-1v-5q-5 0-11 4Q17 23 10 25" fill="#9ad7bb"/>
+    <path d="M11 28q4-.5 11 5h-8q-3 0-3-3Z" fill="#f8f6e8"/>
+  </svg>;
+}
+
+// 两处插画共用同一幅山景。固定种子让树线和水纹在缩放与重绘时保持一致。
+const Landscape = React.memo(function Landscape({ compact = false }) {
+  const rand = makeRng(618);
+  const id = compact ? 'balance' : 'lake';
+  const paint = (key) => 'url(#' + id + key + ')';
+  const pine = (x, y, h, key) => <use key={key} href={'#' + id + 'pine'} transform={'translate(' + x + ' ' + y + ') scale(' + h / 100 + ')'} />;
+  const ridge = (points, color, trees = 0) => {
+    let path = 'M0 395';
+    for (let x = 0; x <= 1000; x += 2) {
+      const i = Math.min(points.length - 2, Math.floor(x * (points.length - 1) / 1000));
+      const y = points[i] + (points[i + 1] - points[i]) * (x * (points.length - 1) / 1000 - i);
+      const base = y + 3 * Math.sin(x / 8) + 1.5 * Math.sin(x / 3.2) + rand() * 3;
+      path += 'L' + x + ' ' + Math.round(base);
+      if (trees) path += 'l1 -' + Math.floor(rand() * trees);
+    }
+    return <path fill={color} d={path + 'L1000 395Z'} />;
+  };
+  return <svg className="landscape" viewBox={compact ? '0 112 710 445' : '0 0 1000 640'} preserveAspectRatio="xMinYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id={id + 'sky'} x2="0" y2="1">
+        <stop stopColor="#9cc8bd"/><stop offset=".47" stopColor="#f8eed3"/><stop offset="1" stopColor="#ffe4ba"/>
+      </linearGradient>
+      <radialGradient id={id + 'glow'}>
+        <stop stopColor="#ffdc99"/><stop offset="1" stopColor="#ffeecb" stopOpacity="0"/>
+      </radialGradient>
+      <linearGradient id={id + 'mist'} x2="0" y2="1">
+        <stop stopColor="#f7edce" stopOpacity="0"/><stop offset="1" stopColor="#f7edce" stopOpacity=".75"/>
+      </linearGradient>
+      <linearGradient id={id + 'water'} x2="0" y2="1">
+        <stop stopColor="#bdd9bf"/><stop offset="1" stopColor="#3b8c81"/>
+      </linearGradient>
+      <path id={id + 'pine'} d="M0-100l4 20-2-2 6 16-4-3 6 15-6-4 9 18-7-5 10 20-8-4 10 16-16-3v16h-4v-16l-16 4 10-17-7 3 10-20-8 6 9-17-6 3 7-14-4 3 5-15-2 2Z"/>
+      <g id={id + 'cabin'}>
+        <path d="M-5 58H74V22L57 6H14L-5 24Z" fill="#a16b42"/>
+        <path d="M29 56V24L54 0l21 24v32Z" fill="#f9da92"/>
+        <path d="M-13 25 11 0h44L30 26Zm64-23 4-2 27 25-6 1Z" fill="#184d46"/>
+        <path d="M17 7V-6h6V7" fill="#274941"/>
+        <path d="M-1 34h10v12H-1zm15 0h10v12H14z" fill="#ffe397"/>
+        <path d="M35 32h10v12H35zm27 0h8v12h-8zm-14-17h9v9h-9zm1 17h9v24h-9z" fill="#453e32"/>
+        <path d="M-9 54h88v5H-9z" fill="#153d3b"/>
+      </g>
+    </defs>
+    <rect width="1000" height="640" fill={paint('sky')}/>
+    <circle cx="342" cy="205" r="213" fill={paint('glow')}/>
+    <circle cx={compact ? 254 : 342} cy={compact ? 211 : 205} r={compact ? 42 : 53} fill="#ffb45e"/>
+    <path d="M43 198q66-4 125 0t96-2q-40 8-126 4Zm296-16q32-3 95 0t94-3q-24 8-110 6Zm-70 44q30-4 72 0t47-1q-25 6-119 1" fill="#fff5da" opacity=".58"/>
+    <g transform={compact ? 'translate(-26 65) scale(.7)' : undefined} fill="none" stroke="#315953" strokeWidth="1.8" strokeLinecap="round">
+      <path d="M166 159q8-1 14 8 6-7 16-7m10-21q6 0 11 6 3-6 11-7m-22 50q4-1 8 4 5-5 10-5m-84-5q3 0 6 3 2-3 6-4"/>
+    </g>
+    {ridge([226,208,240,235,267,254,286,279,259,227,233,196,171,197,181,225,230,256,216,195,186], '#a4bca7')}
+    <rect y="203" width="1000" height="133" fill={paint('mist')}/>
+    {ridge([232,252,282,312,301,318,295,308,266,242,219,232,276,285,234,267,223], '#6fa499')}
+    <rect y="260" width="1000" height="104" fill={paint('mist')}/>
+    {ridge([249,279,300,340,355,340,346,322,297,282,294,271,251,272,236,215,257,260,226], '#47877e', 6)}
+    <rect y="310" width="1000" height="85" fill={paint('mist')}/>
+    {ridge([290,318,354,367,396,406,393,376,380,358,348,319,333,298,286,251,301], '#2b6b64', 14)}
+    <rect y="347" width="1000" height="49" fill={paint('mist')} opacity=".55"/>
+    <rect y="391" width="1000" height="249" fill={paint('water')}/>
+    <path d="M0 391h294L0 419m468-28h532v146L750 476 600 432Z" fill="#247064" opacity=".36"/>
+    <ellipse cx="342" cy="391" rx="160" ry="295" fill={paint('glow')} opacity=".65"/>
+    <g strokeLinecap="round">{Array.from({ length: 155 }, (_, i) => {
+      const glint = i < 69;
+      const x = glint ? 342 + (rand() - .5) * 55 : rand() * 990;
+      return <path key={i} d={'M' + (x - 10) + ' ' + (391 + rand() * 230) + 'h' + (2 + rand() * (glint ? 34 : 80))}
+        stroke={glint ? '#fff1be' : '#dcf1d8'} strokeWidth={rand() * 2} opacity={glint ? .86 : .42} />;
+    })}</g>
+    <g fill="#205e53">
+      <path d="M0 321Q116 351 220 432L0 436Z"/>
+      {Array.from({ length: 30 }, (_, i) => pine(i * 7, 344 + i * 3.1, 16 + rand() * 65, i))}
+    </g>
+    <g fill="#124b42">
+      {[[3,390,173],[39,404,120],[84,439,174],[111,434,125],[143,437,89],[220,444,93],[244,444,65],[268,451,47]].map((p,i) => pine(...p,i))}
+      <path d="M0 383Q136 448 218 436L285 457 161 463 0 457Z"/>
+    </g>
+    <use href={'#' + id + 'cabin'} transform="translate(134 382) scale(1.09)"/>
+    <path fill="#123f37" d="M0 415 48 427 78 418 146 445 218 439 249 448 277 445 324 460 197 464 201 467 103 470 0 488Z"/>
+    <path fill="#1c574e" opacity=".42" d="M0 460h304l-84 9 12 3-32 1 4 5-33-2-42 6-87 5L0 520Z"/>
+    <g fill="#0c3b35">
+      <path d="M0 473Q114 547 242 562L189 572 334 599 446 640H0Zm1000-110Q831 492 630 530L780 564 523 640h477Z"/>
+      {[[0,546,294],[34,548,198],[76,562,110],[106,557,145],[134,562,103],[164,566,73],[183,571,51],[198,570,42],[230,599,68],[263,609,49],[289,615,84],[735,542,172],[810,516,247],[900,495,278]].map((p,i)=>pine(...p,i))}
+    </g>
+  </svg>;
+});
+
 // ---------- 工具 ----------
 const CATS = { cash: '现金', investment: '投资', fixed: '固定资产' };
 const MEMBERS = ['共同', '老公', '老婆'];
-const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
+const COLORS = ['#e8b465', '#5cb59e', '#125e50', '#7f99c8', '#b58a6a', '#729864', '#b07d9d', '#a8cfce'];
 const ACTION_METRICS = { none: '不关联指标', saved: '提升月结余', cash: '增加现金', liability: '降低负债' };
 
 const fmtWan = (v) => (v == null ? '-' : (v / 10000).toFixed(1) + '万');
@@ -208,19 +603,30 @@ const fmtYuan = (v) => '¥' + Math.round(v).toLocaleString('zh-CN');
 const yuanSign = (v) => `${v >= 0 ? '+' : '-'}¥${Math.abs(Math.round(v)).toLocaleString('zh-CN')}`;
 const chartWan = (v) => `${Number(v).toFixed(1)}万`;
 
-function BarValueLabel({ x = 0, y = 0, width = 0, height = 0, value, color = '#475569', xOffset = 0 }) {
+function BarValueLabel({ x = 0, y = 0, width = 0, height = 0, value, color = '#475569', labelOffset = 0 }) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return null;
-  const labelX = x + width / 2 + xOffset;
+  const labelX = x + width / 2;
   const barTop = Math.min(y, y + height);
   const barBottom = Math.max(y, y + height);
-  const labelY = amount >= 0 ? barTop - 6 : barBottom + 14;
+  const labelY = amount >= 0 ? barTop - 6 - labelOffset : barBottom + 14 + labelOffset;
   return (
     <text x={labelX} y={labelY} textAnchor="middle" fill={color} fontSize="12" fontWeight="500"
       style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: 3, strokeLinejoin: 'round', pointerEvents: 'none' }}>
       {chartWan(amount)}
     </text>
   );
+}
+
+// 同向堆叠时由最外层绘制两行金额，避免后一段柱形挡住前一段的标签。
+function GrowthLabel({ rows, index, savings, ...bar }) {
+  const item = rows[index];
+  const sameSide = (item.攒的 < 0) === (item.非收支变化 < 0);
+  if (savings) return sameSide ? null : <BarValueLabel {...bar} color="#047857" />;
+  return <g>
+    {sameSide && <BarValueLabel {...bar} value={item.攒的} color="#047857" labelOffset={17} />}
+    <BarValueLabel {...bar} color="#a45d0b" />
+  </g>;
 }
 const isActive = (a) => a.active !== false;
 const getAssetCategory = (account) => ['cash', 'investment', 'fixed'].includes(account?.category) ? account.category : 'cash';
@@ -636,6 +1042,8 @@ function FamilyFinance({ onChangePassword }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
   const [importResult, setImportResult] = useState(null);
+  const [demoOpen, setDemoOpen] = useState(false);
+  useEffect(() => { setDemoOpen(false); }, [tab, isDemoData]);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const fileRef = useRef(null);
   const recoveryFileRef = useRef(null);
@@ -757,7 +1165,7 @@ function FamilyFinance({ onChangePassword }) {
       const nextIndex = event.key === 'Home' ? 0
         : event.key === 'End' ? items.length - 1
           : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      items[nextIndex]?.focus({ preventScroll: true });
+      items[nextIndex]?.focus();
     };
     menu.addEventListener('keydown', moveFocus);
     return () => {
@@ -911,7 +1319,8 @@ function FamilyFinance({ onChangePassword }) {
       const res = {
         year: y, startMonth, endMonth, monthCount, missingMonths, isFullYear, periodLabel, periodShortLabel,
         netWorth: last.nw, saved: savedSum, growthSaved, nonCashChange: nonCashChangeSum, growth: growthSaved + nonCashChangeSum,
-        missingOpeningBalance: arr[0].netChange == null, baselineMonth: arr[0].month, comparisonYear: prevEnd?.month.slice(0, 4),
+        missingOpeningBalance: arr[0].netChange == null, baselineMonth: arr[0].month,
+        comparisonYear: prevEnd?.month.slice(0, 4), comparisonMonth: prevEnd?.month,
         income: incSum, expenses: expSum, savingsRate: incSum ? savedSum / incSum : null,
         totalAssets: last.assets, liabilities: last.liab, debtReduced: prevLiab - last.liab,
         concentration: last.concentration,
@@ -923,8 +1332,9 @@ function FamilyFinance({ onChangePassword }) {
     });
   }, [series]);
 
+  const draftLabel = ['accounts', 'closing'].includes(tab) ? '录入中' : '录入中预览';
   const latestDataLabel = latest
-    ? `数据截至 ${Number(latest.month.slice(0, 4))}年${Number(latest.month.slice(5, 7))}月 · ${monthMeta[latest.month]?.reviewRequired ? '需要复核' : monthStatus[latest.month] === 'closed' ? '已结账' : '录入中'}`
+    ? `数据截至 ${Number(latest.month.slice(0, 4))}年${Number(latest.month.slice(5, 7))}月 · ${latestInputSummary.isDraft ? draftLabel : monthMeta[latest.month]?.reviewRequired ? '需要复核' : '已结账'}`
     : '尚未建立月度记录';
   const currentDate = new Date();
   const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
@@ -1040,37 +1450,46 @@ function FamilyFinance({ onChangePassword }) {
   };
 
   const primaryTabs = [
-    { key: 'overview', label: '总览', icon: Home },
+    { key: 'overview', label: '总览', icon: Grid },
     { key: 'annual', label: '年度小结', icon: BarChart3 },
     { key: 'goals', label: '家庭目标', icon: Target },
+    { key: 'closing', label: '月度结账', icon: CalendarClock },
+    { key: 'accounts', label: '账户管理', icon: Wallet },
   ];
 
   return (
-    <div className="finance-app min-h-screen bg-slate-100 text-slate-800">
-      {!loadError && <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-[960px] mx-auto px-4 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <PiggyBank className="w-6 h-6 text-indigo-600" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-lg leading-5">家庭财务</h1>
-                {isDemoData && <span className="text-[10px] leading-4 px-1.5 rounded bg-amber-100 text-amber-700 font-medium">演示数据</span>}
-                {saveStatus === 'saved' && <span className="text-xs text-emerald-600">已保存 ✓</span>}
-                {saveStatus === 'error' && <span className="text-xs text-rose-600">本机保存失败</span>}
-                {saveStatus === 'conflict' && <span className="text-xs text-rose-600">保存已暂停</span>}
-              </div>
-              <p className="text-xs text-slate-500 truncate mt-0.5">{latestDataLabel}</p>
+    <div className="finance-app min-h-screen">
+      {!loadError && <header className="app-header">
+        <div className="app-bar">
+          <h1 className="app-brand"><BrandMark />家庭财务</h1>
+          <nav aria-label="主导航" className="app-nav">
+            {primaryTabs.map(({ key, label, icon: Icon }) => (
+              <button key={key} aria-current={tab === key ? 'page' : undefined}
+                onClick={() => {
+                  if (tab === key) window.scrollTo(0, 0);
+                  setTab(key); setMoreMenuOpen(false);
+                }}>
+                <Icon aria-hidden="true" />{label}
+              </button>
+            ))}
+          </nav>
+          <div className="app-tools">
+            {isDemoData && <button className="demo-button" aria-expanded={demoOpen} aria-controls="demo-options"
+              onClick={() => { setDemoOpen(!demoOpen); window.scrollTo(0, 0); }}>
+              演示数据<ChevronDown className={demoOpen ? 'rotate-180' : ''} width="14" height="14" />
+            </button>}
+            <div className="save-label" role="status" data-feedback={saveStatus}>
+              {storageIssue ? <span className="text-rose-700">{storageIssue.status === 'conflict' ? '保存已暂停' : '本机保存失败'}</span>
+                : persistedPayload === payload ? <><Check aria-hidden="true" /><span className="saved-text">已保存</span></> : '保存中'}
             </div>
-          </div>
-          <div ref={moreMenuRef} className="relative ml-auto">
-            <button ref={moreButtonRef} onClick={() => setMoreMenuOpen((open) => !open)} aria-label="更多" title="更多" aria-expanded={moreMenuOpen} aria-haspopup="menu" aria-controls="more-menu"
-              className={`min-w-10 min-h-10 flex items-center justify-center text-base leading-none tracking-[0.2em] px-2.5 py-2 rounded-lg ${tab === 'accounts' || tab === 'closing' || moreMenuOpen ? 'bg-indigo-50 text-indigo-600 font-medium' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-              ...
+            <div ref={moreMenuRef} className="relative">
+            <button ref={moreButtonRef} onClick={() => setMoreMenuOpen((open) => !open)} aria-label="更多" title="更多" aria-expanded={moreMenuOpen} aria-haspopup="menu" aria-controls="more-menu" className="more">
+              <More />
             </button>
             {moreMenuOpen && (
               <div id="more-menu" role="menu" aria-label="更多操作" className="absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-2 z-30">
-                <button role="menuitem" onClick={() => { setTab('accounts'); setMoreMenuOpen(false); }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${tab === 'accounts' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-slate-600 hover:bg-slate-50'}`}><ListChecks className="w-4 h-4" />账户管理</button>
-                <button role="menuitem" onClick={() => { setTab('closing'); setMoreMenuOpen(false); }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${tab === 'closing' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-slate-600 hover:bg-slate-50'}`}><CalendarClock className="w-4 h-4" />月度结账</button>
+                <button role="menuitem" onClick={() => { setTab('accounts'); setMoreMenuOpen(false); }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${tab === 'accounts' ? 'bg-pine-50 text-pine-600 font-medium' : 'text-slate-600 hover:bg-slate-50'}`}><ListChecks className="w-4 h-4" />账户管理</button>
+                <button role="menuitem" onClick={() => { setTab('closing'); setMoreMenuOpen(false); }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${tab === 'closing' ? 'bg-pine-50 text-pine-600 font-medium' : 'text-slate-600 hover:bg-slate-50'}`}><CalendarClock className="w-4 h-4" />月度结账</button>
                 <div className="my-1 border-t border-slate-100" />
                 <button role="menuitem" onClick={() => { exportData(); setMoreMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><Upload className="w-4 h-4" />导出数据</button>
                 <button role="menuitem" onClick={() => { fileRef.current?.click(); setMoreMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-600 rounded-lg hover:bg-slate-50"><Download className="w-4 h-4" />导入数据</button>
@@ -1079,23 +1498,12 @@ function FamilyFinance({ onChangePassword }) {
               </div>
             )}
           </div>
-          <input ref={fileRef} type="file" accept=".json,application/json" onChange={prepareImport} className="hidden" />
+            <input ref={fileRef} type="file" accept=".json,application/json" onChange={prepareImport} className="hidden" />
+          </div>
         </div>
-        <nav aria-label="主导航" className="max-w-[960px] mx-auto px-4 grid grid-cols-3 gap-1 sm:flex">
-          {primaryTabs.map((t) => {
-            const Icon = t.icon;
-            return (
-              <button key={t.key} onClick={() => { setTab(t.key); setMoreMenuOpen(false); }}
-                aria-current={tab === t.key ? 'page' : undefined}
-                className={`flex items-center justify-center gap-1.5 px-1 sm:px-4 py-2 text-sm whitespace-nowrap border-b-2 ${tab === t.key ? 'border-indigo-600 text-indigo-700 font-semibold' : 'border-transparent text-slate-600 hover:bg-slate-50'}`}>
-                <Icon className="w-4 h-4" /> {t.label}
-              </button>
-            );
-          })}
-        </nav>
       </header>}
 
-      <main tabIndex="-1" className="max-w-[960px] mx-auto px-4 py-4 sm:py-5 pb-16 outline-none">
+      <main tabIndex="-1" className="app-main">
         {storageIssue && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 space-y-2">
           <h2 className="text-sm font-semibold text-rose-800">{storageIssue.status === 'conflict' ? '其他页面已更新数据，本页暂停保存' : '本机保存未成功，请先保护当前数据'}</h2>
           <p className="text-sm text-rose-700">{storageIssue.status === 'conflict' ? '本页仍显示打开时的数据。继续修改只保留在本页，请先导出副本，再重新加载最新数据。' : '当前修改暂时只保留在本页。请重试保存，或先导出当前数据；刷新、关闭页面可能丢失尚未保存的修改。'}</p>
@@ -1113,7 +1521,7 @@ function FamilyFinance({ onChangePassword }) {
           <p className="text-xs text-rose-600 break-words">{loadError}</p>
           <div className="flex flex-wrap gap-2">
             {loaded.raw != null && <button className="px-3 py-2 rounded-lg bg-slate-100 text-sm" onClick={() => { const url = URL.createObjectURL(new Blob([loaded.raw], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'family-finance-recovery.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }}>下载原始数据</button>}
-            <button onClick={() => recoveryFileRef.current?.click()} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm">导入备份恢复</button>
+            <button onClick={() => recoveryFileRef.current?.click()} className="px-3 py-2 rounded-lg bg-pine-600 text-white text-sm">导入备份恢复</button>
             <input ref={recoveryFileRef} type="file" accept=".json,application/json" onChange={prepareImport} className="hidden" />
             <button className="px-3 py-2 rounded-lg bg-slate-100 text-sm" onClick={reloadSavedData}>重新读取</button>
           </div>
@@ -1126,22 +1534,15 @@ function FamilyFinance({ onChangePassword }) {
           </div>
         )}
         {!loadError && <>
-        {isDemoData && (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex-1">
-                <div className="text-sm font-semibold text-amber-800">当前展示的是演示数据</div>
-                <p className="text-xs text-amber-700 mt-1">这些数字不是你的家庭数据。正式使用前可以清空演示内容并建立自己的账户。</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => setResetOpen(true)} className="text-xs px-3 py-2 rounded-lg bg-amber-600 text-white hover:bg-amber-700">清空并开始</button>
-                <button onClick={() => setIsDemoData(false)} className="text-xs px-3 py-2 rounded-lg bg-white border border-amber-300 text-amber-700 hover:bg-amber-100">保留演示数据继续体验</button>
-              </div>
-            </div>
+        {isDemoData && demoOpen && (
+          <div id="demo-options" className="demo-panel">
+            <p>当前展示的是演示数据。建立自己的账本前，请先确认是否要清空现有内容。</p>
+            <button onClick={() => { setIsDemoData(false); }} className="ui-button-secondary">保留演示数据继续体验</button>
+            <button onClick={() => setResetOpen(true)} className="text-rose-700 px-2">清空并开始</button>
           </div>
         )}
-        {(tab === 'accounts' || tab === 'closing') && <OperationPageHeader tab={tab} setTab={setTab} />}
-        {latest && ['overview', 'annual', 'goals'].includes(tab) && (monthlyAction || reviewMonths.length > 0) && <DataStatusNotice latestMonth={latest.month} lagMonths={dataIsStale ? dataLagMonths : 0} isDraft={latestInputSummary.isDraft} pendingCount={latestInputSummary.pendingCount} reviewMonths={reviewMonths} monthlyAction={monthlyAction} setTab={setTab} />}
+        <PageHeading tab={tab} setTab={setTab} latestDataLabel={latestDataLabel} lagMonths={dataIsStale ? dataLagMonths : 0}
+          summary={latestInputSummary} reviewMonths={reviewMonths} monthlyAction={latest && monthlyAction} />
         {tab === 'overview' && (
           <Overview latest={latest} chartData={chartData} series={series} fire={fire} cashflow={cashflow}
             withdrawalRate={withdrawalRate} setWithdrawalRate={setWithdrawalRate}
@@ -1150,7 +1551,7 @@ function FamilyFinance({ onChangePassword }) {
             onOpenLatestClosing={() => { setClosingRequestedMonth(latest?.month || null); setTab('closing'); }} />
         )}
         {tab === 'accounts' && (
-          <Accounts accounts={accounts} setAccounts={setAccounts} setRecords={setRecords}
+          <Accounts onStart={() => setTab('closing')} accounts={accounts} setAccounts={setAccounts} setRecords={setRecords}
             latest={latest} records={records} monthStatus={monthStatus} monthMeta={monthMeta} setMonthMeta={setMonthMeta} goals={goals} />
         )}
         {tab === 'closing' && (
@@ -1196,9 +1597,9 @@ function FamilyFinance({ onChangePassword }) {
               <button onClick={() => setImportPreview(null)} aria-label="关闭导入确认" className="min-w-10 min-h-10 -my-1 -mr-1 inline-flex items-center justify-center rounded-lg hover:bg-slate-100"><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center mb-3">
-              <MiniStat label="账户" value={`${importPreview.summary.accountCount} 个`} c="text-indigo-600" />
-              <MiniStat label="月度记录" value={`${importPreview.summary.monthCount} 个`} c="text-indigo-600" />
-              <MiniStat label="家庭目标" value={`${importPreview.summary.goalCount} 个`} c="text-indigo-600" />
+              <MiniStat label="账户" value={`${importPreview.summary.accountCount} 个`} c="text-pine-600" />
+              <MiniStat label="月度记录" value={`${importPreview.summary.monthCount} 个`} c="text-pine-600" />
+              <MiniStat label="家庭目标" value={`${importPreview.summary.goalCount} 个`} c="text-pine-600" />
             </div>
             <div className="rounded-lg bg-slate-50 border border-slate-100 p-3 text-xs text-slate-600 space-y-1">
               <p>数据范围：{importPreview.summary.monthRange}</p>
@@ -1245,57 +1646,46 @@ function FamilyFinance({ onChangePassword }) {
   );
 }
 
-function OperationPageHeader({ tab, setTab }) {
-  const isClosing = tab === 'closing';
-  const Icon = isClosing ? CalendarClock : ListChecks;
-  const title = isClosing ? '月度结账' : '账户管理';
-  const description = isClosing
-    ? '按月份核对资产、负债、收入和支出，完成结账后再进入下一个月份。'
-    : '管理家庭的资产、负债、收入和支出账户，账户设置会影响后续月度记录。';
-  return (
-    <div className="bg-white rounded-xl px-4 py-3 border border-slate-200 mb-3">
-      <div className="flex items-start gap-3">
-        <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className="shrink-0 rounded-lg bg-indigo-50 p-2 text-indigo-600"><Icon className="w-5 h-5" /></div>
-          <div className="min-w-0">
-            <h2 className="ui-section-title">{title}</h2>
-            <p className="text-xs text-slate-500 mt-1">{description}</p>
-          </div>
-        </div>
-        <button onClick={() => setTab('overview')} className="shrink-0 flex items-center justify-center gap-1.5 text-sm px-2 sm:px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
-          <Home className="w-4 h-4" />返回总览
-        </button>
+function PageHeading({ tab, setTab, latestDataLabel, lagMonths, summary, reviewMonths, monthlyAction }) {
+  const operation = tab === 'accounts' || tab === 'closing';
+  const review = reviewMonths.length > 0;
+  const title = { overview: '财务总览', annual: '年度小结', goals: '家庭目标', closing: '月度结账', accounts: '账户管理' };
+  return <div className="page-top">
+    <div>
+      <h2>{title[tab]}</h2>
+      <div className="page-note">
+        <span>{latestDataLabel}</span>
+        {!operation && summary.isDraft && summary.pendingCount > 0 && <strong>{summary.pendingCount} 项待处理</strong>}
+        {!operation && lagMonths > 0 && <strong>数据已滞后 {lagMonths} 个月</strong>}
       </div>
+      {!operation && review && <p role="status" className="text-xs text-amber-700 mt-1">历史调整后需要复核，{reviewMonths.length} 个月份待复核，从 {reviewMonths[0]} 开始。</p>}
+      {!operation && monthlyAction && !summary.isDraft && <p className="text-xs text-amber-700 mt-1">{monthlyAction.detail}</p>}
     </div>
-  );
-}
-
-function DataStatusNotice({ latestMonth, lagMonths, isDraft, pendingCount, reviewMonths, monthlyAction, setTab }) {
-  const reviewRequired = reviewMonths.length > 0;
-  return (
-    <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-start gap-2 flex-1">
-          <CalendarClock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <div className="text-sm font-semibold text-amber-800">{reviewRequired ? '历史调整后需要复核' : isDraft ? '最新月份仍在录入中' : monthlyAction?.title}</div>
-            <p className="text-xs text-amber-700 mt-1">当前分析基于 {latestMonth} {isDraft ? `的录入中预览，还有 ${pendingCount} 项待处理。` : '的记录。'}{lagMonths > 0 ? ` 数据已滞后 ${lagMonths} 个月。` : ''}{reviewRequired ? ` 还有 ${reviewMonths.length} 个月份待复核，将从 ${reviewMonths[0]} 开始。` : !isDraft ? monthlyAction?.detail : ' 完成结账后才会锁定结果。'}</p>
-          </div>
-        </div>
-        <button onClick={() => setTab('closing')} className="ui-button-primary shrink-0">{reviewRequired ? '去复核结账' : monthlyAction?.button || '去完成结账'}</button>
-      </div>
-    </div>
-  );
+    {operation ? <button onClick={() => setTab('overview')} className="ui-button-secondary"><ChevronLeft width="16" />返回总览</button>
+      : (review || monthlyAction) && <button onClick={() => setTab('closing')} className="ui-button-primary">
+        {review ? '去复核结账' : monthlyAction.button}<ArrowRight width="16" height="16" />
+      </button>}
+  </div>;
 }
 
 // ---------- 总览 ----------
 function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, setWithdrawalRate, accounts, records, range, setRange, goals, setTab, monthMeta, monthStatus, lastExportAt, onExport, onOpenLatestClosing }) {
   const [expandCat, setExpandCat] = useState(null);
+  const [inWan, setInWan] = useState(false);
+  const [showDebt, setShowDebt] = useState(true);
+  const amount = inWan ? fmtWan : fmtYuan;
+  const signed = inWan ? wanSign : yuanSign;
+  const changeCategory = (category) => {
+    setExpandCat(category);
+    requestAnimationFrame(() => document.getElementById('allocation-title')?.focus({ preventScroll: true }));
+  };
   const [moreOpen, setMoreOpen] = useState(false);
   if (!latest) return (
-    <div className="bg-white rounded-xl p-4 border border-slate-200">
-      <p className="text-slate-500">暂无月度数据。</p>
-      <button onClick={() => setTab(accounts.length > 0 ? 'closing' : 'accounts')} className="mt-3 text-sm px-3 py-2 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100">
+    <div className="panel text-center">
+      <CalendarClock className="mx-auto mt-6 text-pine-600" width="36" height="36" />
+      <h3 className="ui-section-title mt-3">建立第一份月度记录</h3>
+      <p className="text-slate-500 mt-1">{accounts.length ? '账户已就绪，可以开始录入月末余额和当月收支。' : '先添加家庭账户，再按月份记录余额和收支。'}</p>
+      <button onClick={() => setTab(accounts.length > 0 ? 'closing' : 'accounts')} className="ui-button-primary mt-5 mb-6">
         {accounts.length > 0 ? '开始月度结账' : '去账户管理'}
       </button>
     </div>
@@ -1304,15 +1694,16 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
   const rec = records[latest.month] || {};
   const latestMonthLabel = `${latest.month.slice(0, 4)}年${Number(latest.month.slice(5))}月`;
 
-  const pieData = expandCat
+  const allocation = expandCat
     ? accounts.filter((a) => a.type === 'asset' && getAssetCategory(a) === expandCat)
-        .map((a) => ({ name: a.name, value: Number(rec[a.id]) || 0 }))
-        .filter((x) => x.value > 0)
+        .map((a) => ({ name: a.member + ' · ' + a.name, value: Number(rec[a.id]) || 0 }))
     : [
-        { key: 'cash', name: CATS.cash, value: latest.cash },
-        { key: 'investment', name: CATS.investment, value: latest.invest },
-        { key: 'fixed', name: CATS.fixed, value: latest.fixed },
-      ].filter((x) => x.value > 0);
+        { key: 'cash', name: CATS.cash, value: latest.cash, color: COLORS[0] },
+        { key: 'investment', name: CATS.investment, value: latest.invest, color: COLORS[1] },
+        { key: 'fixed', name: CATS.fixed, value: latest.fixed, color: COLORS[2] },
+      ];
+  const pieData = allocation.filter((x) => x.value > 0);
+  const excluded = allocation.filter((x) => x.value < 0);
   const pieTotal = pieData.reduce((s, x) => s + x.value, 0);
 
   const trend = chartData.map((s, index) => {
@@ -1475,7 +1866,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
           <p className="text-sm font-medium">{item.title}</p>
           <p className="text-sm text-slate-600 mt-1 leading-5">{item.detail}</p>
         </div>
-        <button onClick={() => item.action === 'export' ? onExport() : item.action === 'closing' ? onOpenLatestClosing() : setTab(item.action)} className="shrink-0 min-h-10 px-2 text-sm text-indigo-700 rounded-lg hover:bg-indigo-50">{item.actionLabel}</button>
+        <button onClick={() => item.action === 'export' ? onExport() : item.action === 'closing' ? onOpenLatestClosing() : setTab(item.action)} className="shrink-0 min-h-10 px-2 text-sm text-pine-700 rounded-lg hover:bg-pine-50">{item.actionLabel}</button>
       </div>
     </div>
   );
@@ -1520,82 +1911,169 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
   ].map((scenario) => ({ ...scenario, result: projectFireScenario(scenario.annualReturn, scenario.expenseGrowth) }));
 
   return (
-    <div className="space-y-4">
-      <div className="grid md:grid-cols-2 gap-3">
-        <section aria-labelledby="asset-status-title" className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex p-1.5 rounded-lg text-indigo-600 bg-indigo-50"><Wallet className="w-4 h-4" /></span>
-            <h2 id="asset-status-title" className="ui-section-title">资产状态</h2>
-            <span className="ml-auto text-xs text-slate-600">截至 {latestMonthLabel}末</span>
-          </div>
-          <div className="flex flex-wrap items-end justify-between gap-2 mt-3">
-            <div className="min-w-0">
-              <div className="text-xs text-slate-500">净资产</div>
-              <div className="text-[32px] leading-tight tracking-tight font-bold text-slate-800 mt-1 ui-number break-all">{fmtWan(latest.nw)}</div>
+    <div className="overview">
+      <div className="dashboard-grid">
+        <section aria-labelledby="asset-status-title" className="wealth">
+          <Landscape compact />
+          <div className="balance-content">
+            <div className="flex items-center gap-2">
+              <Wallet width="20" height="20" /><h2 id="asset-status-title">家庭净资产</h2>
+              <button onClick={() => setInWan(!inWan)} aria-label={inWan ? '总览金额切换为元' : '总览金额切换为万元'} className="unit-toggle">
+                {inWan ? '万元' : '元'}<SwitchUnits width="13" height="13" />
+              </button>
             </div>
-            {latest.netChange != null && (
-              <div className={`text-xs font-medium rounded-full px-2.5 py-1 ${latest.netChange >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                {previousMonth ? `较 ${previousMonth.month}` : '本期变化'} {wanSign(latest.netChange)}
-              </div>
-            )}
+            <div className="balance-amount">{amount(latest.nw)}</div>
+            {latest.netChange != null && previousMonth
+              ? <div className="balance-change">
+                  <span className={latest.netChange < 0 ? 'negative' : ''}>
+                    <TrendUp width="15" height="15" className={latest.netChange < 0 ? 'scale-y-[-1]' : ''} />
+                    {signed(latest.netChange)}
+                  </span>
+                  较 {previousMonth.month}
+                </div>
+              : <div className="text-sm text-white/80">首条月末记录</div>}
+            <dl className="balance-detail">
+              <div><dt>总资产</dt><dd>{amount(latest.assets)}</dd></div>
+              <div><dt>总负债</dt><dd>{amount(latest.liab)}</dd></div>
+            </dl>
+            <span className="sr-only">截至 {latestMonthLabel}末</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-100">
-            <div>
-              <div className="text-sm text-slate-600">总资产</div>
-              <div className="text-lg font-semibold text-slate-800 mt-0.5 ui-number break-all">{fmtWan(latest.assets)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-slate-600">总负债</div>
-              <div className="text-lg font-semibold text-slate-800 mt-0.5 ui-number break-all">{fmtWan(latest.liab)}</div>
-            </div>
-          </div>
-          <p className="text-xs text-slate-600 mt-2">现金 {fmtWan(latest.cash)} · 投资 {fmtWan(latest.invest)} · 固定资产 {fmtWan(latest.fixed)}</p>
         </section>
 
-        <section aria-labelledby="monthly-cashflow-title" className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex p-1.5 rounded-lg text-indigo-600 bg-indigo-50"><PiggyBank className="w-4 h-4" /></span>
-            <h2 id="monthly-cashflow-title" className="ui-section-title">{latestMonthLabel}现金流</h2>
-          </div>
-          <div className="mt-3">
-            <div className="text-xs text-slate-600">本期结余</div>
-            <div className={`text-[32px] leading-tight tracking-tight font-bold mt-1 ui-number break-all ${latest.saved >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{fmtWan(latest.saved)}</div>
-          </div>
-          <div className="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-100">
+        <section aria-labelledby="monthly-cashflow-title" className="panel flow-panel">
+          <h2 id="monthly-cashflow-title" className="ui-section-title panel-heading"><PiggyBank />{latestMonthLabel}现金流</h2>
+          <div className="flow-total">
             <div>
-              <div className="text-sm text-slate-600">收入</div>
-              <div className="text-lg font-semibold text-slate-800 mt-0.5 ui-number break-all">{fmtWan(latest.inc)}</div>
+              <p>本期结余</p>
+              <strong className={latest.saved < 0 ? 'text-rose-700' : ''}>{amount(latest.saved)}</strong>
             </div>
-            <div>
-              <div className="text-sm text-slate-600">支出</div>
-              <div className="text-lg font-semibold text-slate-800 mt-0.5 ui-number break-all">{fmtWan(latest.exp)}</div>
+            <div className="text-right">
+              <p>储蓄率</p>
+              <b className={!latest.inc ? 'text-slate-500' : latest.saved / latest.inc < 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                {latest.inc ? (latest.saved / latest.inc * 100).toFixed(1) + '%' : '—'}
+              </b>
             </div>
+          </div>
+          <dl className="flow-rows">
+            {[['收入', latest.inc], ['支出', latest.exp]].map(([label, value]) => (
+              <div key={label}>
+                <dt><ArrowIn width="16" height="16" />{label}</dt>
+                <div className="flow-track" aria-hidden="true">
+                  <div style={{ width: Math.abs(value) / (Math.max(Math.abs(latest.inc), Math.abs(latest.exp)) || 1) * 100 + '%' }} />
+                </div>
+                <dd className={value < 0 ? 'text-rose-700' : ''}>{amount(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="panel trend-panel" aria-labelledby="trend-title">
+          <div className="panel-heading">
+            <h2 id="trend-title" className="ui-section-title">净资产趋势</h2>
+            <div className="range-switch" role="group" aria-label="趋势与深度分析范围">
+              <button onClick={() => setRange('1y')} aria-pressed={range === '1y'}>最近12条</button>
+              <button onClick={() => setRange('all')} aria-pressed={range === 'all'}>全部</button>
+            </div>
+          </div>
+          <div className="trend-legend">
+            <span>净资产</span>
+            <button onClick={() => setShowDebt(!showDebt)} aria-pressed={showDebt} title="切换负债曲线">负债</button>
+            <span className="ml-auto">单位：万元</span>
+          </div>
+          <div className="trend-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={trend} margin={{ left: 0, right: 12, bottom: 1, top: 10 }} accessibilityLayer>
+                <defs>
+                  <linearGradient id="nw" x1="0" y1="0" x2="0" y2="1">
+                    <stop stopColor="#30ad82" stopOpacity=".32" />
+                    <stop offset="100%" stopColor="#30ad82" stopOpacity=".015" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="4 5" stroke="#dce6e1" vertical={false} />
+                <XAxis dataKey="month" tickMargin={9} minTickGap={18} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                <YAxis domain={['auto', 'auto']} width={44} axisLine={false} tickLine={false} tickCount={5} />
+                <Tooltip content={<NetWorthTooltip />} cursor={{ stroke: '#709e90', strokeDasharray: '4 3' }} />
+                <Area type="monotone" dataKey="净资产" stroke="#108165" fill="url(#nw)" strokeWidth={3} isAnimationActive={false}
+                  dot={trend.length <= 12 ? { r: 3, strokeWidth: 2, fill: '#fff' } : false} />
+                {showDebt && <Line type="monotone" dataKey="负债" stroke="#da9242" strokeWidth={2} strokeDasharray="6 5"
+                  dot={trend.length === 1} isAnimationActive={false} />}
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="trend-footer">
+            <span>{chartRangeLabel}</span>
+            {chartData.length > 1 && <span>区间 <b className={periodGrowth >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{wanSign(periodGrowth)}</b></span>}
+          </div>
+          {missingChartMonths.length > 0 && <p className="text-xs text-amber-700 mt-2">缺少月份：{missingChartMonths.join('、')}（按现有记录计算）</p>}
+        </section>
+
+        <section className="panel allocation" aria-labelledby="allocation-title">
+          <div className="panel-heading">
+            <h2 id="allocation-title" tabIndex="-1" className="ui-section-title outline-none">资产构成{expandCat && ' · ' + CATS[expandCat]}</h2>
+            {expandCat ? <button className="text-pine-600 flex items-center" onClick={() => changeCategory(null)}><ChevronLeft width="16" />返回</button> : <PieIcon />}
+          </div>
+          {pieData.length > 0 ? <div className="allocation-body">
+            <div className="allocation-donut">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" startAngle={90} endAngle={-270}
+                    innerRadius="69%" outerRadius="98%" stroke="white" strokeWidth={3} isAnimationActive={false}
+                    onClick={(d) => { if (!expandCat && d?.payload?.key) changeCategory(d.payload.key); }}>
+                    {pieData.map((d, i) => <Cell key={i} fill={d.color || COLORS[i % COLORS.length]} cursor={expandCat ? 'default' : 'pointer'} />)}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="allocation-center"><span>{excluded.length ? '正值' : expandCat ? CATS[expandCat] : '资产'}合计</span><strong>{fmtWan(pieTotal)}</strong></div>
+            </div>
+            <div className="allocation-list">
+              {pieData.map((d, i) => {
+                const Row = expandCat ? 'div' : 'button';
+                return <Row className="allocation-row" key={i} onClick={expandCat ? undefined : () => changeCategory(d.key)}>
+                  <span className="dot" style={{ background: d.color || COLORS[i % COLORS.length] }} />
+                  <span className="break-all">{d.name}</span>
+                  <b>{(d.value / pieTotal * 100).toFixed(1)}%</b>
+                  {!expandCat && <ChevronLeft className="rotate-180 text-slate-400" width="15" height="15" />}
+                  <span className="allocation-value">{fmtYuan(d.value)}</span>
+                </Row>;
+              })}
+            </div>
+          </div> : <p className="text-slate-500 my-auto py-6">本期没有可展示的正值资产。</p>}
+          {excluded.length > 0 && <p className="text-xs text-amber-700 mb-2">
+            未计入圆环的负余额仍计入总资产。{excluded.map(item => item.name + ' ' + fmtYuan(item.value)).join('、')}
+          </p>}
+          <div className="trend-footer">
+            <span>{expandCat ? '按账户正余额计算' : '按正值分类计算，选择分类查看账户'}</span>
+            <button onClick={() => setTab('accounts')} className="text-pine-600 inline-flex gap-1 items-center">管理账户<ArrowRight width="15" /></button>
           </div>
         </section>
       </div>
 
-      <section aria-labelledby="overview-change-title" className="bg-white rounded-xl p-4 border border-slate-200">
-        <div className="flex items-center justify-between gap-3">
+      <div className="dashboard-grid review-grid">
+      <section aria-labelledby="overview-change-title" className="panel">
+        <div className="panel-heading">
           <h2 id="overview-change-title" className="ui-section-title">本期变化解释</h2>
-          {previousMonth && <span className="text-xs text-slate-600">{previousMonth.month} → {latest.month}</span>}
+          {previousMonth && <span className="ml-auto text-xs text-slate-500">{previousMonth.month} → {latest.month}</span>}
         </div>
-        {latest.netChange == null ? <p className="text-sm text-slate-600 mt-2">这是首条月末记录，尚无期初余额可用于解释净资产变化。</p> : <>
-          <p className="text-sm text-slate-700 mt-2 leading-6">
-            净资产变化 <strong className="tabular-nums">{wanSign(latest.netChange)}</strong>
-            {' ＝ '}本期结余 <strong className="tabular-nums">{wanSign(latest.saved)}</strong>
-            {' ＋ '}非收支变化 <strong className="tabular-nums">{wanSign(latest.nonCashChange)}</strong>
-          </p>
-          {previousMonth && nextMonth(previousMonth.month) !== latest.month && <p className="mt-1 text-xs text-amber-800">记录不连续，以上比较跨月；缺失月份的收支未补齐，不将非收支变化直接视为投资收益。</p>}
-          {latest.drivers.length > 0 && <p className="text-sm text-slate-600 mt-2 leading-6">主要变化：{latest.drivers.slice(0, 2).map((driver) => `${driver.name} ${wanSign(driver.contribution)}`).join('；')}</p>}
-          <button onClick={onOpenLatestClosing} className="mt-1 min-h-10 text-sm text-indigo-700 hover:underline">核对本期变化</button>
+        {latest.netChange == null ? <p className="text-sm text-slate-600 mt-3">这是首条月末记录，尚无期初余额可用于解释净资产变化。</p> : <>
+          <div className="change-equation">
+            <div>净资产变化<strong>{wanSign(latest.netChange)}</strong></div>
+            <span>＝</span><div>本期结余<strong>{wanSign(latest.saved)}</strong></div>
+            <span>＋</span><div>非收支变化<strong>{wanSign(latest.nonCashChange)}</strong></div>
+          </div>
+          {previousMonth && nextMonth(previousMonth.month) !== latest.month && <p className="mt-2 text-xs text-amber-800">记录不连续，以上比较跨月。缺失月份的收支未补齐，非收支变化不能直接视为投资收益。</p>}
+          <div className="driver-list">
+            {latest.drivers.slice(0, 2).map(driver => <div key={driver.accountId}>
+              <span>{driver.name}</span><b className={driver.contribution >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{yuanSign(driver.contribution)}</b>
+            </div>)}
+          </div>
+          <button onClick={onOpenLatestClosing} className="text-pine-700 flex items-center gap-1 hover:underline">核对本期变化<ArrowRight width="16" /></button>
         </>}
       </section>
-
-      <section aria-labelledby="overview-attention-title" className="bg-white rounded-xl p-4 border border-slate-200">
+      <section aria-labelledby="overview-attention-title" className="panel">
         <div className="flex items-center gap-2">
           {attentionItems.length > 0 ? <AlertTriangle className="w-5 h-5 text-amber-700" /> : <Info className="w-5 h-5 text-slate-500" />}
           <h2 id="overview-attention-title" className="ui-section-title">{latestMonthLabel}财务关注</h2>
-          <span className="ml-auto text-xs text-slate-600">{attentionItems.length > 0 ? `${attentionItems.length} 项` : '未触发提醒'}</span>
+          <span className="ml-auto shrink-0 text-xs text-slate-600">{attentionItems.length > 0 ? `${attentionItems.length} 项` : '未触发提醒'}</span>
         </div>
         {attentionItems.length > 0 ? <>
           <div className="divide-y divide-slate-100 mt-3">
@@ -1604,7 +2082,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
               <p className="text-sm text-slate-600 mt-1 leading-5">{item.detail}</p>
             </div>)}
           </div>
-          <button onClick={onOpenLatestClosing} className="mt-1 min-h-10 text-sm text-indigo-700 hover:underline">查看本期记录</button>
+          <button onClick={onOpenLatestClosing} className="mt-1 min-h-10 text-sm text-pine-700 hover:underline">查看本期记录</button>
         </> : <p className="text-sm text-slate-600 mt-2">本期未触发预设关注规则，不代表没有财务风险。</p>}
         <details className="mt-2 text-xs text-slate-600">
           <summary className="cursor-pointer py-2">查看提示规则</summary>
@@ -1612,6 +2090,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
         </details>
       </section>
 
+      </div>
       <section aria-labelledby="overview-check-title" className="bg-white rounded-xl p-4 border border-slate-200">
         <div className="flex items-center gap-2">
           <ListChecks className="w-5 h-5 text-slate-600" />
@@ -1627,7 +2106,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
 
       <section aria-labelledby="overview-goals-title" className="bg-white rounded-xl p-4 border border-slate-200">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
-          <h2 id="overview-goals-title" className="ui-section-title flex items-center gap-2"><Target className="w-5 h-5 text-indigo-600" />家庭目标与现金流</h2>
+          <h2 id="overview-goals-title" className="ui-section-title flex items-center gap-2"><Target className="w-5 h-5 text-pine-600" />家庭目标与现金流</h2>
           {goalPlans.length > 0 && <span className="sm:ml-auto text-xs text-slate-600">{completedGoalCount} 个已完成 · {activeGoalPlans.length - coverageReviewCount} 个进行中{coverageReviewCount > 0 ? ` · ${coverageReviewCount} 个保障待复核` : ''}</span>}
         </div>
         {goalPlans.length === 0 ? (
@@ -1649,11 +2128,11 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
                 const displayedProgress = isEmergency ? (goal.coverageMonths == null ? null : goal.coverageMonths / goal.coverageMonthsTarget) : goal.progress;
                 return <div key={goal.id} className="py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-1 text-sm">
-                    <span className="font-medium text-slate-800 break-words">{goal.name}</span>
+                    <span className="font-medium text-slate-800 break-words min-w-0">{goal.name}</span>
                     <span className={`shrink-0 font-semibold ui-number ${goal.coverageShortfall ? 'text-amber-800' : 'text-slate-700'}`}>{isEmergency ? `保障 ${goal.coverageMonths == null ? '—' : goal.coverageMonths.toFixed(1)}／${goal.coverageMonthsTarget} 个月` : `${(goal.progress * 100).toFixed(1)}%`}</span>
                   </div>
                   <div role="progressbar" aria-label={`${goal.name}${isEmergency ? '保障进度' : '金额进度'}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={displayedProgress == null ? undefined : Math.min(100, displayedProgress * 100)} aria-valuetext={isEmergency ? `可覆盖 ${goal.coverageMonths == null ? '暂无法估算' : `${goal.coverageMonths.toFixed(1)} 个月`}，目标 ${goal.coverageMonthsTarget} 个月` : `${(goal.progress * 100).toFixed(1)}%`} className="h-1.5 bg-slate-100 rounded-full overflow-hidden mt-2">
-                    <div className={`h-full rounded-full ${goal.coverageShortfall ? 'bg-amber-500' : 'bg-indigo-600'}`} style={{ width: `${displayedProgress == null ? 0 : Math.min(100, displayedProgress * 100)}%` }} />
+                    <div className={`h-full rounded-full ${goal.coverageShortfall ? 'bg-amber-500' : 'bg-pine-600'}`} style={{ width: `${displayedProgress == null ? 0 : Math.min(100, displayedProgress * 100)}%` }} />
                   </div>
                   <div className="flex flex-wrap justify-between gap-1 text-xs text-slate-600 mt-2">
                     <span>{isEmergency ? `已准备 ${fmtWan(goal.currentAmount)} · 金额目标 ${fmtWan(goal.targetAmount)}` : `还差 ${fmtWan(goal.gap)}`} · 目标 {goal.targetDate}</span>
@@ -1673,11 +2152,11 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
 
       <div className="bg-white rounded-xl p-4 border border-slate-200">
         <div className="flex items-center justify-between mb-2">
-          <div className="ui-section-title flex items-center gap-2"><Target className="w-5 h-5 text-indigo-600" />财务自由进度</div>
+          <div className="ui-section-title flex items-center gap-2"><Target className="w-5 h-5 text-pine-600" />财务自由进度</div>
           <span className="text-2xl font-semibold text-slate-800 ui-number">{hasFireExpenseData ? `${(fire.progress * 100).toFixed(1)}%` : '—'}</span>
         </div>
         <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-          <div className="bg-indigo-600 h-3 rounded-full" style={{ width: `${hasFireExpenseData ? Math.min(100, fire.progress * 100) : 0}%` }} />
+          <div className="bg-pine-600 h-3 rounded-full" style={{ width: `${hasFireExpenseData ? Math.min(100, fire.progress * 100) : 0}%` }} />
         </div>
         {!hasFireExpenseData && <p className="mt-3 text-sm text-slate-600">缺少有效支出数据，暂无法估算。请先完成月度支出录入；近期平均支出为零或负数时，不判断财务自由是否达成。</p>}
         <dl className="grid grid-cols-2 gap-4 mt-4">
@@ -1713,7 +2192,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
             <div className="flex items-center gap-3 mt-4">
               <label htmlFor="overview-withdrawal-rate" className="text-sm text-slate-600">提取率</label>
               <input id="overview-withdrawal-rate" type="range" min="3" max="6" step="0.5" value={withdrawalRate}
-                onChange={(e) => setWithdrawalRate(Number(e.target.value))} className="flex-1 min-w-0 accent-indigo-600" />
+                onChange={(e) => setWithdrawalRate(Number(e.target.value))} className="flex-1 min-w-0 accent-pine-600" />
               <span className="text-sm font-medium w-10 text-right">{withdrawalRate}%</span>
             </div>
             <p className="text-sm text-slate-600 mt-2">当前提取率{rateHint}。提取率越高，进度越好看，但长期可持续性越低。</p>
@@ -1721,7 +2200,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
               <h3 className="text-sm font-semibold text-slate-700 mb-2">情景推演 · 复利与支出增长</h3>
               <div className="grid sm:grid-cols-3 gap-3">
                 {fireScenarios.map((scenario) => (
-                  <div key={scenario.name} className="border-l-2 border-indigo-200 pl-3 py-1">
+                  <div key={scenario.name} className="border-l-2 border-pine-200 pl-3 py-1">
                     <div className="text-sm font-medium text-slate-700">{scenario.name}情景</div>
                     <div className="text-lg font-bold text-slate-800 mt-1">{!hasFireExpenseData ? '暂无法估算' : scenario.result ? scenario.result.months === 0 ? '已覆盖目标' : `约 ${(scenario.result.months / 12).toFixed(1)} 年` : '暂无法达成'}</div>
                     <p className="text-sm text-slate-600 mt-1">假设年收益 {(scenario.annualReturn * 100).toFixed(0)}% · 支出年增 {(scenario.expenseGrowth * 100).toFixed(0)}%</p>
@@ -1734,7 +2213,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
           </section>
           <div className={`rounded-xl p-4 border ${cashflow.disposable < 0 ? 'bg-rose-50 border-rose-200' : 'bg-white border-slate-200'}`}>
             <div className="flex items-center gap-2 font-semibold mb-3">
-              <CalendarClock className="w-5 h-5 text-indigo-600" />固定支出覆盖预估
+              <CalendarClock className="w-5 h-5 text-pine-600" />固定支出覆盖预估
               {cashflow.disposable < 0 && (
                 <span className="flex items-center gap-1 text-xs text-rose-600 ml-auto"><AlertTriangle className="w-4 h-4" />预计收入不足以覆盖固定支出</span>
               )}
@@ -1742,84 +2221,18 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
             <div className="grid grid-cols-3 gap-2 text-center">
               <div><div className="text-xs text-slate-500">最近3条记录平均收入</div><div className="font-bold text-emerald-600">{fmtWan(cashflow.predIncome)}</div></div>
               <div><div className="text-xs text-slate-500">固定支出</div><div className="font-bold text-slate-700">{fmtWan(cashflow.fixedExp)}</div></div>
-              <div><div className="text-xs text-slate-500">固定支出后余额</div><div className={`font-bold ${cashflow.disposable < 0 ? 'text-rose-600' : 'text-indigo-600'}`}>{fmtWan(cashflow.disposable)}</div></div>
+              <div><div className="text-xs text-slate-500">固定支出后余额</div><div className={`font-bold ${cashflow.disposable < 0 ? 'text-rose-600' : 'text-pine-600'}`}>{fmtWan(cashflow.disposable)}</div></div>
             </div>
             <p className="text-sm text-slate-600 mt-2">这里只衡量固定支出覆盖能力，不含日常开销等浮动支出，也不计入净资产。</p>
           </div>
-          <div className="bg-white rounded-xl p-4 border border-slate-200">
-        <div className="flex items-center gap-2 font-semibold mb-1">
-          {expandCat && (
-            <button onClick={() => setExpandCat(null)} className="flex items-center text-indigo-600 text-sm"><ChevronLeft className="w-4 h-4" />返回</button>
-          )}
-          <span>资产占比{expandCat ? ` · ${CATS[expandCat]}` : '（按大类）'}</span>
-        </div>
-        {!expandCat && <p className="text-sm text-slate-600 mb-1">点击扇区可展开查看该类下的账户</p>}
-        <div className="h-56">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={78}
-                label={({ percent }) => (percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : '')} labelLine={false}
-                onClick={(d) => { if (!expandCat && d && d.payload.key) setExpandCat(d.payload.key); }}>
-                {pieData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} cursor={expandCat ? 'default' : 'pointer'} />)}
-              </Pie>
-              <Tooltip formatter={(v) => fmtYuan(v)} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 justify-center mt-1">
-          {pieData.map((d, i) => (
-            <div key={i} className="flex items-center gap-1.5 text-xs">
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: COLORS[i % COLORS.length] }} />
-              <span className="text-slate-600">{d.name}</span>
-              <span className="text-slate-600">{fmtYuan(d.value)} · {pieTotal ? (d.value / pieTotal * 100).toFixed(1) : 0}%</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <span>当前区间：{chartRangeLabel}</span>
+            <div className="range-switch" role="group" aria-label="深度分析与趋势范围">
+              <button onClick={() => setRange('1y')} aria-pressed={range === '1y'}>最近 12 条记录</button>
+              <button onClick={() => setRange('all')} aria-pressed={range === 'all'}>全部记录</button>
             </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-600">图表范围</span>
-        <div className="flex gap-1 bg-white rounded-lg p-1 border border-slate-200">
-          {[{ k: '1y', l: '最近12条' }, { k: 'all', l: '全部' }].map((r) => (
-            <button key={r.k} onClick={() => setRange(r.k)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium ${range === r.k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{r.l}</button>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
-        <span>当前区间：{chartRangeLabel}</span>
-        {missingChartMonths.length > 0 && <span className="text-amber-600">缺少月份：{missingChartMonths.join('、')}（按现有记录计算）</span>}
-      </div>
-
-      <div className="bg-white rounded-xl p-4 border border-slate-200">
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <div>
-            <div className="font-semibold">净资产趋势（万元）</div>
-            <p className="text-sm text-slate-600 mt-0.5">负债以虚线辅助显示</p>
           </div>
-          <div className={`text-sm font-semibold ${periodGrowth >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-            区间 {wanSign(periodGrowth)}
-          </div>
-        </div>
-        <div className="h-56">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trend}>
-              <defs>
-                <linearGradient id="nw" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-              <YAxis tick={{ fontSize: 11 }} width={38} />
-              <Tooltip content={<NetWorthTooltip />} />
-              <Area type="monotone" dataKey="净资产" stroke="#6366f1" fill="url(#nw)" strokeWidth={2} />
-              <Line type="monotone" dataKey="负债" stroke="#f43f5e" strokeWidth={1.5} strokeDasharray="5 4" dot={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+          {missingChartMonths.length > 0 && <p className="text-amber-700">缺少月份：{missingChartMonths.join('、')}（按现有记录计算）</p>}
 
       <section aria-labelledby="cashflow-trend-title" className="bg-white rounded-xl p-4 border border-slate-200" style={{ containerType: 'inline-size', containerName: 'monthly-chart' }}>
         <h2 id="cashflow-trend-title" className="font-semibold mb-2">收入、支出与结余趋势（万元）</h2>
@@ -1844,22 +2257,22 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
         <div role="region" aria-label="现金流趋势图" tabIndex="0" className="overflow-x-auto">
           <div className="h-60" style={{ minWidth: `${monthlyChartMinWidth}px` }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={cashTrend} margin={{ top: 24, bottom: 18 }}>
+              <ComposedChart data={cashTrend} margin={{ top: 24, bottom: 8 }} maxBarSize={40}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+                <XAxis dataKey="month" height={46} tickMargin={21} tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                 <YAxis yAxisId="amount" tick={{ fontSize: 11 }} width={38} />
                 <YAxis yAxisId="rate" orientation="right" tick={{ fontSize: 11 }} width={44} tickFormatter={(v) => (v * 100).toFixed(0) + '%'} />
                 <Tooltip content={<CashflowTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine yAxisId="amount" y={0} stroke="#cbd5e1" />
                 <ReferenceLine yAxisId="rate" y={0} stroke="#cbd5e1" strokeDasharray="3 3" />
-                <Bar yAxisId="amount" dataKey="结余" name="结余" radius={[3, 3, 0, 0]}>
-                  {cashTrend.map((d, i) => <Cell key={i} fill={d.结余 >= 0 ? '#6366f1' : '#e11d48'} />)}
-                  <LabelList dataKey="结余" content={<BarValueLabel color="#4338ca" />} />
-                </Bar>
-                <Line yAxisId="amount" type="monotone" dataKey="收入" stroke="#10b981" strokeWidth={2} dot={false} />
-                <Line yAxisId="amount" type="monotone" dataKey="支出" stroke="#f59e0b" strokeWidth={2} dot={false} />
+                <Line yAxisId="amount" type="monotone" dataKey="收入" stroke="#229a76" strokeWidth={2} dot={false} />
+                <Line yAxisId="amount" type="monotone" dataKey="支出" stroke="#e5a450" strokeWidth={2} dot={false} />
                 <Line yAxisId="rate" type="monotone" dataKey="储蓄率" stroke="#8b5cf6" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
+                <Bar yAxisId="amount" dataKey="结余" name="结余" fill="#1c7664" fillOpacity={0.85} radius={[3, 3, 0, 0]}>
+                  {cashTrend.map((d, i) => <Cell key={i} fill={d.结余 >= 0 ? '#1c7664' : '#e11d48'} />)}
+                  <LabelList dataKey="结余" content={<BarValueLabel color="#155844" />} />
+                </Bar>
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -1873,18 +2286,18 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
         <div role="region" aria-label="净资产增长来源图" tabIndex="0" className="overflow-x-auto">
           <div className="h-60" style={{ minWidth: `${monthlyChartMinWidth}px` }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={growthTrend} stackOffset="sign" margin={{ top: 24, bottom: 18 }}>
+              <BarChart maxBarSize={40} data={growthTrend} stackOffset="sign" margin={{ top: 36, bottom: 3 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+                <XAxis height={52} tickMargin={30} dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                 <YAxis tick={{ fontSize: 11 }} width={38} />
                 <Tooltip content={<GrowthTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine y={0} stroke="#94a3b8" />
-                <Bar dataKey="攒的" stackId="growth" fill="#10b981" radius={[2, 2, 0, 0]}>
-                  <LabelList dataKey="攒的" content={<BarValueLabel color="#047857" xOffset={-16} />} />
+                <Bar dataKey="攒的" stackId="growth" fill="#229a76" radius={[2, 2, 0, 0]}>
+                  <LabelList dataKey="攒的" content={<GrowthLabel rows={growthTrend} savings />} />
                 </Bar>
-                <Bar dataKey="非收支变化" stackId="growth" fill="#f59e0b" radius={[2, 2, 0, 0]}>
-                  <LabelList dataKey="非收支变化" content={<BarValueLabel color="#b45309" xOffset={16} />} />
+                <Bar dataKey="非收支变化" stackId="growth" fill="#e5a450" radius={[2, 2, 0, 0]}>
+                  <LabelList dataKey="非收支变化" content={<GrowthLabel rows={growthTrend} />} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -1896,7 +2309,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
           <div className="mt-3 pt-3 border-t border-slate-100">
             <div className="text-sm font-medium text-slate-700 mb-1">{latest.month} 变化解释</div>
             <p className="text-sm text-slate-600">
-              净资产变化 <span className="font-medium text-indigo-600">{yuanSign(latest.netChange)}</span>
+              净资产变化 <span className="font-medium text-pine-600">{yuanSign(latest.netChange)}</span>
               {' = '}结余 <span className="text-emerald-600">{yuanSign(latest.saved)}</span>
               {' + '}非收支变化 <span className={latest.nonCashChange >= 0 ? 'text-amber-600' : 'text-rose-600'}>{yuanSign(latest.nonCashChange)}</span>
             </p>
@@ -1918,7 +2331,7 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
             {actionReviews.length === 0 ? <p className="text-sm text-slate-600">暂无行动历史，请先在月度结账中记录下月行动。</p> : <>
               <div className="grid grid-cols-3 gap-2 text-center mb-3">
                 <MiniStat label="已记录行动" value={`${actionReviews.length} 项`} c="text-slate-700" />
-                <MiniStat label="行动完成率" value={`${(completedActions.length / actionReviews.length * 100).toFixed(0)}%`} c="text-indigo-600" />
+                <MiniStat label="行动完成率" value={`${(completedActions.length / actionReviews.length * 100).toFixed(0)}%`} c="text-pine-600" />
                 <MiniStat label="逾期未完成" value={`${overdueActions.length} 项`} c={overdueActions.length ? 'text-rose-600' : 'text-emerald-600'} />
               </div>
               <div className="space-y-2">
@@ -1966,9 +2379,9 @@ function Overview({ latest, chartData, series, fire, cashflow, withdrawalRate, s
                     <YAxis tick={{ fontSize: 11 }} width={42} domain={[0, 1]} tickFormatter={(v) => (v * 100).toFixed(0) + '%'} />
                     <Tooltip content={<AssetStructureTooltip />} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Area type="monotone" dataKey="现金" stackId="asset" stroke="#06b6d4" fill="#06b6d4" />
-                    <Area type="monotone" dataKey="投资" stackId="asset" stroke="#6366f1" fill="#6366f1" />
-                    <Area type="monotone" dataKey="固定资产" stackId="asset" stroke="#f59e0b" fill="#f59e0b" />
+                    <Area type="monotone" dataKey="现金" stackId="asset" stroke={COLORS[0]} fill={COLORS[0]} />
+                    <Area type="monotone" dataKey="投资" stackId="asset" stroke={COLORS[1]} fill={COLORS[1]} />
+                    <Area type="monotone" dataKey="固定资产" stackId="asset" stroke={COLORS[2]} fill={COLORS[2]} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -1998,8 +2411,8 @@ function NetWorthTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return <ChartTooltipBox title={d.fullMonth || label} rows={[
-    { label: '净资产', value: d.净资产 + '万', className: 'font-medium text-indigo-600' },
-    { label: '总负债', value: d.负债 + '万', className: 'text-rose-600' },
+    { label: '净资产', value: d.净资产 + '万', className: 'font-medium text-pine-600' },
+    ...(payload.some(item => item.dataKey === '负债') ? [{ label: '总负债', value: d.负债 + '万', className: 'text-amber-700' }] : []),
     { label: d.比较口径 ? `${d.比较口径}变化` : '变化', value: d.环比金额 == null ? '—' : `${d.环比金额 >= 0 ? '+' : ''}${d.环比金额}万` },
     { label: d.比较口径 ? `${d.比较口径}比例` : '变化比例', value: d.环比比例 == null ? '—' : pctSign(d.环比比例) },
   ]} />;
@@ -2011,8 +2424,8 @@ function CashflowTooltip({ active, payload, label }) {
   return <ChartTooltipBox title={d.fullMonth || label} rows={[
     { label: '收入', value: fmtYuan(d.收入金额), className: 'text-emerald-600' },
     { label: '支出', value: fmtYuan(d.支出金额), className: 'text-amber-600' },
-    { label: '结余', value: fmtYuan(d.结余金额), className: d.结余金额 >= 0 ? 'text-indigo-600' : 'text-rose-600' },
-    { label: '储蓄率', value: d.储蓄率 == null ? '收入为0，无法计算' : (d.储蓄率 * 100).toFixed(1) + '%', className: 'font-medium text-indigo-600' },
+    { label: '结余', value: fmtYuan(d.结余金额), className: d.结余金额 >= 0 ? 'text-pine-600' : 'text-rose-600' },
+    { label: '储蓄率', value: d.储蓄率 == null ? '收入为0，无法计算' : (d.储蓄率 * 100).toFixed(1) + '%', className: 'font-medium text-pine-600' },
     ...(d.比较口径 ? [{ label: '比较口径', value: d.比较口径 }] : []),
   ]} />;
 }
@@ -2043,12 +2456,15 @@ function AssetStructureTooltip({ active, payload, label }) {
 }
 
 // ---------- 账户管理 ----------
-function Accounts({ accounts, setAccounts, setRecords, latest, records, monthStatus, monthMeta, setMonthMeta, goals }) {
+function Accounts({ onStart, accounts, setAccounts, setRecords, latest, records, monthStatus, monthMeta, setMonthMeta, goals }) {
   const [modal, setModal] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
 
-  const inactive = accounts.filter((a) => !isActive(a));
+  const [query, setQuery] = useState('');
+  const keyword = query.trim().toLowerCase();
+  const matches = accounts.filter((a) => [a.name, a.member].some((value) => value?.toLowerCase().includes(keyword)));
+  const inactive = matches.filter((a) => !isActive(a));
 
   const remove = (id) => {
     setMonthMeta((prev) => {
@@ -2099,13 +2515,28 @@ function Accounts({ accounts, setAccounts, setRecords, latest, records, monthSta
 
   return (
     <div className="space-y-4">
+      <div className="accounts-tools">
+        <label className="accounts-search"><Search width="18" height="18" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            aria-label="搜索账户或成员" placeholder="搜索账户或成员" />
+        </label>
+        <span className="text-sm text-slate-500" role="status">{keyword ? '匹配 ' : '共 '}{matches.length} 个账户 · {inactive.length} 个已停用</span>
+        {!latest && accounts.some(isActive) && <button className="ui-button-primary" onClick={onStart}>开始月度结账<ArrowRight width="16" /></button>}
+      </div>
+      {keyword && !matches.length && <div className="panel text-center text-slate-500">
+        没有匹配的账户或成员。<button className="ml-1 text-pine-600" onClick={() => setQuery('')}>清除搜索</button>
+      </div>}
+      <div className="accounts-grid">
       {sections.map((sec) => {
-        const rows = accounts.filter((a) => a.type === sec.type && isActive(a));
+        const rows = matches.filter((a) => a.type === sec.type && isActive(a));
+        if (keyword && !rows.length) return null;
+        const Icon = { asset: Wallet, liability: ListChecks, income: ArrowIn, expense: ArrowIn }[sec.type];
         return (
-          <div key={sec.type} className="bg-white rounded-xl p-4 border border-slate-200">
-            <div className="flex items-start justify-between gap-3 mb-2">
+          <div key={sec.type} className="panel">
+            <div className="account-head">
+              <span className={`account-icon ${sec.type}`}><Icon width="22" height="22" className={sec.type === 'expense' ? 'rotate-180' : ''} /></span>
               <div className="min-w-0">
-                <div className="ui-section-title">{sec.title}</div>
+                <h3 className="ui-section-title">{sec.title} <span className="font-normal text-sm text-slate-500">{rows.length}</span></h3>
                 <p className="text-xs text-slate-500 mt-1">{sec.hint}</p>
               </div>
               <button onClick={() => setModal({ id: '', name: '', type: sec.type, category: 'cash', isFixed: false, fixedAmount: 0, member: '共同', active: true })}
@@ -2113,7 +2544,7 @@ function Accounts({ accounts, setAccounts, setRecords, latest, records, monthSta
                 <PlusCircle className="w-4 h-4" />新增
               </button>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="account-list divide-y divide-slate-100">
               {rows.map((a) => (
                 <div key={a.id} className="flex items-center justify-between gap-2 py-3">
                   <div className="min-w-0 flex-1">
@@ -2125,8 +2556,8 @@ function Accounts({ accounts, setAccounts, setRecords, latest, records, monthSta
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <button onClick={() => setModal(a)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-indigo-600" title="编辑" aria-label={`编辑 ${a.name}`}><Pencil className="w-4 h-4" /></button>
-                    <button onClick={() => setConfirm({ mode: 'deactivate', account: a })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="停用" aria-label={`停用 ${a.name}`}><Power className="w-4 h-4" /></button>
+                    <button onClick={() => setModal(a)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-pine-600" title="编辑" aria-label={`编辑 ${a.name}`}><Pencil className="w-4 h-4" /></button>
+                    <button onClick={() => setConfirm({ mode: 'deactivate', account: a })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-pine-600" title="停用" aria-label={`停用 ${a.name}`}><Power className="w-4 h-4" /></button>
                     <button onClick={() => setConfirm({ mode: 'delete', account: a })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="删除" aria-label={`删除 ${a.name}`}><Trash2 className="w-4 h-4" /></button>
                   </div>
                 </div>
@@ -2137,9 +2568,10 @@ function Accounts({ accounts, setAccounts, setRecords, latest, records, monthSta
         );
       })}
 
+      </div>
       {inactive.length > 0 && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <button onClick={() => setShowInactive((v) => !v)} className="w-full flex items-center justify-between px-4 py-3">
+          <button aria-expanded={showInactive} onClick={() => setShowInactive((v) => !v)} className="w-full flex items-center justify-between px-4 py-3">
             <span className="font-semibold text-slate-600 flex items-center gap-2">
               <Power className="w-4 h-4 text-slate-400" />已停用 ({inactive.length})
             </span>
@@ -2154,7 +2586,7 @@ function Accounts({ accounts, setAccounts, setRecords, latest, records, monthSta
                     <div className="text-xs text-slate-500 mt-1">{a.member} · {typeLabel[a.type]}{a.type === 'asset' ? ` · ${CATS[getAssetCategory(a)]}` : ''}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <button onClick={() => setActiveState(a.id, true)} className="px-2 text-sm text-indigo-600 hover:underline">重新启用</button>
+                    <button onClick={() => setActiveState(a.id, true)} className="px-2 text-sm text-pine-600 hover:underline">重新启用</button>
                     <button onClick={() => setConfirm({ mode: 'delete', account: a })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="删除" aria-label={`删除 ${a.name}`}><Trash2 className="w-4 h-4" /></button>
                   </div>
                 </div>
@@ -2309,7 +2741,7 @@ function AccountModal({ account, onSave, onClose, historyMonthCount }) {
           {form.type === 'expense' && (
             <div>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.isFixed} onChange={(e) => set('isFixed', e.target.checked)} className="accent-indigo-600" />
+                <input type="checkbox" checked={form.isFixed} onChange={(e) => set('isFixed', e.target.checked)} className="accent-pine-600" />
                 这是固定支出（房贷/房租等每月固定）
               </label>
               {form.isFixed && (
@@ -2417,6 +2849,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const isHistorical = sel < latestMonth;
   const preserveMonthAccounts = isHistorical || monthStatus[sel] === 'closed' || Boolean(monthMeta[sel]?.reopenedAt);
   const closingAccounts = getClosingAccounts(accounts, rec, preserveMonthAccounts);
+  const closingMembers = ['老公', '老婆', '共同'];
   const reviewMonths = months.filter((month) => monthMeta[month]?.reviewRequired);
   const nextReviewMonth = reviewMonths.find((month) => month !== sel);
   const chooseMonth = (month) => {
@@ -2441,6 +2874,9 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const currentActions = Array.isArray(monthMeta[sel]?.actions) ? monthMeta[sel].actions : [];
   const previousActions = Array.isArray(monthMeta[previousMonth]?.actions) ? monthMeta[previousMonth].actions : [];
   useEffect(() => {
+    if (!closingAccounts.some((account) => account.member === activeMember)) {
+      setActiveMember(closingMembers.find((member) => closingAccounts.some((account) => account.member === member)) || closingMembers[0]);
+    }
     setActionDraft('');
     setActionMetric('none');
     setCopyStatus('');
@@ -2687,7 +3123,16 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     { type: 'income', title: '收入（当月发生额）' },
     { type: 'expense', title: '支出（当月发生额）' },
   ];
-  const closingMembers = ['老公', '老婆', '共同'];
+  const memberGroups = closingMembers.map((member) => {
+    const memberAccounts = closingAccounts.filter((a) => a.member === member);
+    const sections = groups.map((group) => ({
+      ...group,
+      rows: memberAccounts.filter((a) => a.type === group.type && (!group.category || getAssetCategory(a) === group.category)),
+    })).filter((group) => group.rows.length);
+    return { member, sections };
+  });
+  const populatedMembers = memberGroups.filter((group) => group.sections.length);
+  const entryOrder = populatedMembers.flatMap((group) => group.sections.flatMap((section) => section.rows));
 
   let inc = 0, exp = 0;
   accounts.forEach((a) => {
@@ -2710,7 +3155,6 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const pendingAmountIds = Object.keys(currentMonthMeta.pendingAmountDrafts || {}).filter((id) => closingAccounts.some((account) => account.id === id));
   const pendingAmountAccounts = closingAccounts.filter((account) => pendingAmountIds.includes(account.id));
   const pendingInputAccounts = Array.from(new Map([...pendingBalanceAccounts, ...pendingFlowAccounts, ...pendingAmountAccounts].map((account) => [account.id, account])).values());
-  const pendingInputCountByMember = Object.fromEntries(closingMembers.map((member) => [member, pendingInputAccounts.filter((account) => account.member === member).length]));
   const assetCategorySummary = ['cash', 'investment', 'fixed'].map((category) => {
     const categoryAccounts = accounts.filter((account) => account.type === 'asset' && getAssetCategory(account) === category);
     const current = categoryAccounts.reduce((sum, account) => sum + (Number(rec[account.id]) || 0), 0);
@@ -2730,6 +3174,10 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     }
     return [];
   });
+  const blockerIds = new Set(closeBlockers.map((item) => item.id));
+  const pendingIds = new Set([...blockerIds, ...pendingInputAccounts.map((account) => account.id)]);
+  const pendingInputCountByMember = Object.fromEntries(closingMembers.map((member) => [member, closingAccounts.filter((account) => account.member === member && pendingIds.has(account.id)).length]));
+  const firstPending = entryOrder.find((account) => (blockerIds.size ? blockerIds : pendingIds).has(account.id));
   const closeWarnings = [];
   if (inc === 0 && !closingAccounts.some((account) => account.type === 'income' && !hasValidAmount(account))) closeWarnings.push('本月收入合计为 0，请确认是否符合实际情况。');
   closingAccounts.filter((a) => (a.type === 'asset' || a.type === 'liability') && hasValidAmount(a) && Number(rec[a.id]) === 0)
@@ -2843,18 +3291,36 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   };
   const goToMember = (member) => {
     setActiveMember(member);
-    requestAnimationFrame(() => document.getElementById(`closing-${member}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => document.getElementById(`closing-${member}`)?.scrollIntoView({ block: 'start' }));
+  };
+  const focusAmount = (accountId) => {
+    const input = document.getElementById(`closing-amount-${accountId}`);
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: 'center' });
   };
   const locateClosingAccount = (accountId) => {
     const account = accounts.find((item) => item.id === accountId);
     if (!account) return;
     setCloseCheckOpen(false);
     setActiveMember(account.member);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const input = document.querySelector(`[data-closing-account-id="${account.id}"]`);
-      input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      input?.focus({ preventScroll: true });
-    }));
+    requestAnimationFrame(() => requestAnimationFrame(() => focusAmount(accountId)));
+  };
+  const advanceAmount = (event, account) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.repeat || isClosed) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    if (!isValidAmountText(input.value)) {
+      const message = input.value === '' ? '尚未保存：请输入金额' : '尚未保存：请输入有效数字';
+      setAmountErrors((prev) => ({ ...prev, [account.id]: message }));
+      return;
+    }
+    const next = entryOrder[entryOrder.indexOf(account) + 1];
+    // 移动焦点时沿用原有失焦校验；切换成员前先让当前金额完成失焦。
+    if (next?.member === account.member) focusAmount(next.id);
+    else {
+      input.blur();
+      if (next) locateClosingAccount(next.id);
+    }
   };
   const addHistoricalAccount = () => {
     const account = accounts.find((item) => item.id === backfillAccountId);
@@ -2882,35 +3348,34 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
       <div className="bg-white rounded-xl p-3 sm:p-4 border border-slate-200">
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <CalendarClock className="w-4 h-4 text-indigo-600" />查看已有月份
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
+              <CalendarClock className="w-4 h-4 text-pine-600" />查看已有月份
+              {latestMonth && <span className="ml-auto text-xs font-normal text-slate-500">最新记录 {latestMonth}</span>}
             </div>
-            <p className="text-xs text-slate-500 mt-1">切换到任意已记录月份，查看或继续处理该月数据。</p>
             <div className="flex items-center gap-2 mt-2">
-              <select aria-label="查看已有月份" value={sel || ''} onChange={(e) => chooseMonth(e.target.value)} className="min-w-0 flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white">
+              <select aria-label="查看已有月份" disabled={!months.length} value={sel || ''} onChange={(e) => chooseMonth(e.target.value)} className="min-w-0 flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white disabled:bg-slate-50">
                 {months.length === 0 && <option value="">（暂无月份）</option>}
                 {months.map((m) => <option key={m} value={m}>{m}{monthMeta[m]?.reviewRequired ? ' · 待复核' : ''}</option>)}
               </select>
               {sel && <span className={`shrink-0 text-xs font-medium px-2 py-1 rounded-full ${isClosed && closingSaveState === 'saved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{closingStatusLabel}</span>}
             </div>
-            {latestMonth && <p className="text-[11px] text-slate-400 mt-2">最新记录：{latestMonth}</p>}
           </div>
 
           <div className="min-w-0 border-t border-slate-200 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-indigo-800">
-              <PlusCircle className="w-4 h-4 text-indigo-600" />新建月份
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
+              <PlusCircle className="w-4 h-4 text-pine-600" />新建月份
+              <span className="ml-auto text-xs font-normal text-slate-500">建议月份 {nextAvailableMonth}</span>
             </div>
-            <p className="text-xs text-indigo-700 mt-1">按月份顺序补录，默认建议下一月份：{nextAvailableMonth}。</p>
             <div className="flex items-center gap-2 mt-2">
-              <input aria-label="新建月份" type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)}
-                className="min-w-0 flex-1 border border-indigo-200 rounded-lg px-2 py-2 text-sm bg-white" />
+              <input aria-label="新建月份" aria-describedby="closing-month-hint" type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)}
+                className="min-w-0 flex-1 border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white" />
               <button onClick={addMonth} disabled={!canChooseOrCreateMonth}
                 title={!canChooseOrCreateMonth && newMonthPrevious ? `请先完成 ${newMonthPrevious} 结账` : ''}
                 className="ui-button-primary shrink-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
                 <NewMonthActionIcon className="w-4 h-4" />{newMonthActionLabel}
               </button>
             </div>
-            <p className={`text-[11px] mt-2 ${!canChooseOrCreateMonth && newMonthIsValid && !newMonthExists ? 'text-amber-700' : 'text-indigo-700'}`}>{newMonthHint}</p>
+            <p id="closing-month-hint" className={`text-xs mt-1.5 ${!canChooseOrCreateMonth ? 'text-amber-700' : 'text-slate-500'}`}>{newMonthHint}</p>
           </div>
         </div>
       </div>
@@ -2923,33 +3388,46 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
         <p className="text-sm text-slate-500 bg-white rounded-xl p-4 border border-slate-200">还没有任何月份，请在上方「新建月份」选择月份并开始录入。</p>
       ) : (
         <>
-          <div className="bg-white rounded-xl p-3 border border-slate-200 grid grid-cols-3 gap-2 text-center">
-            <MiniStat label="本月收入" value={fmtWan(inc)} c="text-emerald-600" />
-            <MiniStat label="本月支出" value={fmtWan(exp)} c="text-amber-600" />
-            <MiniStat label="本月攒的" value={fmtWan(inc - exp)} c="text-indigo-600" />
-          </div>
-
-          <div className="bg-white rounded-xl p-3 border border-slate-200">
-            <div className="text-sm font-semibold text-slate-700 mb-2">家庭资产大类</div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              {assetCategorySummary.map((item) => (
-                <div key={item.category} className="min-w-0 px-1 py-1">
-                  <div className="text-xs text-slate-500">{item.category === 'cash' ? '现金类' : CATS[item.category]}</div>
-                  <div className="ui-number text-lg font-semibold text-slate-800">{fmtWan(item.current)}</div>
-                  <div className={`text-xs mt-0.5 ${!previousMonth || item.change === 0 ? 'text-slate-400' : item.change > 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
-                    {previousMonth ? `较${previousPeriodLabel} ${yuanSign(item.change)}` : '首月记录'}
+          <div className="bg-white rounded-xl border border-slate-200">
+            <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 text-center">
+              <div className="grid grid-cols-3 gap-2 items-center px-3 py-2 sm:py-4">
+                <MiniStat label="本月收入" value={fmtWan(inc)} c="text-slate-800" />
+                <MiniStat label="本月支出" value={fmtWan(exp)} c="text-slate-800" />
+                <MiniStat label="本月结余" value={fmtWan(inc - exp)} c={inc < exp ? 'text-rose-700' : 'text-emerald-700'} />
+              </div>
+              <div role="group" aria-label="家庭资产大类" className="grid grid-cols-3 gap-2 px-3 py-3">
+                {assetCategorySummary.map((item) => (
+                  <div key={item.category} className="min-w-0 break-words">
+                    <div className="text-xs text-slate-500">{item.category === 'cash' ? '现金类' : CATS[item.category]}</div>
+                    <div className="ui-number text-lg font-semibold text-slate-800 mt-0.5">{fmtWan(item.current)}</div>
+                    <div className={`ui-number text-xs mt-0.5 ${!previousMonth || item.change === 0 ? 'text-slate-500' : item.change > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {previousMonth ? `较${previousPeriodLabel} ${yuanSign(item.change)}` : '首月记录'}
+                    </div>
                   </div>
+                ))}
+              </div>
+            </div>
+            {!isClosed && <div className="border-t border-slate-100 px-3 py-2.5 sm:px-4">
+              <div className="flex items-center flex-wrap gap-2">
+                <div className="flex-1 min-w-[84px]">
+                  <div className="ui-number font-semibold text-sm">
+                    {pendingIds.size ? `待处理 ${pendingIds.size} 项` : closingAccounts.length ? '金额已填齐' : '暂无账户'}
+                  </div>
+                  {closingAccounts.length > 0 && <div role="progressbar" aria-label="金额录入进度" aria-valuemin={0} aria-valuemax={closingAccounts.length} aria-valuenow={closingAccounts.length - pendingIds.size} className="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1.5 max-w-48">
+                    <div className="h-full bg-pine-600 rounded-full" style={{ width: `${100 * (1 - pendingIds.size / closingAccounts.length)}%` }} />
+                  </div>}
                 </div>
-              ))}
-            </div>
+                {firstPending && <button type="button" onClick={() => locateClosingAccount(firstPending.id)}
+                  className={`px-2.5 rounded-lg text-sm font-medium ${blockerIds.size ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'}`}>
+                  {blockerIds.size ? '定位缺项' : '定位待处理'}
+                </button>}
+                <button type="button" onClick={() => setCloseCheckOpen(true)} className="ui-button-primary shrink-0">
+                  <ListChecks className="w-4 h-4" />结账检查
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">金额单位为元，按 Enter 跳到下一项。{pendingInputAccounts.length > 0 && '橙色项待核对。'}</p>
+            </div>}
           </div>
-
-          {!isClosed && pendingInputAccounts.length > 0 && (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <span className="w-4 h-4 rounded border border-amber-300 bg-amber-50 shrink-0" />
-              <span>橙色输入框表示本月尚未处理：资产、负债{previousMonth ? `沿用${previousPeriodLabel}` : '首月初始为 0'}，收入、非固定支出初始为 0。当前还有 {pendingInputAccounts.length} 项，结账时会统一确认。</span>
-            </div>
-          )}
 
           {isClosed && (
             <div role={closingSaveState === 'unsaved' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 ${closingSaveState === 'saved' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
@@ -2970,7 +3448,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
             </div>
           )}
 
-          {currentMonthMeta.reviewRequired && <p role="status" className="text-sm text-amber-800 border border-amber-200 bg-amber-50 rounded-lg p-3">需要复核：{currentMonthMeta.reviewReason}。增长拆解可能变化，目标快照尚未刷新。请重新编辑、核对后再次结账。</p>}
+          {currentMonthMeta.reviewRequired && <p role="status" className="text-sm text-amber-800 border border-amber-200 bg-amber-50 rounded-lg p-3">需要复核：{currentMonthMeta.reviewReason || '历史记录已调整'}。增长拆解可能变化，目标快照尚未刷新。{isClosed ? '请重新编辑、核对后再次结账。' : '请核对后再次结账。'}</p>}
           {preserveMonthAccounts && <p className="text-xs text-slate-500">已记录月份只核对当月已有账户；已停用账户也可在重新编辑后修正，不会重新启用该账户。</p>}
           {preserveMonthAccounts && <div className="rounded-xl border border-slate-200 bg-white p-3">
             <button type="button" onClick={() => setBackfillOpen((open) => !open)} aria-expanded={backfillOpen} className="flex w-full items-center justify-between text-sm text-slate-600">
@@ -2985,35 +3463,34 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                       <option value="">请选择账户</option>
                       {backfillAccounts.map((account) => <option key={account.id} value={account.id}>{account.member} · {account.name}{!isActive(account) ? '（已停用）' : ''}</option>)}
                     </select>
-                    <button type="button" onClick={addHistoricalAccount} disabled={!backfillAccountId} className="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:bg-slate-300">加入本月并填写金额</button>
+                    <button type="button" onClick={addHistoricalAccount} disabled={!backfillAccountId} className="shrink-0 rounded-lg bg-pine-600 px-3 py-2 text-sm text-white disabled:bg-slate-300">加入本月并填写金额</button>
                   </div>
                 </div>)}
           </div>}
-          <div className="grid grid-cols-3 gap-1 bg-white rounded-xl p-1 border border-slate-200 sm:hidden">
-            {closingMembers.map((member) => (
-              <button key={member} onClick={() => setActiveMember(member)}
-                className={`rounded-lg px-3 py-2 text-sm flex items-center justify-center gap-1.5 ${activeMember === member ? 'bg-indigo-600 text-white font-medium' : 'text-slate-500'}`}>
-                <span>{member}</span>
-                {!isClosed && pendingInputCountByMember[member] > 0 && <span className={`min-w-5 h-5 px-1 rounded-full text-xs inline-flex items-center justify-center ${activeMember === member ? 'bg-white text-amber-600' : 'bg-amber-100 text-amber-700'}`}>{pendingInputCountByMember[member]}</span>}
-              </button>
-            ))}
-          </div>
-
-          {closingMembers.map((member, memberIndex) => {
-            const memberAccounts = closingAccounts.filter((a) => a.member === member);
-            const nextMember = closingMembers[memberIndex + 1];
-            return (
-              <div key={member} id={`closing-${member}`} className={`${activeMember === member ? 'block' : 'hidden'} sm:block scroll-mt-32 bg-white rounded-xl border border-slate-200 overflow-hidden`}>
-                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 flex items-center gap-2">
+          <div className={`grid gap-3 items-start ${populatedMembers.length === 3 ? 'lg:grid-cols-3' : populatedMembers.length === 2 ? 'md:grid-cols-2' : ''}`}>
+            <div role="group" aria-label="切换录入成员" className="sticky top-[calc(var(--bar)+env(safe-area-inset-top))] z-10 grid grid-cols-3 gap-1 bg-white rounded-xl p-1 border border-slate-200 sm:hidden">
+              {closingMembers.map((member) => (
+                <button key={member} onClick={() => goToMember(member)} aria-pressed={activeMember === member} aria-controls={`closing-${member}`}
+                  className={`rounded-lg px-1 py-2 text-sm flex items-center justify-center gap-1.5 ${activeMember === member ? 'bg-pine-600 text-white font-medium' : 'text-slate-600'}`}>
                   <span>{member}</span>
-                  {!isClosed && pendingInputCountByMember[member] > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-amber-100 text-amber-700 text-xs inline-flex items-center justify-center">{pendingInputCountByMember[member]}</span>}
-                </div>
-                {groups.map((g) => {
-                  const rows = memberAccounts.filter((a) => a.type === g.type && (!g.category || getAssetCategory(a) === g.category));
-                  if (!rows.length) return null;
-                  return (
-                    <div key={`${g.type}-${g.category || 'all'}`} className="px-4 py-3 border-b border-slate-100 last:border-b-0">
-                      <div className="text-xs font-medium text-slate-400 mb-2">{g.title}</div>
+                  {!isClosed && pendingInputCountByMember[member] > 0 && <span className={`min-w-5 h-5 px-1 rounded-full text-xs inline-flex items-center justify-center ${activeMember === member ? 'bg-white text-amber-600' : 'bg-amber-100 text-amber-700'}`}>{pendingInputCountByMember[member]}</span>}
+                </button>
+              ))}
+            </div>
+
+            {memberGroups.map(({ member, sections }, memberIndex) => {
+              const nextMember = memberGroups.slice(memberIndex + 1).find((group) => group.sections.length)?.member;
+              return (
+                <section key={member} id={`closing-${member}`} aria-label={`${member}账户`}
+                  className={`min-w-0 ${activeMember === member ? 'block' : 'hidden'} ${sections.length || (!populatedMembers.length && !memberIndex) ? 'sm:block' : 'sm:hidden'} scroll-mt-[calc(126px+env(safe-area-inset-top))] bg-white rounded-xl border border-slate-200 overflow-hidden`}>
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 hidden sm:flex items-center gap-2">
+                    <h3 className="ui-section-title">{member}</h3>
+                    {!isClosed && pendingInputCountByMember[member] > 0 && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs">待处理 {pendingInputCountByMember[member]} 项</span>}
+                    <span className="ml-auto text-xs font-normal text-slate-500">金额（元）</span>
+                  </div>
+                  {sections.map(({ type, category, title, rows }) => (
+                    <div key={`${type}-${category || 'all'}`} className="px-3 sm:px-4 py-3 border-b border-slate-100 last:border-b-0">
+                      <div className="text-xs font-medium text-pine-700 mb-2">{title}</div>
                       <div className="space-y-3">
                         {rows.map((a) => {
                           const currentValue = Number(rec[a.id]) || 0;
@@ -3023,7 +3500,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                           const isPendingBalance = !isClosed && inheritedBalanceIds.includes(a.id) && !reviewedBalanceIds.includes(a.id);
                           const isPendingFlow = !isClosed && initialFlowIds.includes(a.id) && !reviewedFlowIds.includes(a.id);
                           const isPendingAmount = !isClosed && pendingAmountIds.includes(a.id);
-                          const isPendingInput = isPendingBalance || isPendingFlow || isPendingAmount;
+                          const isPendingInput = !isClosed && pendingIds.has(a.id);
                           const inputValue = Object.prototype.hasOwnProperty.call(amountDrafts, a.id) ? amountDrafts[a.id] : (rec[a.id] ?? '');
                           const amountError = amountErrors[a.id];
                           const originalAmount = Object.prototype.hasOwnProperty.call(amountOriginals, a.id) ? amountOriginals[a.id] : rec[a.id];
@@ -3032,56 +3509,58 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                           return (
                             <div key={a.id} className="flex items-start gap-3">
                               <div className="flex-1 min-w-0 pt-1">
-                                <div className="text-sm font-medium break-words leading-5">
+                                <label htmlFor={`closing-amount-${a.id}`} className="block text-sm font-medium break-words leading-5">
                                   {a.name}
                                   {!isActive(a) && <span className="ml-1 text-xs text-slate-400">已停用 · 本月有记录</span>}
                                   {a.type === 'expense' && a.isFixed && <span className="ml-1 text-xs text-amber-600">固定</span>}
-                                </div>
+                                </label>
                                 {showPrevious && (
                                   previousMonth ? (
-                                    <div className="text-xs text-slate-500 mt-1 leading-5">
-                                      <span className="block">{previousPeriodLabel} {fmtYuan(previousValue)}</span><span className={change === 0 ? 'text-slate-500' : change > 0 ? 'text-emerald-700' : 'text-rose-600'}>变化 {yuanSign(change)}</span>
+                                    <div className="ui-number text-xs text-slate-500 mt-1 leading-5 break-words">
+                                      <span className="block">{previousPeriodLabel} {fmtYuan(previousValue)}</span>
+                                      {hasValidAmount(a) && <span className={change === 0 ? 'text-slate-500' : change > 0 ? 'text-emerald-700' : 'text-rose-600'}>变化 {yuanSign(change)}</span>}
                                     </div>
                                   ) : <div className="text-xs text-slate-400 mt-0.5">暂无{previousPeriodLabel}数据</div>
                                 )}
                               </div>
                               <div className="w-36 max-w-[48%] shrink-0">
-                                <input data-closing-account-id={a.id} type="text" inputMode="decimal" aria-label={`${member} ${a.name}${isPendingInput ? ' 待处理' : ''}`} aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? errorId : undefined} title={isPendingBalance ? previousMonth ? `沿用${previousPeriodLabel}金额，结账时将统一确认` : '首月余额初始为 0，结账时将统一确认' : isPendingFlow ? '本月仍为初始值 0，结账时将统一确认' : isPendingAmount ? '本次修改尚未确认，离开时会保留草稿' : undefined} value={inputValue}
+                                <input id={`closing-amount-${a.id}`} data-closing-account-id={a.id} type="text" inputMode="decimal" aria-label={`${member} ${a.name}${isPendingInput ? ' 待处理' : ''}`} aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? errorId : undefined} title={isPendingBalance ? previousMonth ? `沿用${previousPeriodLabel}金额，结账时将统一确认` : '首月余额初始为 0，结账时将统一确认' : isPendingFlow ? '本月仍为初始值 0，结账时将统一确认' : isPendingAmount ? '本次修改尚未确认，离开时会保留草稿' : undefined} value={inputValue}
+                                  enterKeyHint={a === entryOrder[entryOrder.length - 1] ? 'done' : 'next'} onKeyDown={(e) => advanceAmount(e, a)} placeholder="待填写"
                                   onFocus={(e) => e.currentTarget.select()}
                                   onChange={(e) => setAmountValue(a, e.target.value)} onBlur={(e) => finishAmountEdit(a, e.target.value)}
                                   disabled={isClosed}
-                                  className={`ui-number w-full min-h-11 border rounded-lg px-3 py-2 text-base text-right focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-not-allowed ${amountError ? 'border-rose-400 bg-rose-50' : isPendingInput ? 'border-amber-300 bg-amber-50' : 'border-slate-300 bg-white'}`} />
-                                {amountError && <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2"><p id={errorId} className="text-xs text-rose-600 text-right">{amountError}</p>{canRestoreAmount && <button type="button" onClick={() => restoreAmountValue(a)} className="shrink-0 text-xs text-indigo-600 hover:underline">恢复原值</button>}</div>}
+                                  className={`ui-number w-full min-h-11 border rounded-lg px-3 py-2 text-base text-right focus:outline-none focus:ring-2 focus:ring-pine-200 focus:border-pine-400 disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-not-allowed ${amountError ? 'border-rose-400 bg-rose-50' : isPendingInput ? 'border-amber-300 bg-amber-50' : 'border-slate-300 bg-white'}`} />
+                                {amountError && <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2"><p id={errorId} role="alert" className="text-xs text-rose-600 text-right">{amountError}</p>{canRestoreAmount && <button type="button" onClick={() => restoreAmountValue(a)} className="shrink-0 text-xs text-pine-600 hover:underline">恢复原值</button>}</div>}
                               </div>
                             </div>
                           );
                         })}
                       </div>
                     </div>
-                  );
-                })}
-                {memberAccounts.length === 0 && <p className="px-4 py-3 text-xs text-slate-400">本月暂无录入账户</p>}
-                {!isClosed && nextMember && (
-                  <div className="sm:hidden border-t border-slate-100 bg-slate-50 px-4 py-3">
-                    <button type="button" onClick={() => goToMember(nextMember)} className="w-full flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm font-medium text-indigo-600">
-                      下一位：{nextMember}{pendingInputCountByMember[nextMember] > 0 ? `（待处理 ${pendingInputCountByMember[nextMember]}）` : '（无待处理项）'} →
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  ))}
+                  {sections.length === 0 && <p className="px-4 py-3 text-xs text-slate-400">本月暂无录入账户</p>}
+                  {!isClosed && nextMember && (
+                    <div className="sm:hidden border-t border-slate-100 bg-slate-50 px-4 py-3">
+                      <button type="button" onClick={() => goToMember(nextMember)} className="w-full flex items-center justify-center gap-1 rounded-lg border border-pine-200 bg-white px-3 py-2.5 text-sm font-medium text-pine-600">
+                        下一位：{nextMember}{pendingInputCountByMember[nextMember] > 0 ? `（待处理 ${pendingInputCountByMember[nextMember]}）` : '（无待处理项）'} →
+                      </button>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
 
-          <p className="text-xs text-slate-400 bg-white rounded-lg px-3 py-2 border border-slate-200">
-            {currentMonthMeta.reviewRequired ? '历史调整影响了本月分析结果，请重新编辑、核对后再次结账。' : isClosed ? '本月金额和结账结果已锁定，变化原因和行动复盘仍可补充，不会改变金额；需要修正金额时，请先点「重新编辑」。' : sel === months[months.length - 1] ? '最新月份的固定支出修改后，会同步为以后月份的默认金额。' : '历史月份的修改只影响当月，不会改变以后月份的默认金额。'}
-          </p>
+          {!isClosed && <p className="text-xs text-slate-500 px-1">
+            {sel === latestMonth ? '最新月份的固定支出修改后，会同步为以后月份的默认金额。' : '历史月份的修改只影响当月，不会改变以后月份的默认金额。'}
+          </p>}
 
           {selectedSummary?.netChange != null && (
             <div className="bg-white rounded-xl p-4 border border-slate-200">
-              <div className="text-sm font-medium text-slate-700 mb-1">本月净资产变化{currentMonthMeta.reviewRequired ? '（金额锁定，结果待复核）' : isClosed ? '（结果已锁定）' : ''}</div>
+              <div className="text-sm font-medium text-slate-700 mb-1">本月净资产变化{currentMonthMeta.reviewRequired ? isClosed ? '（金额锁定，结果待复核）' : '（结果待复核）' : isClosed ? '（结果已锁定）' : ''}</div>
               <p className="text-sm text-slate-600">
-                <span className="font-medium text-indigo-600">{yuanSign(selectedSummary.netChange)}</span>
-                {' = '}结余 <span className="text-emerald-600">{yuanSign(selectedSummary.saved)}</span>
+                <span className="font-medium text-pine-600">{yuanSign(selectedSummary.netChange)}</span>
+                {' = '}结余 <span className={selectedSummary.saved < 0 ? 'text-rose-700' : 'text-emerald-700'}>{yuanSign(selectedSummary.saved)}</span>
                 {' + '}非收支变化 <span className={selectedSummary.nonCashChange >= 0 ? 'text-amber-600' : 'text-rose-600'}>{yuanSign(selectedSummary.nonCashChange)}</span>
               </p>
               {selectedSummary.drivers.length > 0 && (
@@ -3089,7 +3568,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                   <div className="text-xs text-slate-400">{isClosed ? '补充变化原因（不影响金额）' : '主要变化账户 · 原因可选'}</div>
                   {(allDriversOpen ? selectedSummary.drivers : selectedSummary.drivers.slice(0, 3)).map((driver) => (
                     <div key={driver.accountId} className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
-                      <span className="flex-1 text-slate-600">{driver.name} <span className={driver.contribution >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{yuanSign(driver.contribution)}</span></span>
+                      <span className="min-w-0 flex-1 break-words text-slate-600">{driver.name} <span className={driver.contribution >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{yuanSign(driver.contribution)}</span></span>
                       <select value={driver.reason} onChange={(e) => setChangeReason(driver.accountId, e.target.value)} aria-label={`${driver.name} 变化原因`}
                         className="sm:w-40 border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-600">
                         <option value="">未标注</option>
@@ -3102,14 +3581,14 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                       </select>
                     </div>
                   ))}
-                  {selectedSummary.drivers.length > 3 && <button type="button" onClick={() => setAllDriversOpen((open) => !open)} aria-expanded={allDriversOpen} className="text-xs text-indigo-600 px-2 py-2 rounded-lg hover:bg-indigo-50">{allDriversOpen ? '收起其余变化' : `展开其余 ${selectedSummary.drivers.length - 3} 个变化账户`}</button>}
+                  {selectedSummary.drivers.length > 3 && <button type="button" onClick={() => setAllDriversOpen((open) => !open)} aria-expanded={allDriversOpen} className="text-xs text-pine-600 px-2 py-2 rounded-lg hover:bg-pine-50">{allDriversOpen ? '收起其余变化' : `展开其余 ${selectedSummary.drivers.length - 3} 个变化账户`}</button>}
                 </div>
               )}
             </div>
           )}
 
           {!isClosed && (
-            <button onClick={() => setCloseCheckOpen(true)} className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl py-3 text-sm font-medium">
+            <button onClick={() => setCloseCheckOpen(true)} className="w-full flex items-center justify-center gap-2 bg-pine-600 hover:bg-pine-700 text-white rounded-xl py-3 text-sm font-medium">
               <Lock className="w-4 h-4" />完成本月结账
             </button>
           )}
@@ -3118,11 +3597,11 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
             <div className="bg-white rounded-xl p-4 border border-slate-200">
               <div className="flex items-center justify-between gap-3 mb-2">
                 <div className="text-sm font-semibold text-slate-700">月度家庭简报</div>
-                <button onClick={copyMonthlyBrief} className={`shrink-0 text-xs px-3 py-1.5 rounded-lg ${copyStatus === 'copied' ? 'bg-emerald-50 text-emerald-600' : copyStatus === 'error' ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'}`}>
+                <button onClick={copyMonthlyBrief} className={`shrink-0 text-xs px-3 py-1.5 rounded-lg ${copyStatus === 'copied' ? 'bg-emerald-50 text-emerald-600' : copyStatus === 'error' ? 'bg-rose-50 text-rose-600' : 'bg-pine-50 text-pine-600 hover:bg-pine-100'}`}>
                   {copyStatus === 'copied' ? '已复制' : copyStatus === 'error' ? '复制失败' : '复制简报'}
                 </button>
               </div>
-              <pre className="whitespace-pre-wrap font-sans text-xs text-slate-600 leading-5 bg-slate-50 rounded-lg p-3 border border-slate-100">{monthlyBrief}</pre>
+              <pre className="whitespace-pre-wrap break-words font-sans text-xs text-slate-600 leading-5 bg-slate-50 rounded-lg p-3 border border-slate-100">{monthlyBrief}</pre>
               {copyStatus === 'error' && <p className="text-xs text-rose-600 mt-2">当前浏览器未允许访问剪贴板，请长按上方文字手动复制。</p>}
             </div>
           )}
@@ -3133,9 +3612,9 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
               <p className="text-xs text-slate-400 mb-2">在本月结账时确认{previousPeriodLabel}行动是否完成</p>
               <div className="space-y-2">
                 {previousActions.map((action) => (
-                  <label key={action.id} className="flex items-start gap-2 text-sm text-slate-600 cursor-pointer">
-                    <input type="checkbox" checked={action.done === true} onChange={() => toggleAction(previousMonth, action.id)} className="mt-0.5 accent-indigo-600" />
-                    <span className="flex-1"><span className={action.done ? 'line-through text-slate-400' : ''}>{action.text}</span>
+                  <label key={action.id} className="flex items-center min-h-11 gap-3 text-sm text-slate-600 cursor-pointer">
+                    <input type="checkbox" checked={action.done === true} onChange={() => toggleAction(previousMonth, action.id)} className="h-5 w-5 shrink-0 accent-pine-600" />
+                    <span className="min-w-0 flex-1 break-words"><span className={action.done ? 'line-through text-slate-400' : ''}>{action.text}</span>
                       {action.metric && action.metric !== 'none' && <span className="block text-xs text-slate-400 mt-0.5">{ACTION_METRICS[action.metric]} · 同期变化 {yuanSign(actionMetricChange(action.metric, previousSummary, selectedSummary))}</span>}
                     </span>
                   </label>
@@ -3150,49 +3629,51 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
             {currentActions.length > 0 && <div className="space-y-2 mb-3">
               {currentActions.map((action) => (
                 <div key={action.id} className="flex items-start gap-2 text-sm text-slate-600">
-                  <input type="checkbox" checked={action.done === true} onChange={() => toggleAction(sel, action.id)} className="mt-0.5 accent-indigo-600" />
-                  <span className={`flex-1 ${action.done ? 'line-through text-slate-400' : ''}`}>{action.text}{action.metric && action.metric !== 'none' ? <span className="block text-xs text-slate-400 mt-0.5">观察：{ACTION_METRICS[action.metric]}</span> : null}</span>
+                  <label className="flex flex-1 min-w-0 items-center min-h-11 gap-3 cursor-pointer">
+                    <input type="checkbox" checked={action.done === true} onChange={() => toggleAction(sel, action.id)} className="h-5 w-5 shrink-0 accent-pine-600" />
+                    <span className={`flex-1 min-w-0 break-words ${action.done ? 'line-through text-slate-400' : ''}`}>{action.text}{action.metric && action.metric !== 'none' ? <span className="block text-xs text-slate-400 mt-0.5">观察：{ACTION_METRICS[action.metric]}</span> : null}</span>
+                  </label>
                   <button onClick={() => setDeleteAction({ month: sel, id: action.id })} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-rose-50 hover:text-rose-500" title="删除行动" aria-label={`删除行动 ${action.text}`}><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
             </div>}
             {currentActions.length < 2 && <div className="grid sm:grid-cols-[1fr_9rem_auto] gap-2">
-              <input value={actionDraft} onChange={(e) => setActionDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addAction(); }} placeholder="例如：共同账户增加 5,000 元现金"
+              <input aria-label="下月行动" value={actionDraft} onChange={(e) => setActionDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addAction(); }} placeholder="例如：共同账户增加 5,000 元现金"
                 className="min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
               <select value={actionMetric} onChange={(e) => setActionMetric(e.target.value)} aria-label="行动观察指标" className="border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white text-slate-600">
                 {Object.entries(ACTION_METRICS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
-              <button onClick={addAction} className="shrink-0 bg-indigo-600 text-white rounded-lg px-3 py-2 text-sm">添加</button>
+              <button onClick={addAction} disabled={!actionDraft.trim()} className="ui-button-primary shrink-0 disabled:opacity-50">添加</button>
             </div>}
           </div>}
         </>
       )}
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <button onClick={() => setHistoryOpen((open) => !open)} className={`w-full px-4 py-3 text-sm font-semibold text-slate-700 flex items-center justify-between ${historyOpen ? 'border-b border-slate-100' : ''}`}>
+        <button onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className={`w-full px-4 py-3 text-sm font-semibold text-slate-700 flex items-center justify-between ${historyOpen ? 'border-b border-slate-100' : ''}`}>
           <span>历史记录 · {series.length} 个月</span>
           <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${historyOpen ? 'rotate-180' : ''}`} />
         </button>
         {historyOpen && <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm whitespace-nowrap" aria-label="历史记录">
             <thead>
               <tr className="text-xs text-slate-400 bg-slate-50">
                 <th className="text-left px-4 py-2 font-medium">月份</th>
                 <th className="text-right px-3 py-2 font-medium">净资产</th>
-                <th className="text-right px-3 py-2 font-medium">攒的</th>
+                <th className="text-right px-3 py-2 font-medium">结余</th>
                 <th className="text-right px-3 py-2 font-medium">非收支变化</th>
                 <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
               {[...series].reverse().map((s) => (
-                <tr key={s.month} className={`border-t border-slate-50 ${s.month === sel ? 'bg-indigo-50' : 'hover:bg-slate-50'}`}>
+                <tr key={s.month} className={`border-t border-slate-50 ${s.month === sel ? 'bg-pine-50' : 'hover:bg-slate-50'}`}>
                   <td className="px-3 py-1">
-                    <button type="button" onClick={() => chooseMonth(s.month)} aria-current={s.month === sel ? 'true' : undefined} className="min-h-10 rounded-lg px-2 text-indigo-600 font-medium hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-200">{s.month}</button>
+                    <button type="button" onClick={() => chooseMonth(s.month)} aria-current={s.month === sel ? 'true' : undefined} className="min-h-10 rounded-lg px-2 text-pine-600 font-medium hover:bg-pine-100 focus:outline-none focus:ring-2 focus:ring-pine-200">{s.month}</button>
                     {monthMeta[s.month]?.reviewRequired && <span className="block text-xs text-amber-600">需要复核</span>}
                   </td>
                   <td className="px-3 py-2 text-right">{fmtWan(s.nw)}</td>
-                  <td className="px-3 py-2 text-right text-emerald-600">{wanSign(s.saved)}</td>
+                  <td className={`px-3 py-2 text-right ${s.saved < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{wanSign(s.saved)}</td>
                   <td className={`px-3 py-2 text-right ${(s.nonCashChange || 0) >= 0 ? 'text-amber-600' : 'text-rose-500'}`}>{s.netChange == null ? '-' : wanSign(s.nonCashChange)}</td>
                   <td className="px-3 py-2 text-right">
                     <button onClick={() => setDeleteMonth(s.month)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-rose-50 hover:text-rose-500" title={`删除 ${s.month}`} aria-label={`删除 ${s.month}`}><Trash2 className="w-4 h-4" /></button>
@@ -3296,8 +3777,10 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
             ) : !closeBlockers.length && pendingInputAccounts.length === 0 && <p className="text-sm text-slate-500 mb-4">未发现异常提醒。</p>}
             </div>
             <div className="ui-dialog-footer">
-              <button onClick={returnToFirstBlocker} className="ui-button-secondary">{closeBlockers.length ? '返回并定位' : '取消'}</button>
-              {!closeBlockers.length && <button onClick={closeMonth} className="ui-button-primary">{pendingInputAccounts.length > 0 ? '确认以上数值并结账' : '确认结账'}</button>}
+              <button data-dialog-autofocus onClick={returnToFirstBlocker} className="ui-button-secondary">{closeBlockers.length ? '返回并定位' : '取消'}</button>
+              {closeBlockers.length
+                ? <button disabled className="rounded-lg px-4 py-2 text-sm font-medium bg-slate-100 text-slate-500">确认结账</button>
+                : <button onClick={closeMonth} className="ui-button-primary">{pendingInputAccounts.length > 0 ? '确认以上数值并结账' : '确认结账'}</button>}
             </div>
           </div>
         </div>
@@ -3321,7 +3804,7 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
   const now = new Date();
   const currentMonthIndex = now.getFullYear() * 12 + now.getMonth();
   const priorityLabel = { high: '优先', medium: '正常', low: '以后' };
-  const priorityTone = { high: 'bg-rose-50 text-rose-600', medium: 'bg-indigo-50 text-indigo-600', low: 'bg-slate-100 text-slate-500' };
+  const priorityTone = { high: 'bg-rose-50 text-rose-600', medium: 'bg-pine-50 text-pine-600', low: 'bg-slate-100 text-slate-500' };
   const assetAccounts = accounts.filter((account) => account.type === 'asset');
   const latestRec = records[latest?.month] || {};
   const recentExpenseMonths = series.slice(-12);
@@ -3433,24 +3916,23 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
   return (
     <div className="space-y-4">
       {!formOpen && (
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm text-slate-500">共 {goals.length} 个家庭目标</span>
           <button onClick={() => { setFormOpen(true); setEditingId(null); setDraft(emptyDraft); setError(''); setFieldErrors({}); setManualAmountNotice(false); requestAnimationFrame(() => requestAnimationFrame(() => { goalFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('goal-name')?.focus({ preventScroll: true }); })); }}
             className="ui-button-primary flex items-center gap-2 text-sm rounded-lg px-4 py-2"><PlusCircle className="w-4 h-4" />新增目标</button>
         </div>
       )}
-      {formOpen && <div ref={goalFormRef} className="scroll-mt-24 bg-white rounded-xl p-4 border border-slate-200">
-        <div className="ui-section-title mb-1">{editingId ? '编辑家庭目标' : '新增家庭目标'}</div>
-        <p className="text-xs text-slate-400 mb-3">目标金额用于衡量家庭计划，不会计入资产或影响月度结账。</p>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <label className="min-w-0 text-sm text-slate-600">目标类型
-            <select value={draft.goalType} onChange={(e) => setDraft((d) => ({ ...d, goalType: e.target.value }))}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-800 bg-white">
-              <option value="standard">普通家庭目标</option>
-              <option value="emergency">应急资金</option>
-            </select>
-          </label>
+      {formOpen && <div ref={goalFormRef} className="goal-form panel scroll-mt-24">
+        <h3 className="ui-section-title mb-1">{editingId ? '编辑家庭目标' : '新增家庭目标'}</h3>
+        <p className="text-xs text-slate-500 mb-4">金额单位为元。目标用于衡量家庭计划，不计入资产或月度结账。</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div role="group" aria-label="目标类型" className="grid grid-cols-2 gap-3 sm:col-span-2">
+            {[['standard', '普通家庭目标', Target], ['emergency', '应急资金', Shield]].map(([type, label, Icon]) =>
+              <button key={type} type="button" aria-pressed={draft.goalType === type}
+                onClick={() => setDraft((d) => ({ ...d, goalType: type }))}><Icon width="18" height="18" />{label}</button>)}
+          </div>
           <label className="min-w-0 text-sm text-slate-600">目标名称
-            <input id="goal-name" value={draft.name} aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={fieldErrors.name ? 'goal-name-error' : undefined} onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); clearFieldError('name'); }} placeholder="例如：6个月应急资金"
+            <input id="goal-name" value={draft.name} aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={fieldErrors.name ? 'goal-name-error' : undefined} onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); clearFieldError('name'); }} placeholder={draft.goalType === 'emergency' ? '例如 6 个月应急资金' : '例如 家庭旅行'}
               className={`mt-1 w-full border rounded-lg px-3 py-2 text-slate-800 ${fieldErrors.name ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`} />
             {fieldErrors.name && <span id="goal-name-error" className="block text-xs text-rose-600 mt-1">{fieldErrors.name}</span>}
           </label>
@@ -3459,11 +3941,11 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
               className={`mt-1 w-full border rounded-lg px-3 py-2 text-slate-800 ${fieldErrors.targetDate ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`} />
             {fieldErrors.targetDate && <span id="goal-targetDate-error" className="block text-xs text-rose-600 mt-1">{fieldErrors.targetDate}</span>}
           </label>
-          {draft.goalType === 'emergency' && <div className="sm:col-span-2 rounded-lg border border-indigo-100 bg-indigo-50 p-3">
+          {draft.goalType === 'emergency' && <div className="sm:col-span-2 rounded-lg border border-pine-100 bg-pine-50 p-3">
             <div className="flex flex-col sm:flex-row sm:items-end gap-3">
               <label className="text-sm text-slate-600 sm:w-36">保障月数
                 <input id="goal-coverageMonthsTarget" type="number" min="1" step="1" inputMode="numeric" value={draft.coverageMonthsTarget} aria-invalid={fieldErrors.coverageMonthsTarget ? 'true' : undefined} aria-describedby={fieldErrors.coverageMonthsTarget ? 'goal-coverageMonthsTarget-error' : undefined} onChange={(e) => { setDraft((d) => ({ ...d, coverageMonthsTarget: e.target.value })); clearFieldError('coverageMonthsTarget'); }}
-                  className={`mt-1 w-full border rounded-lg px-3 py-2 text-slate-800 bg-white ${fieldErrors.coverageMonthsTarget ? 'border-rose-400' : 'border-indigo-200'}`} />
+                  className={`mt-1 w-full border rounded-lg px-3 py-2 text-slate-800 bg-white ${fieldErrors.coverageMonthsTarget ? 'border-rose-400' : 'border-pine-200'}`} />
                 {fieldErrors.coverageMonthsTarget && <span id="goal-coverageMonthsTarget-error" className="block text-xs text-rose-600 mt-1">{fieldErrors.coverageMonthsTarget}</span>}
               </label>
               <div className="flex-1 text-xs text-slate-500 leading-5">
@@ -3495,14 +3977,14 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
           <div className="sm:col-span-2">
             <div className="text-sm text-slate-600 mb-1">目标资金来源（可选）</div>
             {visibleAssetAccounts.length === 0 ? <p className="text-xs text-slate-400">{missingSourceIds.length > 0 ? '暂无符合条件的资产账户，解除已删除的来源后可使用手动金额。' : '暂无符合条件的资产账户，继续使用手动金额。'}</p> : (
-              <div className="grid sm:grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3">
+              <div className="grid sm:grid-cols-2 gap-1 rounded-xl border border-slate-200 p-1">
                 {visibleAssetAccounts.map((account) => {
                   const usedByOther = goals.some((goal) => goal.id !== editingId && Array.isArray(goal.linkedAccountIds) && goal.linkedAccountIds.includes(account.id));
                   const checked = draft.linkedAccountIds.includes(account.id);
                   const unavailable = usedByOther && !checked;
                   const incompatible = draft.goalType === 'emergency' ? getAssetCategory(account) !== 'cash' : getAssetCategory(account) === 'fixed';
                   return <label key={account.id} className={`flex min-h-11 items-start gap-3 py-1 text-sm ${unavailable ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
-                    <input type="checkbox" checked={checked} disabled={unavailable} onChange={(e) => changeSource(account.id, e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-indigo-600" />
+                    <input type="checkbox" checked={checked} disabled={unavailable} onChange={(e) => changeSource(account.id, e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-pine-600" />
                     <span className="min-w-0 flex-1 break-words">{account.member} · {account.name}{account.active === false ? '（已停用）' : ''}<span className={`block text-xs mt-0.5 ${incompatible ? 'text-rose-600' : 'text-slate-500'}`}>{CATS[getAssetCategory(account)]} · 最新余额 {fmtYuan(latestRec[account.id] || 0)}{usedByOther ? ' · 已归属其他目标' : ''}{incompatible ? draft.goalType === 'emergency' ? ' · 不符合应急资金来源' : ' · 固定资产不能作为目标来源' : ''}</span></span>
                   </label>;
                 })}
@@ -3526,7 +4008,7 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
       </div>}
 
       {sortedGoals.length === 0 ? (
-        <div className="bg-white rounded-xl p-8 border border-slate-200 text-center text-sm text-slate-400">暂无家庭目标，可以先从应急资金或近期生活计划开始。</div>
+        !formOpen && <div className="panel text-center text-sm text-slate-500">暂无家庭目标，可以先从应急资金或近期生活计划开始。</div>
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {sortedGoals.map((goal) => {
@@ -3552,24 +4034,28 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
               const intervalMonths = Math.max(1, latestMonthIndex - previousMonthIndex);
               plannedIncrease = previousPlan.monthlyNeed == null ? null : previousPlan.monthlyNeed * intervalMonths;
             }
-            return <div key={goal.id} className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200">
+            return <div key={goal.id} className="panel">
               <div className="flex items-start gap-1">
+                <span className="goal-icon mr-2">{isEmergency ? <Shield width="21" /> : <Target width="21" />}</span>
                 <div className="min-w-0 flex-1">
                   <div className="ui-section-title break-words leading-6">{goal.name}</div>
                   <div className="flex items-center gap-2 flex-wrap mt-1.5"><span className={`shrink-0 text-xs px-2 py-0.5 rounded-full ${priorityTone[goal.priority] || priorityTone.medium}`}>{priorityLabel[goal.priority] || '正常'}</span>{isEmergency && <span className="shrink-0 text-xs px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">应急资金</span>}</div>
                   <p className="text-xs text-slate-500 mt-2">目标日期 {goal.targetDate}{linkedAccountIds.length > 0 ? ` · 自动汇总 ${linkedAccountIds.length} 个账户` : ' · 手动金额'}</p>
                 </div>
-                <button onClick={() => editGoal(goal)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-indigo-600" title={`编辑 ${goal.name}`} aria-label={`编辑 ${goal.name}`}><Pencil className="w-4 h-4" /></button>
+                <button onClick={() => editGoal(goal)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-pine-600" title={`编辑 ${goal.name}`} aria-label={`编辑 ${goal.name}`}><Pencil className="w-4 h-4" /></button>
                 <button onClick={() => setDeleteId(goal.id)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title={`删除 ${goal.name}`} aria-label={`删除 ${goal.name}`}><Trash2 className="w-4 h-4" /></button>
               </div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mt-4"><span className="ui-number text-2xl font-semibold text-slate-800">{fmtWan(currentAmount)} <span className="text-sm font-normal text-slate-500">/ {fmtWan(targetAmount)}</span></span><span className="ui-number text-sm font-medium text-slate-600">{(progress * 100).toFixed(1)}%</span></div>
-              <div className="h-2 bg-slate-100 rounded-full overflow-hidden mt-2"><div className="h-full bg-indigo-600 rounded-full" style={{ width: `${Math.min(100, progress * 100)}%` }} /></div>
+              <div role="progressbar" aria-label={goal.name + '金额进度'} aria-valuenow={Math.max(0, Math.min(100, progress * 100))}
+                className="h-2 bg-slate-100 rounded-full overflow-hidden mt-2">
+                <div className="h-full bg-pine-600 rounded-full" style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%` }} />
+              </div>
               {missingLinkedCount > 0 && <p className="text-xs text-amber-700 mt-2">{missingLinkedCount} 个资金来源已删除，不计入当前金额。请编辑目标解除关联或更换账户。</p>}
               {isEmergency && <p className={`text-xs mt-2 ${coverageShortfall ? 'text-amber-700' : 'text-sky-600'}`}>当前可覆盖 {currentCoverageMonths == null ? '—' : currentCoverageMonths.toFixed(1)} 个月 · 家庭目标 {goalCoverageTarget} 个月{coverageShortfall ? ' · 保障月数不足' : ''}</p>}
               {coverageShortfall && gap === 0 && <div className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800"><p>金额目标已达成，但按近期支出计算的保障月数仍不足。可编辑目标，使用建议金额重新评估。</p><button onClick={() => editGoal(goal)} className="mt-1 min-h-10 text-amber-800 font-medium">复核保障金额</button></div>}
-              <div className="grid grid-cols-2 gap-4 mt-4 text-left">
+              <div className="goal-metrics grid grid-cols-2 gap-4 mt-4 text-left">
                 <MiniStat label="还差" value={fmtWan(gap)} c={gap > 0 ? 'text-amber-600' : 'text-emerald-600'} />
-                <MiniStat label="按期每月需准备" value={gap === 0 ? isEmergency ? '金额已达成' : '已完成' : monthlyNeed == null ? '已到期' : fmtWan(monthlyNeed)} c={gap === 0 ? 'text-emerald-600' : 'text-indigo-600'} />
+                <MiniStat label="按期每月需准备" value={gap === 0 ? isEmergency ? '金额已达成' : '已完成' : monthlyNeed == null ? '已到期' : fmtWan(monthlyNeed)} c={gap === 0 ? 'text-emerald-600' : 'text-pine-600'} />
               </div>
               <div className="mt-4 pt-4 border-t border-slate-100">
                 <div className="text-sm font-medium text-slate-600 mb-2">目标进度历史</div>
@@ -3614,7 +4100,12 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
 
 // ---------- 年度小结 ----------
 function Annual({ annual }) {
-  if (!annual.length) return <p className="text-slate-500">暂无数据</p>;
+  const [year, setYear] = useState('');
+  if (!annual.length) return <div className="panel text-center">
+    <BarChart3 className="mx-auto mt-6 text-pine-600" width="36" height="36" />
+    <h3 className="ui-section-title mt-3">暂无年度记录</h3>
+    <p className="text-slate-500 mt-1 mb-6">在「月度结账」添加第一条记录后，这里会按年汇总家庭收支与资产。</p>
+  </div>;
 
   const chartData = annual.map((a) => ({
     period: a.periodShortLabel,
@@ -3629,9 +4120,9 @@ function Annual({ annual }) {
     非收支变化: +(a.nonCashChange / 10000).toFixed(1),
   }));
 
-  const latestY = annual[annual.length - 1];
-  const savedAbs = Math.abs(latestY.growthSaved);
-  const nonCashChangeAbs = Math.abs(latestY.nonCashChange);
+  const selected = annual.find((item) => item.year === year) || annual[annual.length - 1];
+  const savedAbs = Math.abs(selected.growthSaved);
+  const nonCashChangeAbs = Math.abs(selected.nonCashChange);
   const barTotal = savedAbs + nonCashChangeAbs || 1;
   const annualTooltipLabel = (label, payload) => {
     const item = payload?.[0]?.payload;
@@ -3641,23 +4132,39 @@ function Annual({ annual }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-xl p-4 border border-slate-200">
-        <div className="flex flex-wrap items-center gap-2 mb-2">
-          <h2 className="ui-section-title">增长拆解 · {latestY.periodLabel}</h2>
-          {!latestY.isFullYear && <span className="text-xs text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">已记录 {latestY.monthCount} 个月</span>}
+    <div className="year-grid">
+      <section className="year-card panel">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <h3 className="ui-section-title">年度概况</h3>
+          <select aria-label="查看汇总年份" className="rounded-lg border border-slate-200 bg-white px-3 text-pine-700"
+            value={selected.year} onChange={(e) => setYear(e.target.value)}>
+            {annual.slice().reverse().map((item) => <option key={item.year} value={item.year}>{item.year} 年</option>)}
+          </select>
         </div>
-        {latestY.missingMonths?.length > 0 && <p className="text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-2">该区间缺少月份：{latestY.missingMonths.join('、')}。年度汇总按已记录月份计算。</p>}
-        {latestY.yoyAbs == null ? (
-          <p className="text-sm text-slate-500">缺少期初数据，以 {latestY.baselineMonth} 的月末净资产为起点。之后可确认的净资产变化 {wanSign(latestY.growth)}。首月收支仍计入年度收支汇总，不计入增长拆解。</p>
+        <p className="text-sm text-slate-500">{selected.periodLabel} · 期末净资产</p>
+        <div className={`year-total ${selected.netWorth < 0 ? 'loss' : ''}`}>{fmtYuan(selected.netWorth)}</div>
+        {selected.yoyAbs != null && <p className="text-sm text-slate-600 mt-1">
+          较 {selected.comparisonMonth} <span className={selected.yoyAbs >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{wanSign(selected.yoyAbs)}{selected.yoyPct != null && '（' + pctSign(selected.yoyPct) + '）'}</span>
+        </p>}
+        <dl>
+          <div><dt>收入</dt><dd>{fmtWan(selected.income)}</dd></div>
+          <div><dt>支出</dt><dd>{fmtWan(selected.expenses)}</dd></div>
+          <div><dt>结余</dt><dd className={selected.saved < 0 ? 'text-rose-700' : ''}>{fmtWan(selected.saved)}</dd></div>
+        </dl>
+      </section>
+      <section className="panel">
+        <div className="flex flex-wrap items-center gap-2 mb-4 min-h-11">
+          <h3 className="ui-section-title">增长拆解 · {selected.periodLabel}</h3>
+          <span className="text-xs text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">已记录 {selected.monthCount} 个月</span>
+        </div>
+        {selected.missingMonths?.length > 0 && <p className="text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-2">该区间缺少月份：{selected.missingMonths.join('、')}。年度汇总按已记录月份计算。</p>}
+        {selected.yoyAbs == null ? (
+          <p className="text-sm text-slate-500">缺少期初数据，以 {selected.baselineMonth} 的月末净资产为起点。之后可确认的净资产变化 {wanSign(selected.growth)}。首月收支仍计入年度收支汇总，不计入增长拆解。</p>
         ) : (
           <>
-            <p className="text-sm leading-8 text-slate-600 mb-1">
-              期末净资产 <span className="text-2xl font-semibold text-slate-800 ui-number">{fmtWan(latestY.netWorth)}</span>，
-              较 {latestY.comparisonYear} 年末 <span className={latestY.yoyAbs >= 0 ? 'text-emerald-600 font-medium' : 'text-rose-600 font-medium'}>{wanSign(latestY.yoyAbs)}（{pctSign(latestY.yoyPct)}）</span>
-            </p>
+            <div className={`year-total mb-3 ${selected.growth < 0 ? 'loss' : ''}`}>{wanSign(selected.growth)}</div>
             <p className="text-sm text-slate-600 mb-2">
-              其中：自己攒的 <span className="text-emerald-600 font-medium">{wanSign(latestY.growthSaved)}</span> ＋ 非收支变化 <span className="text-amber-600 font-medium">{wanSign(latestY.nonCashChange)}</span>
+              其中：自己攒的 <span className="text-emerald-600 font-medium">{wanSign(selected.growthSaved)}</span> ＋ 非收支变化 <span className="text-amber-600 font-medium">{wanSign(selected.nonCashChange)}</span>
             </p>
             <div className="flex h-3 rounded-full overflow-hidden bg-slate-100">
               <div className="bg-emerald-500" style={{ width: `${(savedAbs / barTotal) * 100}%` }} />
@@ -3672,76 +4179,82 @@ function Annual({ annual }) {
         <p className="text-xs text-slate-400 mt-2 flex items-start gap-1">
           <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />增长拆解仅包含有此前余额基线的记录；首个记录的收支保留在收支汇总中。非收支变化可能包含投资涨跌、估值和余额调整。
         </p>
-      </div>
+      </section>
 
-      <div className="bg-white rounded-xl p-4 border border-slate-200">
+      <div className="panel col-span-full">
         <h2 className="ui-section-title mb-2">年度收入与支出（万元）</h2>
         {chartData.some((item) => !item.isFullYear) && <p className="text-xs text-slate-400 mb-2">浅色虚线柱表示未完整年度，按实际已记录月份展示，不做年化推算；缺少月份会在图表提示中标明。</p>}
-        <div className="h-56">
+        <div className="annual-chart">
+          <div className="h-60" style={{ minWidth: chartData.length * 90 + 44 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-              <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
+            <BarChart barSize={32} barGap={10} data={chartData} margin={{ top: 20 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#dfe9e4" vertical={false} />
+              <XAxis dataKey="period" height={40} tickMargin={12} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+              <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11 }} />
               <Tooltip formatter={(v) => v + '万'} labelFormatter={annualTooltipLabel} />
               <Legend />
               <ReferenceLine y={0} stroke="#cbd5e1" />
-              <Bar dataKey="收入" fill="#10b981" radius={[3, 3, 0, 0]}>
-                {chartData.map((item) => <Cell key={`${item.period}-income`} fill={item.isFullYear ? '#10b981' : '#a7f3d0'} stroke={item.isFullYear ? 'none' : '#059669'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
+              <Bar dataKey="收入" fill="#229a76" radius={[3, 3, 0, 0]}>
+                {chartData.map((item) => <Cell key={`${item.period}-income`} fill={item.isFullYear ? '#229a76' : '#b9e8d8'} stroke={item.isFullYear ? 'none' : '#059669'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
                 <LabelList dataKey="收入" content={<BarValueLabel color="#047857" />} />
               </Bar>
-              <Bar dataKey="支出" fill="#f59e0b" radius={[3, 3, 0, 0]}>
-                {chartData.map((item) => <Cell key={`${item.period}-expense`} fill={item.isFullYear ? '#f59e0b' : '#fde68a'} stroke={item.isFullYear ? 'none' : '#d97706'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
+              <Bar dataKey="支出" fill="#e5a450" radius={[3, 3, 0, 0]}>
+                {chartData.map((item) => <Cell key={`${item.period}-expense`} fill={item.isFullYear ? '#e5a450' : '#ffe6b7'} stroke={item.isFullYear ? 'none' : '#d97706'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
                 <LabelList dataKey="支出" content={<BarValueLabel color="#b45309" />} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl p-4 border border-slate-200">
+      <div className="panel">
         <h2 className="ui-section-title mb-2">期末净资产（万元）</h2>
-        <div className="h-56">
+        <div className="annual-chart">
+          <div className="h-60" style={{ minWidth: chartData.length * 90 + 44 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 24, bottom: 18 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-              <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
+            <ComposedChart maxBarSize={54} data={chartData} margin={{ top: 24, bottom: 18 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#dfe9e4" vertical={false} />
+              <XAxis dataKey="period" height={40} tickMargin={12} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+              <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11 }} />
               <Tooltip formatter={(v) => v + '万'} labelFormatter={annualTooltipLabel} />
-              <Bar dataKey="期末净资产" fill="#6366f1" radius={[4, 4, 0, 0]}>
-                {chartData.map((item) => <Cell key={`${item.period}-net-worth`} fill={item.isFullYear ? '#6366f1' : '#c7d2fe'} stroke={item.isFullYear ? 'none' : '#4f46e5'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
-                <LabelList dataKey="期末净资产" content={<BarValueLabel color="#4338ca" />} />
+              <Bar dataKey="期末净资产" fill="#1c7664" radius={[4, 4, 0, 0]}>
+                {chartData.map((item) => <Cell key={`${item.period}-net-worth`} fill={item.isFullYear ? '#1c7664' : '#bddbd0'} stroke={item.isFullYear ? 'none' : '#166b57'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
+                <LabelList dataKey="期末净资产" content={<BarValueLabel color="#155844" />} />
               </Bar>
             </ComposedChart>
           </ResponsiveContainer>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl p-4 border border-slate-200">
-        <h2 className="ui-section-title mb-2">增长来源：攒的 vs 非收支变化（万元）</h2>
-        <div className="h-56">
+      <div className="panel">
+        <h2 className="ui-section-title mb-2">结余与非收支变化（万元）</h2>
+        <div className="annual-chart">
+          <div className="h-60" style={{ minWidth: chartData.length * 90 + 44 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} stackOffset="sign" margin={{ top: 24, bottom: 18 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-              <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
+            <BarChart maxBarSize={40} data={chartData} stackOffset="sign" margin={{ top: 36, bottom: 3 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#dfe9e4" vertical={false} />
+              <XAxis height={52} tickMargin={30} dataKey="period" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+              <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11 }} />
               <Tooltip formatter={(v) => v + '万'} labelFormatter={annualTooltipLabel} />
               <Legend />
               <ReferenceLine y={0} stroke="#cbd5e1" />
-              <Bar dataKey="攒的" stackId="g" fill="#10b981" radius={[2, 2, 0, 0]}>
-                {chartData.map((item) => <Cell key={`${item.period}-saved`} fill={item.isFullYear ? '#10b981' : '#a7f3d0'} stroke={item.isFullYear ? 'none' : '#059669'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
-                <LabelList dataKey="攒的" content={<BarValueLabel color="#047857" xOffset={-16} />} />
+              <Bar dataKey="攒的" stackId="g" fill="#229a76" radius={[2, 2, 0, 0]}>
+                {chartData.map((item) => <Cell key={`${item.period}-saved`} fill={item.isFullYear ? '#229a76' : '#b9e8d8'} stroke={item.isFullYear ? 'none' : '#059669'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
+                <LabelList dataKey="攒的" content={<GrowthLabel rows={chartData} savings />} />
               </Bar>
-              <Bar dataKey="非收支变化" stackId="g" fill="#f59e0b" radius={[2, 2, 0, 0]}>
-                {chartData.map((item) => <Cell key={`${item.period}-non-cash`} fill={item.isFullYear ? '#f59e0b' : '#fde68a'} stroke={item.isFullYear ? 'none' : '#d97706'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
-                <LabelList dataKey="非收支变化" content={<BarValueLabel color="#b45309" xOffset={16} />} />
+              <Bar dataKey="非收支变化" stackId="g" fill="#e5a450" radius={[2, 2, 0, 0]}>
+                {chartData.map((item) => <Cell key={`${item.period}-non-cash`} fill={item.isFullYear ? '#e5a450' : '#ffe6b7'} stroke={item.isFullYear ? 'none' : '#d97706'} strokeDasharray={item.isFullYear ? undefined : '4 2'} />)}
+                <LabelList dataKey="非收支变化" content={<GrowthLabel rows={chartData} />} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl p-4 border border-slate-200 overflow-x-auto">
+      <div className="panel overflow-x-auto col-span-full">
         <h2 className="ui-section-title mb-2">年度明细</h2>
         <p className="sm:hidden text-xs text-slate-400 mb-2">左右滑动查看完整年度指标 →</p>
         <table className="w-full text-sm whitespace-nowrap">
@@ -3749,7 +4262,7 @@ function Annual({ annual }) {
             <tr className="text-slate-400 border-b border-slate-100">
               <th className="text-left py-2 font-medium sticky left-0 bg-white">统计区间</th>
               <th className="text-right py-2 px-3 font-medium">期末净资产</th>
-              <th className="text-right py-2 px-3 font-medium">较此前年末</th>
+              <th className="text-right py-2 px-3 font-medium">较上一统计期末</th>
               <th className="text-right py-2 px-3 font-medium">区间增长</th>
               <th className="text-right py-2 px-3 font-medium">收入</th>
               <th className="text-right py-2 px-3 font-medium">支出</th>
@@ -3764,10 +4277,10 @@ function Annual({ annual }) {
           </thead>
           <tbody>
             {annual.map((a) => (
-              <tr key={a.year} className="border-b border-slate-100">
+              <tr key={a.year} className={selected.year === a.year ? 'border-b border-slate-100 bg-pine-50' : 'border-b border-slate-100'}>
                 <td className="py-3 font-medium sticky left-0 bg-white pr-3">{a.periodShortLabel}</td>
                 <td className="text-right px-3 font-semibold text-slate-800">{fmtWan(a.netWorth)}</td>
-                <td className={`text-right px-3 ${a.yoyAbs == null ? 'text-slate-400' : a.yoyAbs >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{a.yoyAbs == null ? '无期初基线' : `${a.comparisonYear}年末：${a.yoyPct == null ? wanSign(a.yoyAbs) : pctSign(a.yoyPct)}`}</td>
+                <td className={`text-right px-3 ${a.yoyAbs == null ? 'text-slate-400' : a.yoyAbs >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{a.yoyAbs == null ? '无期初基线' : `${a.comparisonMonth} · ${a.yoyPct == null ? wanSign(a.yoyAbs) : pctSign(a.yoyPct)}`}</td>
                 <td className="text-right px-3 text-slate-700">{wanSign(a.growth)}</td>
                 <td className="text-right px-3 text-slate-700">{fmtWan(a.income)}</td>
                 <td className="text-right px-3 text-slate-700">{fmtWan(a.expenses)}</td>
@@ -3782,7 +4295,7 @@ function Annual({ annual }) {
             ))}
           </tbody>
         </table>
-        <p className="text-xs text-slate-400 mt-2">「较此前年末」比较此前有记录年份的最后一条余额，不是同期同比。首条记录无期初基线，只保留收支统计；区间增长从该记录的月末余额起算。区间收入为零时，储蓄率无法计算，显示「—」。</p>
+        <p className="text-xs text-slate-400 mt-2">「较上一统计期末」按此前有记录年份的最后一条余额比较。区间增长从首条月末记录起算，首月收支仍计入年度统计。区间收入为零时，储蓄率显示「—」。</p>
       </div>
     </div>
   );
@@ -3821,8 +4334,12 @@ function PasswordGate() {
     catch { return DEFAULT_PASSWORD; }
   };
   const unlock = () => {
-    if (!/^\d{6}$/.test(password)) { setError('请输入6位数字密码'); return; }
-    if (password !== getPassword()) { setError('密码错误'); return; }
+    if (!/^\d{6}$/.test(password) || password !== getPassword()) {
+      setError(password.length < 6 ? '请输入完整的 6 位密码' : '密码错误，请重新输入');
+      passwordInputRef.current?.focus();
+      if (password.length === 6) passwordInputRef.current?.select();
+      return;
+    }
     setError('');
     passwordInputRef.current?.blur();
     setUnlocked(true);
@@ -3837,23 +4354,31 @@ function PasswordGate() {
 
   if (unlocked) return <FamilyFinance onChangePassword={changePassword} />;
   return (
-    <div className="finance-app min-h-screen bg-slate-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 w-full max-w-sm">
-        <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
-          <Lock className="w-6 h-6" />
+    <div className="finance-app lock-screen">
+      <Landscape />
+      <main className="unlock">
+        <BrandMark />
+        <h1>家庭财务</h1>
+        <p className="text-slate-500">输入 6 位数字密码，打开家庭账本</p>
+        <div className="passcode">
+          <input ref={passwordInputRef} type="password" inputMode="numeric" pattern="[0-9]*" maxLength="6"
+            onClick={(event) => {
+              const input = event.currentTarget;
+              if (input.selectionStart === input.selectionEnd) input.setSelectionRange(password.length, password.length);
+            }}
+            autoFocus={window.matchMedia('(pointer: fine)').matches} autoComplete="current-password"
+            value={password} aria-invalid={Boolean(error)} aria-describedby={error ? 'unlock-error' : undefined}
+            onChange={(e) => { setPassword(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') unlock(); }}
+            aria-label="6位数字密码" />
+          {Array.from({ length: 6 }, (_, index) => <span key={index} aria-hidden="true"
+            className={index === Math.min(password.length, 5) ? 'current' : ''}>{index < password.length ? '●' : ''}</span>)}
         </div>
-        <h1 className="text-xl font-semibold text-slate-800 text-center">家庭财务</h1>
-        <p className="text-sm text-slate-600 text-center mt-2 mb-5">请输入6位数字密码</p>
-        <input ref={passwordInputRef} type="password" inputMode="numeric" pattern="[0-9]*" maxLength="6" autoFocus
-          value={password} onChange={(e) => { setPassword(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') unlock(); }}
-          className="w-full border border-slate-200 rounded-lg px-3 py-3 text-center text-xl tracking-[0.45em]"
-          aria-label="6位数字密码" />
-        {error && <p className="text-sm text-rose-600 text-center mt-2">{error}</p>}
-        <button onClick={unlock} className="ui-button-primary w-full mt-4">打开</button>
-        {!hasCustomPassword && <p className="text-xs text-slate-400 text-center mt-3">首次使用默认密码：123456</p>}
-        <p className="text-xs text-slate-500 text-center mt-4 pt-4 border-t border-slate-100 leading-5">这是本机页面锁，不会加密浏览器中保存的财务数据。</p>
-      </div>
+        {error && <p role="alert" id="unlock-error" className="text-sm text-rose-600 mt-3">{error}</p>}
+        <button onClick={unlock} className="ui-button-primary">打开<ArrowRight width="19" height="19" /></button>
+        {!hasCustomPassword && <p className="text-sm text-slate-500 mt-4">首次使用默认密码 <strong className="tracking-widest text-slate-700">{DEFAULT_PASSWORD}</strong></p>}
+        <p className="unlock-note"><Lock width="16" height="18" />本机页面锁不会加密浏览器中的财务数据</p>
+      </main>
     </div>
   );
 }
@@ -3885,7 +4410,7 @@ function PasswordModal({ onSave, onClose }) {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="password-modal-title" tabIndex="-1" className="ui-dialog max-w-sm">
         <div className="ui-dialog-body">
         <div className="flex items-center justify-between mb-4">
-          <h3 id="password-modal-title" className="font-semibold flex items-center gap-2"><Lock className="w-5 h-5 text-indigo-600" />修改密码</h3>
+          <h3 id="password-modal-title" className="font-semibold flex items-center gap-2"><Lock className="w-5 h-5 text-pine-600" />修改密码</h3>
           <button onClick={onClose} aria-label="关闭修改密码" className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg hover:bg-slate-100"><X className="w-5 h-5 text-slate-400" /></button>
         </div>
         <div className="space-y-3">

@@ -137,7 +137,7 @@ export function startAcceptanceServer() {
     })();</script>`;
     const failureControls = caseName === 'write-error' ? '<div style="display:flex;gap:12px;margin-top:12px"><button id="acceptance-enable-write-error" type="button">启用验收写入故障</button><button id="acceptance-disable-write-error" type="button">解除验收写入故障</button></div>' : '';
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    response.end(html.replace('<head>', `<head>${setup}`).replace('</body>', `<aside style="padding:16px;font-size:12px">独立合成数据验收，不使用个人财务存储。${failureControls}<output id="acceptance-download" hidden></output></aside></body>`));
+    response.end(html.replace('<head>', `<head>${setup}`).replace('</body>', `<aside style="padding:16px 16px calc(88px + env(safe-area-inset-bottom));font-size:12px">独立合成数据验收，不使用个人财务存储。${failureControls}<output id="acceptance-download" hidden></output></aside></body>`));
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
