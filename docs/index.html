@@ -830,14 +830,15 @@ function monthIndexFromKey(key) {
   return Number.isFinite(year) && Number.isFinite(month) ? year * 12 + month - 1 : null;
 }
 function resolveGoalCurrentAmount(goal, rec, accounts) {
-  const linkedAccountIds = Array.isArray(goal.linkedAccountIds) ? goal.linkedAccountIds : [];
+  const linkedAccountIds = Array.isArray(goal.linkedAccountIds) ? [...new Set(goal.linkedAccountIds)] : [];
   if (!linkedAccountIds.length) return Math.max(0, Number(goal.currentAmount) || 0);
-  const eligibleAccountIds = Array.isArray(accounts) ? linkedAccountIds.filter((accountId) => {
-    const account = accounts.find((item) => item.id === accountId);
-    if (!account || account.type !== 'asset') return false;
-    return (goal.goalType || 'standard') === 'emergency' ? getAssetCategory(account) === 'cash' : getAssetCategory(account) !== 'fixed';
-  }) : linkedAccountIds;
+  const eligibleAccountIds = Array.isArray(accounts) ? linkedAccountIds.filter((accountId) =>
+    isGoalSource(goal, accounts.find((item) => item.id === accountId))) : linkedAccountIds;
   return eligibleAccountIds.reduce((sum, accountId) => sum + (Number(rec?.[accountId]) || 0), 0);
+}
+function isGoalSource(goal, account) {
+  return account?.type === 'asset' && (goal.goalType === 'emergency'
+    ? getAssetCategory(account) === 'cash' : getAssetCategory(account) !== 'fixed');
 }
 function changeGoalDraftSource(draft, accountId, checked, rec, accounts) {
   const currentIds = Array.isArray(draft.linkedAccountIds) ? draft.linkedAccountIds : [];
@@ -876,6 +877,18 @@ function getGoalProgress(goal, currentMonthIndex, resolvedCurrentAmount) {
     targetAmount, currentAmount, gap, monthsLeft,
     monthlyNeed: gap === 0 ? 0 : monthsLeft > 0 ? gap / monthsLeft : null,
     progress: targetAmount > 0 ? currentAmount / targetAmount : 0,
+  };
+}
+function compareGoalSnapshots(previous, latest) {
+  if (!previous || !latest) return {};
+  const start = monthIndexFromKey(previous.month);
+  const elapsed = monthIndexFromKey(latest.month) - start;
+  const { gap, monthsLeft, monthlyNeed } = getGoalProgress(previous, start);
+  // 只推算到计划到期月。缺少到期快照时，后来的余额无法证明按期完成。
+  return {
+    actualIncrease: Number(latest.currentAmount) - Number(previous.currentAmount),
+    plannedIncrease: monthlyNeed == null ? null : elapsed >= monthsLeft ? gap : monthlyNeed * elapsed,
+    skippedDeadline: gap > 0 && monthsLeft > 0 && elapsed > monthsLeft,
   };
 }
 function actionMetricChange(metric, before, after) {
@@ -955,19 +968,28 @@ function loadSaved() {
   }
 }
 
-function saveFinancialData(payload, expectedRaw) {
+function verifyFinancialWrite(payload, expectedRaw) {
   try {
-    const currentRaw = localStorage.getItem(STORAGE_KEY);
-    if (currentRaw !== expectedRaw) return { status: 'conflict', message: '本机数据已被其他页面更新。' };
-    if (currentRaw !== payload) localStorage.setItem(STORAGE_KEY, payload);
     const writtenRaw = localStorage.getItem(STORAGE_KEY);
     if (writtenRaw !== payload) return writtenRaw === expectedRaw
       ? { status: 'error', message: '浏览器未能保存本次修改，请重试。' }
       : { status: 'conflict', message: '保存校验时发现数据发生变化。' };
     return { status: 'saved', raw: payload };
+  } catch {
+    return { status: 'unverified', message: '已尝试写入，暂时无法读回确认。请恢复读取权限后重试。' };
+  }
+}
+
+function saveFinancialData(payload, expectedRaw) {
+  try {
+    const currentRaw = localStorage.getItem(STORAGE_KEY);
+    if (currentRaw !== expectedRaw) return { status: 'conflict', message: '本机数据已被其他页面更新。' };
+    if (currentRaw === payload) return { status: 'saved', raw: payload };
+    localStorage.setItem(STORAGE_KEY, payload);
   } catch (error) {
     return { status: 'error', message: error.message || '浏览器暂时无法保存数据。' };
   }
+  return verifyFinancialWrite(payload, expectedRaw);
 }
 
 function markLaterMonthsForReview(meta, month, records, monthStatus) {
@@ -1069,12 +1091,17 @@ function regularPayment(plan, month) {
   return amount > 0 ? { date, amount } : null;
 }
 
+function fixedExpenseAmount(account) {
+  const amount = Number(account.fixedAmount);
+  return account.type === 'expense' && account.isFixed && validPlanAmount(amount) ? amount : null;
+}
+
 function planItems(account, month) {
   const plan = account.plan;
   const common = { accountId: account.id, name: account.name, member: account.member, type: account.type };
   if (!plan) {
-    const amount = Number(account.fixedAmount);
-    return account.type === 'expense' && account.isFixed && validPlanAmount(amount)
+    const amount = fixedExpenseAmount(account);
+    return amount != null
       ? [{ ...common, date: '', amount, label: '每月固定' }] : [];
   }
   const items = [];
@@ -1110,7 +1137,11 @@ function cashBasis(accounts, records, status, meta, currentPlan) {
   const current = currentPlan.month;
   const previous = Object.keys(records).filter(key => key < current).sort().pop();
   const closed = key => key && status[key] === 'closed' && !meta[key]?.reviewRequired && !meta[key]?.reopenedAt;
-  const key = closed(current) ? current : previous;
+  // 已结账的本月若仍待复核，不能把它当作未建月并借用上月余额。
+  if (status[current] === 'closed' && !closed(current)) {
+    return { amount: null, note: current + ' 已结账，现金余额待复核' };
+  }
+  const key = status[current] === 'closed' ? current : previous;
   if (!closed(key) || !records[key] || (key !== current && nextMonth(key) !== current)) {
     return { amount: null, note: '本月或上月缺少可用的结账余额' };
   }
@@ -1201,6 +1232,10 @@ function normalizeImportedData(obj) {
   const isAmount = (value) => (typeof value === 'number' || typeof value === 'string' && /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim())) && Number.isFinite(Number(value));
   const checkAmount = (value, field) => { if (value != null && value !== '' && !isAmount(value)) throw new Error(`${field}不是有效数字。`); };
   const checkIds = (value, field) => { if (value != null && (!Array.isArray(value) || value.some((id) => typeof id !== 'string'))) throw new Error(`${field}应为账户 ID 列表。`); };
+  const checkSources = (ids, field) => {
+    checkIds(ids, field);
+    if (ids && new Set(ids).size !== ids.length) throw new Error(`${field}中有重复账户。`);
+  };
   if (!isObject(obj)) throw new Error('文件内容不是有效的家庭财务数据。');
   if (!Array.isArray(obj.accounts)) throw new Error('文件缺少账户列表。');
   if (!isObject(obj.records)) throw new Error('文件缺少月度记录。');
@@ -1235,8 +1270,7 @@ function normalizeImportedData(obj) {
 
   const records = {};
   Object.entries(obj.records).forEach(([month, record]) => {
-    const monthNumber = Number(month.slice(5, 7));
-    if (!/^\d{4}-\d{2}$/.test(month) || monthNumber < 1 || monthNumber > 12) {
+    if (!validMonth(month)) {
       throw new Error(`月份「${month}」格式无效。`);
     }
     if (!isObject(record)) throw new Error(`${month} 的月度记录格式无效。`);
@@ -1255,6 +1289,12 @@ function normalizeImportedData(obj) {
   if (obj.goalHistory != null && !isObject(obj.goalHistory)) throw new Error('目标历史格式无效。');
   Object.entries(obj.monthStatus || {}).forEach(([month, status]) => {
     if (!validMonth(month) || !Object.hasOwn(records, month) || !['draft', 'closed'].includes(status)) throw new Error(`${month} 的结账状态无效。`);
+    if (status === 'closed') {
+      // 只校验当月实有的字段，后来新增的账户不参与历史月份完整性判断。
+      const emptyId = Object.keys(records[month]).find(id => !hasRecordValue(records[month], id));
+      if (emptyId) throw new Error(`${month} 已结账，账户「${emptyId}」的金额不能为空。`);
+      if (Object.keys(obj.monthMeta?.[month]?.pendingAmountDrafts || {}).length) throw new Error(`${month} 已结账，仍有未确认的金额草稿。`);
+    }
   });
   const goalIds = new Set();
   (obj.goals || []).forEach((goal, index) => {
@@ -1263,7 +1303,7 @@ function normalizeImportedData(obj) {
     if (!isAmount(goal.targetAmount) || Number(goal.targetAmount) <= 0) throw new Error(`目标「${goal.name}」的目标金额应大于 0。`);
     if (goal.goalType != null && !['standard', 'emergency'].includes(goal.goalType) || goal.priority != null && !['high', 'medium', 'low'].includes(goal.priority)) throw new Error(`目标「${goal.name}」的类型或优先级无效。`);
     ['targetAmount', 'currentAmount', 'coverageMonthsTarget'].forEach((field) => checkAmount(goal[field], `目标「${goal.name}」的 ${field}`));
-    checkIds(goal.linkedAccountIds, `目标「${goal.name}」的资金来源`);
+    checkSources(goal.linkedAccountIds, `目标「${goal.name}」的资金来源`);
   });
   Object.entries(obj.monthMeta || {}).forEach(([month, meta]) => {
     if (!validMonth(month) || !Object.hasOwn(records, month) || !isObject(meta)) throw new Error(`${month} 的补充信息无效。`);
@@ -1290,7 +1330,7 @@ function normalizeImportedData(obj) {
       if (snapshot.name != null && typeof snapshot.name !== 'string') throw new Error(`${month} 的目标「${id}」名称无效。`);
       ['targetAmount', 'currentAmount', 'coverageMonthsTarget'].forEach((field) => checkAmount(snapshot[field], `${month} 的目标「${id}」${field}`));
       if (snapshot.targetDate != null && !validMonth(snapshot.targetDate)) throw new Error(`${month} 的目标「${id}」日期无效。`);
-      checkIds(snapshot.linkedAccountIds, `${month} 的目标「${id}」资金来源`);
+      checkSources(snapshot.linkedAccountIds, `${month} 的目标「${id}」资金来源`);
     });
   });
   if (obj.withdrawalRate != null && !isAmount(obj.withdrawalRate)) throw new Error('提取率不是有效数字。');
@@ -1423,10 +1463,12 @@ function FamilyFinance({ onChangePassword }) {
   const [saveStatus, setSaveStatus] = useState('');
   const [persistedPayload, setPersistedPayload] = useState(loaded.raw);
   const [storageIssue, setStorageIssue] = useState(null);
+  const [singlePageOnly, setSinglePageOnly] = useState(false);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [resetOpen, setResetOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
+  const [importSaving, setImportSaving] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [demoOpen, setDemoOpen] = useState(false);
   useEffect(() => { setDemoOpen(false); }, [tab, isDemoData]);
@@ -1434,6 +1476,8 @@ function FamilyFinance({ onChangePassword }) {
   const fileRef = useRef(null);
   const recoveryFileRef = useRef(null);
   const savedRawRef = useRef(loaded.raw);
+  const pendingWriteRef = useRef(null);
+  const importBusyRef = useRef(false);
   const writeBlockedRef = useRef(false);
   const skipUnloadWarningRef = useRef(false);
   const moreMenuRef = useRef(null);
@@ -1444,14 +1488,16 @@ function FamilyFinance({ onChangePassword }) {
     requestAnimationFrame(() => moreButtonRef.current?.focus({ preventScroll: true }));
   };
   const resetDialogRef = useDialogA11y(resetOpen, () => setResetOpen(false));
-  const importDialogRef = useDialogA11y(Boolean(importPreview), () => setImportPreview(null));
+  const importUnverified = pendingWriteRef.current?.kind === 'import' && !writeBlockedRef.current;
+  const cancelImport = () => {
+    if (importBusyRef.current || (pendingWriteRef.current?.kind === 'import' && !writeBlockedRef.current)) return;
+    setImportPreview(null);
+  };
+  const importDialogRef = useDialogA11y(Boolean(importPreview), cancelImport);
   const payload = useMemo(() => JSON.stringify({ accounts, records, withdrawalRate, monthStatus, goals, monthMeta, goalHistory, lastExportAt, isDemoData }), [accounts, records, withdrawalRate, monthStatus, goals, monthMeta, goalHistory, lastExportAt, isDemoData]);
   const currentPayloadRef = useRef(payload);
   currentPayloadRef.current = payload;
-  const persistPayload = (nextPayload) => {
-    const result = writeBlockedRef.current
-      ? { status: 'conflict', message: '请先导出本页副本，再重新加载最新数据。' }
-      : saveFinancialData(nextPayload, savedRawRef.current);
+  const recordWriteResult = (result) => {
     if (result.status === 'saved') {
       savedRawRef.current = result.raw;
       setPersistedPayload(result.raw);
@@ -1463,30 +1509,73 @@ function FamilyFinance({ onChangePassword }) {
     setSaveStatus(result.status);
     return result;
   };
+  const persistPayload = async (nextPayload, kind = 'auto') => {
+    // 等待写入期间可能已经输入下一笔，或已开始导入另一份账本。
+    const stale = () => kind !== 'import' && (importBusyRef.current || pendingWriteRef.current?.kind === 'import'
+      || currentPayloadRef.current !== (kind === 'export' ? payload : nextPayload));
+    const write = () => {
+      if (writeBlockedRef.current) return { status: 'conflict' };
+      if (stale()) return { status: 'stale' };
+      const pending = pendingWriteRef.current;
+      if (pending) {
+        const checked = verifyFinancialWrite(pending.raw, savedRawRef.current);
+        if (checked.status !== 'unverified') pendingWriteRef.current = null;
+        if (checked.status === 'unverified' || checked.status === 'conflict' || pending.kind === 'import') return recordWriteResult(checked);
+        if (checked.status === 'saved') {
+          recordWriteResult(checked);
+          if (pending.raw === nextPayload) return checked;
+          if (pending.kind === 'export' && kind === 'auto' && pending.source === nextPayload) {
+            setLastExportAt(JSON.parse(pending.raw).lastExportAt);
+            return checked;
+          }
+        }
+      }
+      const result = saveFinancialData(nextPayload, savedRawRef.current);
+      if (result.status === 'unverified') pendingWriteRef.current = { kind, raw: nextPayload, source: payload };
+      return recordWriteResult(result);
+    };
+    try {
+      // 同一账本的读取、版本比较、写入及读回必须在同一次独占锁内完成。
+      const locks = navigator.locks;
+      if (typeof locks?.request === 'function') return await locks.request(STORAGE_KEY, write);
+      setSinglePageOnly(true);
+      return write();
+    } catch {
+      if (writeBlockedRef.current) return { status: 'conflict' };
+      if (stale()) return { status: 'stale' };
+      return recordWriteResult({ status: pendingWriteRef.current ? 'unverified' : 'error', message: '暂时无法取得本机账本的写入权限，请重试。' });
+    }
+  };
 
   useEffect(() => {
     if (loadError) return;
-    if (persistPayload(payload).status !== 'saved') return;
-    const timer = setTimeout(() => setSaveStatus((status) => status === 'saved' ? '' : status), 1500);
-    return () => clearTimeout(timer);
+    persistPayload(payload);
   }, [payload, loadError, saveAttempt]);
+  useEffect(() => {
+    if (saveStatus !== 'saved') return;
+    const timer = setTimeout(() => setSaveStatus(''), 1500);
+    return () => clearTimeout(timer);
+  }, [saveStatus, persistedPayload]);
 
   useEffect(() => {
     const handleStorage = (event) => {
       if (event.key !== STORAGE_KEY && event.key !== null) return;
       try {
-        if (localStorage.getItem(STORAGE_KEY) === savedRawRef.current) return;
+        const current = localStorage.getItem(STORAGE_KEY);
+        if (current === savedRawRef.current || current === pendingWriteRef.current?.raw) return;
         writeBlockedRef.current = true;
+        pendingWriteRef.current = null;
         setStorageIssue({ status: 'conflict', message: '本机数据已被其他页面更新或清除。' });
         setSaveStatus('conflict');
       } catch (error) {
-        if (writeBlockedRef.current) return;
+        if (writeBlockedRef.current || pendingWriteRef.current) return;
         setStorageIssue({ status: 'error', message: error.message || '无法检查本机数据。' });
         setSaveStatus('error');
       }
     };
     const warnBeforeLeaving = (event) => {
-      if (loadError || skipUnloadWarningRef.current || currentPayloadRef.current === savedRawRef.current) return;
+      if (skipUnloadWarningRef.current || (!importBusyRef.current && !pendingWriteRef.current
+        && (loadError || currentPayloadRef.current === savedRawRef.current))) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -1499,7 +1588,10 @@ function FamilyFinance({ onChangePassword }) {
   }, [loadError]);
 
   const reloadSavedData = () => {
-    if (!loadError && currentPayloadRef.current !== savedRawRef.current && !window.confirm('本页有尚未保存的修改。重新加载会丢弃这些修改，建议先导出本页副本。确定重新加载吗？')) return;
+    if (importBusyRef.current) return;
+    if (pendingWriteRef.current) {
+      if (!window.confirm('本机写入结果尚未确认。重新加载将使用本机实际保存的版本，可能丢弃本页修改。请先保护原始数据。确定重新加载吗？')) return;
+    } else if (!loadError && currentPayloadRef.current !== savedRawRef.current && !window.confirm('本页有尚未保存的修改。重新加载会丢弃这些修改，建议先导出本页副本。确定重新加载吗？')) return;
     skipUnloadWarningRef.current = true;
     location.reload();
   };
@@ -1671,11 +1763,18 @@ function FamilyFinance({ onChangePassword }) {
     const last3 = series.slice(-3);
     const predIncome = last3.length ? last3.reduce((s, x) => s + x.inc, 0) / last3.length : 0;
     const target = nextMonth(today.slice(0, 7));
-    const fixedExp = accounts.filter(a => a.type === 'expense' && isActive(a)).reduce((sum, a) => {
-      if (a.plan?.interval === 1) return sum + (regularPayment(a.plan, target)?.amount || 0);
-      return sum + (a.isFixed ? Number(a.fixedAmount) || 0 : 0);
-    }, 0);
-    return { predIncome, fixedExp, disposable: predIncome - fixedExp };
+    let fixedCents = 0, invalidFixed = 0;
+    for (const account of accounts) {
+      if (account.type !== 'expense' || !isActive(account)) continue;
+      if (account.plan?.interval === 1) fixedCents += planCents(regularPayment(account.plan, target)?.amount || 0);
+      else if (account.isFixed) {
+        const amount = fixedExpenseAmount(account);
+        if (amount == null) invalidFixed++;
+        else fixedCents += planCents(amount);
+      }
+    }
+    const fixedExp = fixedCents / 100;
+    return { predIncome, fixedExp, invalidFixed, disposable: predIncome - fixedExp };
   }, [series, accounts, today]);
 
   const annual = useMemo(() => {
@@ -1713,7 +1812,7 @@ function FamilyFinance({ onChangePassword }) {
         totalAssets: last.assets, liabilities: last.liab, debtReduced: prevLiab - last.liab,
         concentration: last.concentration,
         yoyAbs: prevNW != null ? last.nw - prevNW : null,
-        yoyPct: prevNW ? (last.nw - prevNW) / prevNW : null,
+        yoyPct: prevNW > 0 ? (last.nw - prevNW) / prevNW : null,
       };
       prevEnd = last;
       return res;
@@ -1741,7 +1840,7 @@ function FamilyFinance({ onChangePassword }) {
   const exportData = (options = {}) => {
     const exportedAt = new Date().toISOString();
     const exportedData = { accounts, records, withdrawalRate, monthStatus, goals, monthMeta, goalHistory, lastExportAt: exportedAt, isDemoData };
-    const copyOnly = options.copyOnly === true || Boolean(storageIssue) || writeBlockedRef.current;
+    const copyOnly = options.copyOnly === true || Boolean(storageIssue) || writeBlockedRef.current || importBusyRef.current;
     const blob = new Blob([JSON.stringify(exportedData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1750,8 +1849,10 @@ function FamilyFinance({ onChangePassword }) {
     a.download = fileName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if (!copyOnly && persistPayload(JSON.stringify(exportedData)).status === 'saved') setLastExportAt(exportedAt);
-    setImportResult({ type: 'success', message: `${copyOnly ? '本页数据副本已导出' : '数据已导出'}：${fileName}。请确认下载文件已保存。` });
+    if (!copyOnly) persistPayload(JSON.stringify(exportedData), 'export').then(({ status }) => {
+      if (status === 'saved' && !importBusyRef.current && currentPayloadRef.current === payload) setLastExportAt(exportedAt);
+    });
+    if (!importUnverified) setImportResult({ type: 'success', message: `${copyOnly ? '本页数据副本已导出' : '数据已导出'}：${fileName}。请确认下载文件已保存。` });
   };
   const prepareImport = (e) => {
     const f = e.target.files?.[0];
@@ -1759,6 +1860,7 @@ function FamilyFinance({ onChangePassword }) {
     setImportResult(null);
     const reader = new FileReader();
     reader.onload = () => {
+      if (importBusyRef.current || pendingWriteRef.current?.kind === 'import') return;
       try {
         let parsed;
         try { parsed = JSON.parse(reader.result); }
@@ -1787,14 +1889,22 @@ function FamilyFinance({ onChangePassword }) {
     reader.readAsText(f);
     e.target.value = '';
   };
-  const confirmImport = () => {
+  const confirmImport = async () => {
     const data = importPreview?.data;
-    if (!data) return;
-    const result = persistPayload(JSON.stringify(data));
+    if (!data || importBusyRef.current || writeBlockedRef.current) return;
+    importBusyRef.current = true;
+    setImportSaving(true);
+    const result = await persistPayload(JSON.stringify(data), 'import');
+    importBusyRef.current = false;
+    setImportSaving(false);
     if (result.status !== 'saved') {
-      setImportResult({ type: 'error', message: `导入未完成：${result.status === 'conflict' ? '本机数据已变化，请先重新加载。' : '备份未能完成本机保存校验，请检查浏览器存储后重试。'}当前页面仍保留原有数据。` });
+      const problem = result.status === 'conflict' ? '本机数据已变化，请先重新加载。'
+        : pendingWriteRef.current?.kind === 'import' ? '备份可能已写入本机，但尚未读回确认。请保留当前页面并重新核对，核对时不会再次覆盖。'
+        : '备份未能完成本机保存校验，请检查浏览器存储后重试。';
+      setImportResult({ type: 'error', message: `导入未完成：${problem}当前页面仍保留原有数据。` });
       return;
     }
+    currentPayloadRef.current = result.raw;
     setAccounts(data.accounts);
     setRecords(data.records);
     setWithdrawalRate(data.withdrawalRate);
@@ -1890,7 +2000,7 @@ function FamilyFinance({ onChangePassword }) {
               演示数据<ChevronDown className={demoOpen ? 'rotate-180' : ''} width="14" height="14" />
             </button>}
             <div className="save-label" role="status" data-feedback={saveStatus}>
-              {storageIssue ? <span className="text-rose-700">{storageIssue.status === 'conflict' ? '保存已暂停' : '本机保存失败'}</span>
+              {storageIssue ? <span className="text-rose-700">{storageIssue.status === 'conflict' ? '保存已暂停' : storageIssue.status === 'unverified' ? '保存待确认' : '本机保存失败'}</span>
                 : persistedPayload === payload ? <><Check aria-hidden="true" /><span className="saved-text">已保存</span></> : '保存中'}
             </div>
             <div ref={moreMenuRef} className="relative">
@@ -1915,9 +2025,12 @@ function FamilyFinance({ onChangePassword }) {
       </header>}
 
       <main tabIndex="-1" className="app-main">
+        {singlePageOnly && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">当前浏览器不支持跨页面写入锁，请只在一个页面编辑账本。</p>}
         {storageIssue && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 space-y-2">
-          <h2 className="text-sm font-semibold text-rose-800">{storageIssue.status === 'conflict' ? '其他页面已更新数据，本页暂停保存' : '本机保存未成功，请先保护当前数据'}</h2>
-          <p className="text-sm text-rose-700">{storageIssue.status === 'conflict' ? '本页仍显示打开时的数据。继续修改只保留在本页，请先导出副本，再重新加载最新数据。' : '当前修改暂时只保留在本页。请重试保存，或先导出当前数据；刷新、关闭页面可能丢失尚未保存的修改。'}</p>
+          <h2 className="text-sm font-semibold text-rose-800">{storageIssue.status === 'conflict' ? '其他页面已更新数据，本页暂停保存' : storageIssue.status === 'unverified' ? '本机保存结果待确认' : '本机保存未成功，请先保护当前数据'}</h2>
+          <p className="text-sm text-rose-700">{storageIssue.status === 'conflict' ? '本页仍显示打开时的数据。继续修改只保留在本页，请先导出副本，再重新加载最新数据。'
+            : storageIssue.status === 'unverified' ? '本机可能已保存这次修改。请先导出副本，重试时会先核对本机数据。'
+            : '当前修改暂时只保留在本页。请重试保存，或先导出当前数据；刷新、关闭页面可能丢失尚未保存的修改。'}</p>
           <p className="text-xs text-rose-600 break-words">{storageIssue.message}</p>
           <div className="flex flex-wrap gap-2">
             {!loadError && <button onClick={() => exportData({ copyOnly: true })} className="px-3 py-2 rounded-lg border border-rose-200 bg-white text-sm text-rose-700">{storageIssue.status === 'conflict' ? '导出本页副本' : '导出当前数据'}</button>}
@@ -1963,7 +2076,7 @@ function FamilyFinance({ onChangePassword }) {
         )}
         {tab === 'accounts' && (
           <Accounts today={today} onManage={managePlan} onStart={() => setTab('closing')} accounts={accounts} setAccounts={setAccounts} setRecords={setRecords}
-            latest={latest} records={records} monthStatus={monthStatus} monthMeta={monthMeta} setMonthMeta={setMonthMeta} goals={goals} />
+            latest={latest} records={records} monthStatus={monthStatus} monthMeta={monthMeta} setMonthMeta={setMonthMeta} goals={goals} goalHistory={goalHistory} />
         )}
         {tab === 'closing' && (
           <Closing accounts={accounts} setAccounts={setAccounts} records={records} setRecords={setRecords}
@@ -1972,7 +2085,7 @@ function FamilyFinance({ onChangePassword }) {
             isDataPersisted={payload === persistedPayload} storageIssue={storageIssue}
             onRetrySave={() => setSaveAttempt((attempt) => attempt + 1)} onExportCopy={() => exportData({ copyOnly: true })} onReloadSaved={reloadSavedData} />
         )}
-        {tab === 'goals' && <Goals goals={goals} setGoals={setGoals} goalHistory={goalHistory} setGoalHistory={setGoalHistory}
+        {tab === 'goals' && <Goals goals={goals} setGoals={setGoals} goalHistory={goalHistory}
           accounts={accounts} records={records} latest={latest} series={series} monthMeta={monthMeta} />}
         {tab === 'annual' && <Annual annual={annual} />}
         </>}
@@ -2007,7 +2120,7 @@ function FamilyFinance({ onChangePassword }) {
                 <h3 id="import-preview-title" className="font-semibold">确认导入数据</h3>
                 <p className="text-xs text-slate-400 mt-1 break-all">{importPreview.fileName}</p>
               </div>
-              <button onClick={() => setImportPreview(null)} aria-label="关闭导入确认" className="min-w-10 min-h-10 -my-1 -mr-1 inline-flex items-center justify-center rounded-lg hover:bg-slate-100"><X className="w-5 h-5 text-slate-400" /></button>
+              <button onClick={cancelImport} disabled={importSaving || importUnverified} aria-label="关闭导入确认" className="min-w-10 min-h-10 -my-1 -mr-1 inline-flex items-center justify-center rounded-lg hover:bg-slate-100 disabled:opacity-50"><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center mb-3">
               <MiniStat label="账户" value={`${importPreview.summary.accountCount} 个`} c="text-pine-600" />
@@ -2037,13 +2150,15 @@ function FamilyFinance({ onChangePassword }) {
                 </div>
               ) : <p className="text-xs text-slate-500">{importComparison.currentMonthCount ? '当前已有月份均包含在导入文件中。同名月份的金额及相关记录仍将以导入文件为准。' : '当前没有月度记录，导入后将使用备份文件中的记录。'}</p>}
             </div>
-            <p className="text-sm text-rose-700 bg-rose-50 rounded-lg p-3 mt-3">确认后将覆盖当前浏览器中的账户、月度记录、目标和相关设置。此操作无法直接撤销。</p>
-            {importResult?.type === 'error' && <p role="alert" className="text-sm text-rose-700 mt-3">{importResult.message}</p>}
+            {!importUnverified && <p className="text-sm text-rose-700 bg-rose-50 rounded-lg p-3 mt-3">确认后将覆盖当前浏览器中的账户、月度记录、目标和相关设置。此操作无法直接撤销。</p>}
+            {storageIssue?.status === 'conflict'
+              ? <p role="alert" className="text-sm text-rose-700 mt-3">导入未完成，本机数据已变化。请先保护本页数据，取消导入后重新加载最新数据。</p>
+              : importResult?.type === 'error' && <p role="alert" className="text-sm text-rose-700 mt-3">{importResult.message}</p>}
             </div>
             <div className="ui-dialog-footer">
-              <button data-dialog-autofocus onClick={() => setImportPreview(null)} className="ui-button-secondary">取消</button>
-              {!loadError && <button onClick={exportData} className="ui-button-secondary">先导出当前数据</button>}
-              <button onClick={confirmImport} disabled={storageIssue?.status === 'conflict'} className="ui-button-danger disabled:opacity-50 disabled:cursor-not-allowed">确认覆盖并导入</button>
+              <button data-dialog-autofocus onClick={importUnverified ? reloadSavedData : cancelImport} disabled={importSaving} className="ui-button-secondary disabled:opacity-50">{importUnverified ? '重新加载' : '取消'}</button>
+              {!loadError && <button onClick={exportData} disabled={importSaving} className="ui-button-secondary disabled:opacity-50">{importUnverified ? '导出原页副本' : '先导出当前数据'}</button>}
+              <button onClick={confirmImport} disabled={importSaving || storageIssue?.status === 'conflict'} className="ui-button-danger disabled:opacity-50 disabled:cursor-not-allowed">{importSaving ? '正在核对…' : importUnverified ? '重新核对' : '确认覆盖并导入'}</button>
             </div>
           </div>
         </div>
@@ -2663,7 +2778,7 @@ function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatu
   const unknown = upcoming.items.filter(item => !item.date);
   const soon = [...months[0].items, ...upcoming.items].filter(i => i.date >= today
     && Date.parse(i.date) - Date.parse(today) <= i.reminderDays * 86400000);
-  const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && !validPlanAmount(Number(a.fixedAmount)));
+  const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && fixedExpenseAmount(a) == null);
   const largeAmounts = [upcoming.expense, upcoming.income].some(value => planMoney(value).length > 9);
   const hasPlans = accounts.some(a => isActive(a) && (a.plan || (a.type === 'expense' && a.isFixed)));
   const showDate = (date) => Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(-2)) + ' 日';
@@ -2760,7 +2875,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
       month: s.label, fullMonth: s.month,
       净资产: +(s.nw / 10000).toFixed(1), 负债: +(s.liab / 10000).toFixed(1),
       环比金额: s.netChange == null ? null : +(s.netChange / 10000).toFixed(1),
-      环比比例: s.netChange == null || s.nw - s.netChange === 0 ? null : s.netChange / (s.nw - s.netChange),
+      环比比例: s.netChange == null || s.nw - s.netChange <= 0 ? null : s.netChange / (s.nw - s.netChange),
       比较口径: previous ? (isAdjacent ? '较上月' : '较上次记录') : null,
     };
   });
@@ -2776,7 +2891,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
   const cashTotals = chartData.reduce((sum, s) => ({ income: sum.income + s.inc, expense: sum.expense + s.exp, saved: sum.saved + s.saved }), { income: 0, expense: 0, saved: 0 });
   const cashMonthCount = chartData.length || 1;
   const periodSavingsRate = cashTotals.income ? cashTotals.saved / cashTotals.income : null;
-  const growthTrend = chartData.map((s) => ({
+  const growthTrend = chartData.filter(s => s.netChange != null).map((s) => ({
     month: s.label, fullMonth: s.month,
     攒的: +(s.saved / 10000).toFixed(1), 非收支变化: +(s.nonCashChange / 10000).toFixed(1),
     结余金额: s.saved, 非收支变化金额: s.nonCashChange, drivers: s.drivers,
@@ -2889,8 +3004,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
   const missingGoalAccounts = Object.keys(linkedAccountUsage).filter((accountId) => !accountIds.has(accountId));
   const invalidGoalSourceLinks = goals.flatMap((goal) => (Array.isArray(goal.linkedAccountIds) ? goal.linkedAccountIds : []).filter((accountId) => {
     const account = accounts.find((item) => item.id === accountId);
-    if (!account || account.type !== 'asset') return false;
-    return (goal.goalType || 'standard') === 'emergency' ? getAssetCategory(account) !== 'cash' : getAssetCategory(account) === 'fixed';
+    return account && !isGoalSource(goal, account);
   }));
   const exportDate = lastExportAt ? new Date(lastExportAt) : null;
   const exportDaysAgo = exportDate && !Number.isNaN(exportDate.getTime()) ? Math.floor((Date.now() - exportDate.getTime()) / 86400000) : null;
@@ -3272,6 +3386,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
               <div><div className="text-xs text-slate-500">固定支出</div><div className="font-bold text-slate-700">{fmtWan(cashflow.fixedExp)}</div></div>
               <div><div className="text-xs text-slate-500">固定支出后余额</div><div className={`font-bold ${cashflow.disposable < 0 ? 'text-rose-600' : 'text-pine-600'}`}>{fmtWan(cashflow.disposable)}</div></div>
             </div>
+            {cashflow.invalidFixed > 0 && <p className="text-sm text-amber-700 mt-2">{cashflow.invalidFixed} 项固定金额待核对，未计入覆盖预估。</p>}
             <p className="text-sm text-slate-600 mt-2">这里仅覆盖下月每月固定项和按月计划的常规款。季付、一次性、额外还款见收付日历，未计入浮动开销。</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
@@ -3332,6 +3447,8 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
 
       <section aria-labelledby="growth-trend-title" className="bg-white rounded-xl p-4 border border-slate-200" style={{ containerType: 'inline-size', containerName: 'monthly-chart' }}>
         <h2 id="growth-trend-title" className="font-semibold mb-2">净资产增长来源（万元）</h2>
+        {growthTrend.length < chartData.length && <p className="text-sm text-slate-600">{chartData[0].month} 缺少期初余额，首月收支只计入收支统计，不计入增长拆解。</p>}
+        {growthTrend.length > 0 && <>
         <div role="region" aria-label="净资产增长来源图" tabIndex="0" className="overflow-x-auto">
           <div className="h-60" style={{ minWidth: `${monthlyChartMinWidth}px` }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -3354,6 +3471,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
         </div>
         <p data-chart-scroll-hint className="monthly-chart-scroll-hint hidden text-sm text-slate-600 mt-2">左右滑动图表，查看全部月份。</p>
         <p className="text-sm text-slate-600 mt-2 flex items-start gap-1"><Info className="w-4 h-4 shrink-0 mt-0.5" />“非收支变化”由净资产变化减去当月结余反推，可能包含投资涨跌、房产估值、负债调整、账户增删或余额修正。</p>
+        </>}
         {latest.netChange != null && (
           <div className="mt-3 pt-3 border-t border-slate-100">
             <div className="text-sm font-medium text-slate-700 mb-1">{latest.month} 变化解释</div>
@@ -3463,7 +3581,7 @@ function NetWorthTooltip({ active, payload, label }) {
     { label: '净资产', value: d.净资产 + '万', className: 'font-medium text-pine-600' },
     ...(payload.some(item => item.dataKey === '负债') ? [{ label: '总负债', value: d.负债 + '万', className: 'text-amber-700' }] : []),
     { label: d.比较口径 ? `${d.比较口径}变化` : '变化', value: d.环比金额 == null ? '—' : `${d.环比金额 >= 0 ? '+' : ''}${d.环比金额}万` },
-    { label: d.比较口径 ? `${d.比较口径}比例` : '变化比例', value: d.环比比例 == null ? '—' : pctSign(d.环比比例) },
+    ...(d.环比比例 == null ? [] : [{ label: d.比较口径 ? `${d.比较口径}比例` : '变化比例', value: pctSign(d.环比比例) }]),
   ]} />;
 }
 
@@ -3505,7 +3623,7 @@ function AssetStructureTooltip({ active, payload, label }) {
 }
 
 // ---------- 账户管理 ----------
-function Accounts({ today, onManage, onStart, accounts, setAccounts, setRecords, latest, records, monthStatus, monthMeta, setMonthMeta, goals }) {
+function Accounts({ today, onManage, onStart, accounts, setAccounts, setRecords, latest, records, monthStatus, monthMeta, setMonthMeta, goals, goalHistory }) {
   const [modal, setModal] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
@@ -3539,12 +3657,39 @@ function Accounts({ today, onManage, onStart, accounts, setAccounts, setRecords,
 
   const save = (acc) => {
     const previous = accounts.find((a) => a.id === acc.id);
-    const fixedAmount = Number(acc.fixedAmount) || 0;
+    const fixedAmount = Number(acc.fixedAmount);
+    if (acc.type === 'expense' && acc.isFixed && (!String(acc.fixedAmount ?? '').trim() || !Number.isFinite(fixedAmount))) return;
     const fixedDefaultChanged = acc.type === 'expense' && acc.isFixed
       && (previous?.type !== 'expense' || !previous.isFixed || (Number(previous.fixedAmount) || 0) !== fixedAmount);
+    const syncMonth = fixedDefaultChanged && latest?.month && monthStatus[latest.month] !== 'closed'
+      && (!monthMeta[latest.month]?.reopenedAt || Object.hasOwn(records[latest.month] || {}, acc.id));
+    if (syncMonth) {
+      const month = latest.month;
+      const meta = monthMeta[month] || {};
+      const hasDraft = Object.hasOwn(meta.pendingAmountDrafts || {}, acc.id);
+      if (hasDraft || hasRecordValue(records[month], acc.id)) {
+        const original = hasDraft ? meta.pendingAmountOriginals?.[acc.id] ?? records[month]?.[acc.id] : records[month][acc.id];
+        const originalText = original == null || original === '' ? '未填写' : `${original} 元`;
+        const draftText = hasDraft ? `，并清除草稿「${meta.pendingAmountDrafts[acc.id] || '空白'}」` : '';
+        if (!window.confirm(`确定将「${acc.name}」的每月默认金额改为 ${fixedAmount} 元吗？\n这会同时覆盖 ${month} 的实录（原值 ${originalText}）${draftText}。`)) return;
+      }
+    }
     setAccounts((prev) => previous ? prev.map((a) => (a.id === acc.id ? acc : a)) : [...prev, acc]);
-    if (fixedDefaultChanged && latest?.month && monthStatus[latest.month] !== 'closed'
-      && (!monthMeta[latest.month]?.reopenedAt || Object.prototype.hasOwnProperty.call(records[latest.month] || {}, acc.id))) {
+    if (previous?.type === 'asset' && acc.type === 'asset' && getAssetCategory(previous) !== getAssetCategory(acc)) {
+      // 只检查当时的目标和来源，保留原快照直到重新结账。
+      const affectedMonths = Object.keys(goalHistory).filter((month) =>
+        monthStatus[month] === 'closed' && recordAmount(records[month], acc.id) !== 0
+        && Object.values(goalHistory[month]).some((snapshot) => snapshot.linkedAccountIds?.includes(acc.id)
+          && isGoalSource(snapshot, previous) !== isGoalSource(snapshot, acc)));
+      if (affectedMonths.length) setMonthMeta((prev) => {
+        const next = { ...prev };
+        for (const month of affectedMonths) {
+          if (!prev[month]?.reviewRequired) next[month] = { ...prev[month], reviewRequired: true, reviewReason: '资产大类调整影响了目标资金来源' };
+        }
+        return next;
+      });
+    }
+    if (syncMonth) {
       setMonthMeta((prev) => ({ ...prev, [latest.month]: cleanAccountMeta({ [latest.month]: prev[latest.month] || {} }, acc.id, true)[latest.month] }));
       setRecords((prev) => ({
         ...prev,
@@ -3653,6 +3798,7 @@ function Accounts({ today, onManage, onStart, accounts, setAccounts, setRecords,
       )}
 
       {modal && <AccountModal planLinked={Boolean(modal.plan || (modal.id && accounts.some(a => a.plan?.debtId === modal.id)))} account={modal} onSave={save} onClose={() => setModal(null)}
+        goalLinked={Boolean(modal.id) && goals.some((goal) => goal.linkedAccountIds?.includes(modal.id))}
         historyMonthCount={modal.id ? Object.keys(records).filter((month) => Object.prototype.hasOwnProperty.call(records[month] || {}, modal.id)).length : 0} />}
       {confirm && (
         <ConfirmModal accounts={accounts} confirm={confirm} records={records} latest={latest} goals={goals}
@@ -3729,10 +3875,11 @@ function MiniStat({ label, value, c }) {
   );
 }
 
-function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount }) {
+function AccountModal({ planLinked, goalLinked, account, onSave, onClose, historyMonthCount }) {
   const [form, setForm] = useState({ ...account });
   const [pendingSave, setPendingSave] = useState(null);
   const [nameError, setNameError] = useState('');
+  const [fixedAmountError, setFixedAmountError] = useState('');
   const nameInputRef = useRef(null);
   const dialogRef = useDialogA11y(true, onClose);
   const historyDialogRef = useDialogA11y(Boolean(pendingSave), () => setPendingSave(null));
@@ -3741,6 +3888,11 @@ function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount 
     if (!form.name.trim()) {
       setNameError('请输入账户名称');
       requestAnimationFrame(() => nameInputRef.current?.focus());
+      return;
+    }
+    if (form.type === 'expense' && form.isFixed && (!String(form.fixedAmount ?? '').trim() || !Number.isFinite(Number(form.fixedAmount)))) {
+      setFixedAmountError('请输入有效的每月默认金额。没有支出时请填 0。');
+      document.getElementById('account-fixed-amount')?.focus();
       return;
     }
     const nextAccount = { ...form, id: form.id || `acc_${Date.now()}`, fixedAmount: Number(form.fixedAmount) || 0, active: form.active !== false };
@@ -3770,7 +3922,7 @@ function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount 
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" placeholder="如 工资 / 房贷（无需填写成员）" />
           </Field>
           <Field label="类型" htmlFor="account-type">
-            <select id="account-type" value={form.type} onChange={(e) => set('type', e.target.value)} disabled={Boolean(account.id) && (planLinked || historyMonthCount > 0)}
+            <select id="account-type" value={form.type} onChange={(e) => set('type', e.target.value)} disabled={Boolean(account.id) && (planLinked || goalLinked || historyMonthCount > 0)}
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500">
               <option value="asset">资产</option>
               <option value="liability">负债</option>
@@ -3781,6 +3933,7 @@ function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount 
           {Boolean(account.id) && historyMonthCount > 0 && (
             <p className="text-xs text-slate-400 -mt-2">该账户已有 {historyMonthCount} 个月的记录。为避免重新解释历史金额，账户类型不能修改。</p>
           )}
+          {goalLinked && !historyMonthCount && <p className="text-xs text-pine-700">该账户已关联家庭目标，类型已锁定。请先在家庭目标中解除关联。</p>}
           {form.type === 'asset' && (
             <div>
               <Field label="资产大类" htmlFor="account-category">
@@ -3803,8 +3956,9 @@ function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount 
                 这是固定支出（房贷/房租等每月固定）
               </label>
               {form.isFixed && (
-                <Field label="每月默认金额" htmlFor="account-fixed-amount">
-                  <input id="account-fixed-amount" type="number" value={form.fixedAmount} onChange={(e) => set('fixedAmount', e.target.value)}
+                <Field label="每月默认金额" htmlFor="account-fixed-amount" error={fixedAmountError}>
+                  <input id="account-fixed-amount" type="number" value={form.fixedAmount ?? ''} aria-invalid={fixedAmountError ? 'true' : undefined}
+                    aria-describedby={fixedAmountError ? 'account-fixed-amount-error' : undefined} onChange={(e) => { set('fixedAmount', e.target.value); setFixedAmountError(''); }}
                     className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
                 </Field>
               )}
@@ -3835,6 +3989,7 @@ function AccountModal({ planLinked, account, onSave, onClose, historyMonthCount 
               {memberChanged && <li>• 归属成员：{account.member} → {pendingSave.member}</li>}
               {categoryChanged && <li>• 资产大类：{CATS[getAssetCategory(account)]} → {CATS[getAssetCategory(pendingSave)]}</li>}
             </ul>
+            {categoryChanged && <p className="text-sm text-amber-800 mt-2">若调整会改变已结账月份的目标余额，相关月份将标为「需要复核」。请核对后重新结账以更新目标快照。</p>}
             <p className="text-xs text-slate-400 mt-2">仅调整归类不会修改各月金额；历史图表及相关汇总可能随归类变化。</p>
             </div>
             <div className="ui-dialog-footer">
@@ -3914,7 +4069,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [newMonth, setNewMonth] = useState(() => months.length ? nextMonth(months[months.length - 1]) : currentMonth);
-  const newMonthIsValid = /^\d{4}-\d{2}$/.test(newMonth);
+  const newMonthIsValid = validMonth(newMonth);
   const newMonthExists = newMonthIsValid && Boolean(records[newMonth]);
   const newMonthPreviousMonths = newMonthIsValid ? months.filter((m) => m < newMonth) : [];
   const newMonthPrevious = newMonthPreviousMonths[newMonthPreviousMonths.length - 1];
@@ -3957,7 +4112,9 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const previousSummary = series.find((s) => s.month === previousMonth);
   const isClosed = monthStatus[sel] === 'closed';
   const closingSaveState = storageIssue ? 'unsaved' : isDataPersisted ? 'saved' : 'saving';
-  const closingStatusLabel = !isClosed ? '录入中' : closingSaveState === 'saved' ? '已结账并保存' : closingSaveState === 'saving' ? '已结账 · 保存中' : '已结账 · 修改未保存';
+  const awaitingReadback = storageIssue?.status === 'unverified';
+  const closingStatusLabel = !isClosed ? '录入中' : closingSaveState === 'saved' ? '已结账并保存'
+    : closingSaveState === 'saving' ? '已结账 · 保存中' : awaitingReadback ? '已结账 · 保存待确认' : '已结账 · 修改未保存';
   const backfillAccounts = accounts.filter((account) => !Object.prototype.hasOwnProperty.call(rec, account.id));
   const currentActions = Array.isArray(monthMeta[sel]?.actions) ? monthMeta[sel].actions : [];
   const previousActions = Array.isArray(monthMeta[previousMonth]?.actions) ? monthMeta[previousMonth].actions : [];
@@ -3976,11 +4133,10 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     const pendingOriginals = meta.pendingAmountOriginals && typeof meta.pendingAmountOriginals === 'object' ? meta.pendingAmountOriginals : {};
     setAmountDrafts({ ...pendingDrafts });
     setAmountOriginals({ ...pendingOriginals });
-    setAmountErrors(Object.fromEntries(Object.entries(pendingDrafts).flatMap(([accountId, value]) => {
-      if (value === '') return [[accountId, '尚未保存：请输入金额']];
-      if (!isValidAmountText(String(value))) return [[accountId, '尚未保存：请输入有效数字']];
-      return [];
-    })));
+    setAmountErrors(Object.fromEntries(Object.entries(pendingDrafts).map(([accountId, value]) => [
+      accountId, value === '' ? '尚未保存：请输入金额' : !isValidAmountText(String(value))
+        ? '尚未保存：请输入有效数字' : '草稿待确认，请核对后按 Enter 或移出输入框',
+    ])));
   }, [sel]);
   const markInputReviewed = (account) => {
     if (!sel || isClosed || !account) return;
@@ -4099,12 +4255,9 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     const value = Number(rawValue);
     setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: value } }));
     markInputPending(account);
-    if (account?.type === 'expense' && account.isFixed && sel === months[months.length - 1]) {
-      setAccounts((prev) => prev.map((a) => a.id === account.id ? { ...a, fixedAmount: value } : a));
-    }
   };
   const finishAmountEdit = (account, rawValue) => {
-    if (!account || !Object.prototype.hasOwnProperty.call(amountDrafts, account.id)) return;
+    if (!sel || isClosed || !account || !Object.prototype.hasOwnProperty.call(amountDrafts, account.id)) return;
     if (isValidAmountText(rawValue)) {
       const value = Number(rawValue);
       setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: value } }));
@@ -4133,12 +4286,6 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     if (original === '' || original == null || !Number.isFinite(Number(original))) return;
     const value = Number(original);
     setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: value } }));
-    setAmountDrafts((prev) => {
-      if (!Object.prototype.hasOwnProperty.call(prev, account.id)) return prev;
-      const next = { ...prev };
-      delete next[account.id];
-      return next;
-    });
     setAmountErrors((prev) => {
       if (!prev[account.id]) return prev;
       const next = { ...prev };
@@ -4147,14 +4294,11 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     });
     clearAmountDraft(account.id);
     markInputReviewed(account);
-    if (account?.type === 'expense' && account.isFixed && sel === months[months.length - 1]) {
-      setAccounts((prev) => prev.map((a) => a.id === account.id ? { ...a, fixedAmount: value } : a));
-    }
   };
 
   const addMonth = () => {
     const nm = newMonth;
-    if (!/^\d{4}-\d{2}$/.test(nm)) return;
+    if (!validMonth(nm)) return;
     if (records[nm]) { chooseMonth(nm); return; }
     const previousMonths = months.filter((m) => m < nm);
     const last = previousMonths[previousMonths.length - 1];
@@ -4250,9 +4394,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     return { category, current, change: current - previous };
   });
   const hasPendingAmountDraft = (account) => Object.prototype.hasOwnProperty.call(currentMonthMeta.pendingAmountDrafts || {}, account.id);
-  const hasInvalidPendingDraft = (account) => hasPendingAmountDraft(account)
-    && !isValidAmountText(String(currentMonthMeta.pendingAmountDrafts[account.id] ?? ''));
-  const hasValidAmount = (account) => !amountErrors[account.id] && !hasInvalidPendingDraft(account)
+  const hasValidAmount = (account) => !amountErrors[account.id] && !hasPendingAmountDraft(account)
     && Object.prototype.hasOwnProperty.call(rec, account.id) && rec[account.id] !== '' && rec[account.id] != null
     && Number.isFinite(Number(rec[account.id]));
   const planRows = closingAccounts.flatMap(account => {
@@ -4269,13 +4411,11 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const usePlannedAmount = (account, amount) => {
     if (isClosed || !planRows.some(row => row.account.id === account.id && row.canUse)) return;
     setRecords(prev => ({ ...prev, [sel]: { ...prev[sel], [account.id]: amount } }));
-    setAmountDrafts(prev => ({ ...prev, [account.id]: String(amount) }));
-    setAmountOriginals(prev => ({ ...prev, [account.id]: amount }));
     setMonthMeta(prev => markLaterMonthsForReview(prev, sel, records, monthStatus));
     markInputReviewed(account);
   };
   const closeBlockers = closingAccounts.flatMap((account) => {
-    if (amountErrors[account.id] || hasInvalidPendingDraft(account)) return [{ id: account.id, member: account.member, name: account.name, message: `账户「${account.member} · ${account.name}」金额尚未保存` }];
+    if (amountErrors[account.id] || hasPendingAmountDraft(account)) return [{ id: account.id, member: account.member, name: account.name, message: `账户「${account.member} · ${account.name}」金额草稿尚未确认` }];
     if (!hasValidAmount(account)) {
       return [{ id: account.id, member: account.member, name: account.name, message: `${account.type === 'expense' && account.isFixed ? '固定支出' : '账户'}「${account.member} · ${account.name}」未填写` }];
     }
@@ -4301,6 +4441,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   }
 
   const closeMonth = () => {
+    if (!sel || isClosed || closeBlockers.length) return;
     setMonthMeta((prev) => {
       const next = { ...(prev[sel] || {}) };
       if (!preserveMonthAccounts && planRows.length) {
@@ -4335,6 +4476,9 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
       return { ...prev, [sel]: nextMeta };
     });
     setMonthStatus((prev) => ({ ...prev, [sel]: 'closed' }));
+    setAmountDrafts({});
+    setAmountOriginals({});
+    setAmountErrors({});
     setCloseCheckOpen(false);
   };
   const reopenMonth = () => {
@@ -4477,7 +4621,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
               <span className="ml-auto text-xs font-normal text-slate-500">建议月份 {nextAvailableMonth}</span>
             </div>
             <div className="flex items-center gap-2 mt-2">
-              <input aria-label="新建月份" aria-describedby="closing-month-hint" type="month" value={newMonth} onChange={(e) => setNewMonth(e.target.value)}
+              <input aria-label="新建月份" aria-describedby="closing-month-hint" type="month" max="9999-12" value={newMonth} onChange={(e) => setNewMonth(e.target.value)}
                 className="min-w-0 flex-1 border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white" />
               <button onClick={addMonth} disabled={!canChooseOrCreateMonth}
                 title={!canChooseOrCreateMonth && newMonthPrevious ? `请先完成 ${newMonthPrevious} 结账` : ''}
@@ -4544,8 +4688,12 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
               <div className="flex items-start gap-3">
                 <Lock className="w-5 h-5 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold">{closingSaveState === 'saved' ? '本月已结账并保存到本机' : closingSaveState === 'saving' ? '本月显示为已结账，正在保存本页修改' : '本月显示为已结账，本页当前修改尚未保存'}</p>
-                  <p className="text-xs mt-1">{closingSaveState === 'unsaved' ? storageIssue.status === 'conflict' ? '其他页面已更新数据。请先导出本页副本，再重新加载最新数据。' : '本页可能包含结账结果或其他未保存修改，请重试保存，或先导出副本。' : currentMonthMeta.reviewRequired ? '本月金额仍锁定，历史调整后的分析结果需要复核。' : '本月金额和结账结果已锁定；变化原因和行动复盘仍可补充，不会改变金额。'}</p>
+                  <p className="text-sm font-semibold">{closingSaveState === 'saved' ? '本月已结账并保存到本机'
+                    : closingSaveState === 'saving' ? '本月显示为已结账，正在保存本页修改'
+                    : awaitingReadback ? '本月显示为已结账，保存结果待确认' : '本月显示为已结账，本页当前修改尚未保存'}</p>
+                  <p className="text-xs mt-1">{awaitingReadback ? '本机可能已写入结账结果，重试时会先核对已保存的内容。'
+                    : closingSaveState === 'unsaved' ? storageIssue.status === 'conflict' ? '其他页面已更新数据。请先导出本页副本，再重新加载最新数据。' : '本页可能包含结账结果或其他未保存修改，请重试保存，或先导出副本。'
+                    : currentMonthMeta.reviewRequired ? '本月金额仍锁定，历史调整后的分析结果需要复核。' : '本月金额和结账结果已锁定；变化原因和行动复盘仍可补充，不会改变金额。'}</p>
                 </div>
                 <button onClick={() => setReopenCheckOpen(true)} className="text-sm px-3 py-2 bg-white border border-current rounded-lg whitespace-nowrap">重新编辑</button>
               </div>
@@ -4643,7 +4791,11 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                                   onChange={(e) => setAmountValue(a, e.target.value)} onBlur={(e) => finishAmountEdit(a, e.target.value)}
                                   disabled={isClosed}
                                   className={`ui-number w-full min-h-11 border rounded-lg px-3 py-2 text-base text-right focus:outline-none focus:ring-2 focus:ring-pine-200 focus:border-pine-400 disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-not-allowed ${amountError ? 'border-rose-400 bg-rose-50' : isPendingInput ? 'border-amber-300 bg-amber-50' : 'border-slate-300 bg-white'}`} />
-                                {amountError && <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2"><p id={errorId} role="alert" className="text-xs text-rose-600 text-right">{amountError}</p>{canRestoreAmount && <button type="button" onClick={() => restoreAmountValue(a)} className="shrink-0 text-xs text-pine-600 hover:underline">恢复原值</button>}</div>}
+                                {amountError && <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2">
+                                  <p id={errorId} role="alert" className="text-xs text-rose-600 text-right">{amountError}</p>
+                                  {canRestoreAmount && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => restoreAmountValue(a)}
+                                    className="shrink-0 text-xs text-pine-600 hover:underline">恢复原值</button>}
+                                </div>}
                               </div>
                             </div>
                           );
@@ -4849,7 +5001,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
             </div>
             {closeBlockers.length > 0 ? (
               <div className="mb-4">
-                <p className="text-sm font-medium text-rose-700 mb-2">以下项目尚未填写，补齐后才能结账：</p>
+                <p className="text-sm font-medium text-rose-700 mb-2">以下项目尚未填写或确认，处理后才能结账：</p>
                 <ul className="space-y-1 text-sm text-rose-700 bg-rose-50 rounded-lg p-3">
                   {closeBlockers.map((item) => <li key={item.id}>
                     <button type="button" onClick={() => locateClosingAccount(item.id)} className="w-full flex items-center justify-between gap-3 rounded-md px-1 py-1 text-left hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-200">
@@ -4903,7 +5055,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
 }
 
 // ---------- 家庭目标 ----------
-function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records, latest, series, monthMeta }) {
+function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series, monthMeta }) {
   const emptyDraft = { name: '', targetAmount: '', currentAmount: '', targetDate: '', priority: 'medium', goalType: 'standard', coverageMonthsTarget: '6', linkedAccountIds: [] };
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState(null);
@@ -4924,14 +5076,9 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
   const recentAvgExpense = recentExpenseMonths.length ? recentExpenseMonths.reduce((sum, item) => sum + item.exp, 0) / recentExpenseMonths.length : 0;
   const coverageMonthsTarget = Number(draft.coverageMonthsTarget) || 0;
   const suggestedEmergencyTarget = recentAvgExpense * coverageMonthsTarget;
-  const visibleAssetAccounts = assetAccounts.filter((account) => {
-    const checked = draft.linkedAccountIds.includes(account.id);
-    if (!isActive(account) && !checked) return false;
-    if (checked) return true;
-    if (draft.goalType === 'emergency') return getAssetCategory(account) === 'cash';
-    return getAssetCategory(account) !== 'fixed';
-  });
-  const missingSourceIds = draft.linkedAccountIds.filter((id) => !accounts.some((account) => account.id === id));
+  const visibleAssetAccounts = assetAccounts.filter((account) => draft.linkedAccountIds.includes(account.id)
+    || (isActive(account) && isGoalSource(draft, account)));
+  const unavailableSourceIds = draft.linkedAccountIds.filter((id) => !assetAccounts.some((account) => account.id === id));
   const sortedGoals = goals.slice().sort((a, b) => {
     const order = { high: 0, medium: 1, low: 2 };
     return (order[a.priority] ?? 1) - (order[b.priority] ?? 1) || String(a.targetDate || '').localeCompare(String(b.targetDate || ''));
@@ -4961,10 +5108,8 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
       const account = assetAccounts.find((item) => item.id === accountId);
       return account && !isActive(account) && !existingLinkedAccountIds.includes(accountId);
     });
-    const incompatibleSourceAccounts = linkedAccountIds.filter((accountId) => {
-      const category = getAssetCategory(assetAccounts.find((account) => account.id === accountId));
-      return draft.goalType === 'emergency' ? category !== 'cash' : category === 'fixed';
-    });
+    const incompatibleSourceAccounts = linkedAccountIds.filter((accountId) =>
+      !isGoalSource(draft, assetAccounts.find((account) => account.id === accountId)));
     const nextFieldErrors = {};
     if (!name) nextFieldErrors.name = '请输入目标名称';
     if (!draft.targetDate) nextFieldErrors.targetDate = '请选择目标日期';
@@ -4981,7 +5126,7 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
     }
     setFieldErrors({});
     if (incompatibleSourceAccounts.length > 0) {
-      setError(draft.goalType === 'emergency' ? '应急资金只能关联现金类资产，请取消投资或固定资产账户。' : '固定资产不能作为目标资金来源，请先取消对应账户。');
+      setError(draft.goalType === 'emergency' ? '应急资金只能关联现金类资产，请解除不符合条件的来源。' : '普通目标只能关联现金或投资资产，请解除不符合条件的来源。');
       return;
     }
     if (newlyLinkedInactiveAccounts.length > 0) {
@@ -5017,11 +5162,6 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
   const cancelEdit = () => { setDraft(emptyDraft); setEditingId(null); setError(''); setFieldErrors({}); setManualAmountNotice(false); setFormOpen(false); };
   const confirmDelete = () => {
     setGoals((prev) => prev.filter((goal) => goal.id !== deleteId));
-    setGoalHistory((prev) => Object.fromEntries(Object.entries(prev).map(([month, snapshots]) => {
-      const nextSnapshots = { ...(snapshots || {}) };
-      delete nextSnapshots[deleteId];
-      return [month, nextSnapshots];
-    })));
     if (editingId === deleteId) cancelEdit();
     setDeleteId(null);
   };
@@ -5089,13 +5229,13 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
           </label>
           <div className="sm:col-span-2">
             <div className="text-sm text-slate-600 mb-1">目标资金来源（可选）</div>
-            {visibleAssetAccounts.length === 0 ? <p className="text-xs text-slate-400">{missingSourceIds.length > 0 ? '暂无符合条件的资产账户，解除已删除的来源后可使用手动金额。' : '暂无符合条件的资产账户，继续使用手动金额。'}</p> : (
+            {visibleAssetAccounts.length === 0 ? <p className="text-xs text-slate-400">{unavailableSourceIds.length > 0 ? '暂无符合条件的资产账户，解除失效来源后可使用手动金额。' : '暂无符合条件的资产账户，继续使用手动金额。'}</p> : (
               <div className="grid sm:grid-cols-2 gap-1 rounded-xl border border-slate-200 p-1">
                 {visibleAssetAccounts.map((account) => {
                   const usedByOther = goals.some((goal) => goal.id !== editingId && Array.isArray(goal.linkedAccountIds) && goal.linkedAccountIds.includes(account.id));
                   const checked = draft.linkedAccountIds.includes(account.id);
                   const unavailable = usedByOther && !checked;
-                  const incompatible = draft.goalType === 'emergency' ? getAssetCategory(account) !== 'cash' : getAssetCategory(account) === 'fixed';
+                  const incompatible = !isGoalSource(draft, account);
                   return <label key={account.id} className={`flex min-h-11 items-start gap-3 py-1 text-sm ${unavailable ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
                     <input type="checkbox" checked={checked} disabled={unavailable} onChange={(e) => changeSource(account.id, e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-pine-600" />
                     <span className="min-w-0 flex-1 break-words">{account.member} · {account.name}{account.active === false ? '（已停用）' : ''}<span className={`block text-xs mt-0.5 ${incompatible ? 'text-rose-600' : 'text-slate-500'}`}>{CATS[getAssetCategory(account)]} · 最新余额 {fmtYuan(latestRec[account.id] || 0)}{usedByOther ? ' · 已归属其他目标' : ''}{incompatible ? draft.goalType === 'emergency' ? ' · 不符合应急资金来源' : ' · 固定资产不能作为目标来源' : ''}</span></span>
@@ -5103,12 +5243,15 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
                 })}
               </div>
             )}
-            {missingSourceIds.length > 0 && <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <p className="text-xs text-amber-800">以下资金来源已被删除，不再计入目标当前金额。解除关联后可更换账户；解除全部来源后可手动填写金额。</p>
-              {missingSourceIds.map((id) => <div key={id} className="flex items-center gap-3 text-sm">
-                <span className="min-w-0 flex-1 break-all text-amber-800">已删除的资金来源<span className="block text-xs text-amber-700">{id}</span></span>
-                <button type="button" onClick={() => changeSource(id, false)} aria-label={`解除已删除资金来源 ${id}`} className="shrink-0 min-h-10 px-2 text-xs text-amber-800 rounded-lg hover:bg-amber-100">解除关联</button>
-              </div>)}
+            {unavailableSourceIds.length > 0 && <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-xs text-amber-800">以下来源不计入目标当前金额。解除关联后可更换账户，解除全部来源后可手动填写金额。</p>
+              {unavailableSourceIds.map((id) => {
+                const account = accounts.find((item) => item.id === id);
+                return <div key={id} className="flex items-center gap-3 text-sm">
+                  <span className="min-w-0 flex-1 break-all text-amber-800">{account ? `${account.member} · ${account.name}（非资产账户）` : '已删除的资金来源'}<span className="block text-xs text-amber-700">{id}</span></span>
+                  <button type="button" onClick={() => changeSource(id, false)} aria-label={account ? `解除非资产资金来源 ${account.name}` : `解除已删除资金来源 ${id}`} className="shrink-0 min-h-10 px-2 text-xs text-amber-800 rounded-lg hover:bg-amber-100">解除关联</button>
+                </div>;
+              })}
             </div>}
             <p className="text-xs text-slate-400 mt-1">{draft.goalType === 'emergency' ? '应急资金只显示现金类资产，投资和固定资产不计入可随时使用的生活缓冲。' : '普通目标可使用现金或投资资产，固定资产不作为目标资金来源。'}关联后自动使用最新余额；一个账户默认只能归属一个目标。</p>
           </div>
@@ -5131,22 +5274,16 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
             const goalCoverageTarget = Number(goal.coverageMonthsTarget) || 6;
             const currentCoverageMonths = recentAvgExpense > 0 ? currentAmount / recentAvgExpense : null;
             const coverageShortfall = isEmergency && currentCoverageMonths != null && currentCoverageMonths < goalCoverageTarget;
-            const missingLinkedCount = linkedAccountIds.filter((id) => !accounts.some((account) => account.id === id)).length;
+            const invalidLinkedCount = linkedAccountIds.filter((id) => !isGoalSource(goal, accounts.find((account) => account.id === id))).length;
             const history = Object.keys(goalHistory).sort().map((month) => ({ month, ...(goalHistory[month]?.[goal.id] || {}) }))
               .filter((snapshot) => snapshot.currentAmount != null);
             const latestSnapshot = history[history.length - 1];
             const previousSnapshot = history[history.length - 2];
             const sourceChanged = previousSnapshot && latestSnapshot && JSON.stringify([...(previousSnapshot.linkedAccountIds || [])].sort()) !== JSON.stringify([...(latestSnapshot.linkedAccountIds || [])].sort());
             const planChanged = previousSnapshot && latestSnapshot && (previousSnapshot.targetDate !== latestSnapshot.targetDate || Number(previousSnapshot.targetAmount) !== Number(latestSnapshot.targetAmount));
-            let actualIncrease = null, plannedIncrease = null;
-            if (latestSnapshot && previousSnapshot) {
-              actualIncrease = Number(latestSnapshot.currentAmount) - Number(previousSnapshot.currentAmount);
-              const previousMonthIndex = monthIndexFromKey(previousSnapshot.month);
-              const latestMonthIndex = monthIndexFromKey(latestSnapshot.month);
-              const previousPlan = getGoalProgress(previousSnapshot, previousMonthIndex);
-              const intervalMonths = Math.max(1, latestMonthIndex - previousMonthIndex);
-              plannedIncrease = previousPlan.monthlyNeed == null ? null : previousPlan.monthlyNeed * intervalMonths;
-            }
+            const { actualIncrease, plannedIncrease, skippedDeadline } = compareGoalSnapshots(previousSnapshot, latestSnapshot);
+            const comparisonNote = sourceChanged ? '来源已变化' : planChanged ? '计划已变化'
+              : skippedDeadline ? '缺少到期月快照，无法判断是否按期完成' : null;
             return <div key={goal.id} className="panel">
               <div className="flex items-start gap-1">
                 <span className="goal-icon mr-2">{isEmergency ? <Shield width="21" /> : <Target width="21" />}</span>
@@ -5163,7 +5300,7 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
                 className="h-2 bg-slate-100 rounded-full overflow-hidden mt-2">
                 <div className="h-full bg-pine-600 rounded-full" style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%` }} />
               </div>
-              {missingLinkedCount > 0 && <p className="text-xs text-amber-700 mt-2">{missingLinkedCount} 个资金来源已删除，不计入当前金额。请编辑目标解除关联或更换账户。</p>}
+              {invalidLinkedCount > 0 && <p className="text-xs text-amber-700 mt-2">{invalidLinkedCount} 个资金来源失效，不计入当前金额。请编辑目标解除关联或更换账户。</p>}
               {isEmergency && <p className={`text-xs mt-2 ${coverageShortfall ? 'text-amber-700' : 'text-sky-600'}`}>当前可覆盖 {currentCoverageMonths == null ? '—' : currentCoverageMonths.toFixed(1)} 个月 · 家庭目标 {goalCoverageTarget} 个月{coverageShortfall ? ' · 保障月数不足' : ''}</p>}
               {coverageShortfall && gap === 0 && <div className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800"><p>金额目标已达成，但按近期支出计算的保障月数仍不足。可编辑目标，使用建议金额重新评估。</p><button onClick={() => editGoal(goal)} className="mt-1 min-h-10 text-amber-800 font-medium">复核保障金额</button></div>}
               <div className="goal-metrics grid grid-cols-2 gap-4 mt-4 text-left">
@@ -5179,7 +5316,7 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
                     <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-3 text-sm">
                       <div><dt className="text-xs text-slate-500">本期余额变化</dt><dd className={`ui-number mt-1 ${actualIncrease >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{wanSign(actualIncrease)}</dd></div>
                       <div><dt className="text-xs text-slate-500">本期计划增加</dt><dd className="ui-number mt-1 text-slate-700">{plannedIncrease == null ? '目标已到期' : fmtWan(plannedIncrease)}</dd></div>
-                      <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-slate-500">余额进度对比</dt><dd className={`mt-1 ${sourceChanged || planChanged ? 'text-slate-600' : plannedIncrease != null && actualIncrease >= plannedIncrease ? 'text-emerald-700' : 'text-rose-700'}`}>{sourceChanged ? '来源已变化' : planChanged ? '计划已变化' : plannedIncrease == null ? '需重设日期' : actualIncrease >= plannedIncrease ? '达到参考值' : `低于参考 ${fmtWan(plannedIncrease - actualIncrease)}`}</dd></div>
+                      <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-slate-500">余额进度对比</dt><dd className={`mt-1 ${comparisonNote ? 'text-slate-600' : plannedIncrease != null && actualIncrease >= plannedIncrease ? 'text-emerald-700' : 'text-rose-700'}`}>{comparisonNote || (plannedIncrease == null ? '需重设日期' : actualIncrease >= plannedIncrease ? '达到参考值' : `低于参考 ${fmtWan(plannedIncrease - actualIncrease)}`)}</dd></div>
                     </dl>
                     <p className="text-xs text-slate-400 mt-2">余额变化包含投资涨跌、估值和资金来源调整，不等于本期实际投入；对比仅作计划参考。</p>
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
@@ -5201,7 +5338,7 @@ function Goals({ goals, setGoals, goalHistory, setGoalHistory, accounts, records
           <div ref={deleteGoalDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-goal-title" tabIndex="-1" className="ui-dialog max-w-sm w-full">
             <div className="ui-dialog-body p-5">
               <div className="flex items-center gap-2 mb-2"><AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" /><h3 id="delete-goal-title" className="ui-section-title">删除家庭目标</h3></div>
-              <p className="text-sm text-slate-600">删除后无法恢复，但不会影响账户和月度数据。</p>
+              <p className="text-sm text-slate-600 break-words">确认删除「{goals.find((goal) => goal.id === deleteId)?.name}」吗？删除后无法撤销，目标将从列表中移除，今后新月份不再记录该目标。账户、月度记录和已有目标快照都会保留。</p>
             </div>
             <div className="ui-dialog-footer flex gap-2 px-5 py-4"><button data-dialog-autofocus onClick={() => setDeleteId(null)} className="ui-button-secondary flex-1 rounded-lg py-2 text-sm">取消</button><button onClick={confirmDelete} className="ui-button-danger flex-1 rounded-lg py-2 text-sm">确认删除</button></div>
           </div>

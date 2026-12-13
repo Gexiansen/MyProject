@@ -102,15 +102,26 @@ export function startAcceptanceServer() {
       const key=${JSON.stringify(key)};
       const storageKey=${JSON.stringify(storageKey)};
       const store=${caseName === 'shared' ? 'window.localStorage' : 'sessionStorage'};
-      let writeError=false;
+      let writeError=false, failNextRead=false;
       if(store.getItem(key)===null)store.setItem(key,${JSON.stringify(raw)});
       const showStored=()=>{document.documentElement.dataset.acceptanceStored=store.getItem(key)??'';};
       showStored();
       document.documentElement.dataset.acceptancePage='synthetic-only';
       document.documentElement.dataset.acceptanceCase=${JSON.stringify(caseName)};
       Object.defineProperty(window,'localStorage',{value:{
-        getItem:(name)=>name===storageKey?store.getItem(key):null,
-        setItem:(name,value)=>{if(name===storageKey){if(writeError)throw new Error('验收模拟：本机存储写入失败');store.setItem(key,value);showStored();}}
+        getItem:(name)=>{
+          if(name!==storageKey)return null;
+          if(failNextRead){failNextRead=false;throw new Error('验收模拟：写入后读回失败');}
+          return store.getItem(key);
+        },
+        setItem:(name,value)=>{
+          if(name!==storageKey)return;
+          if(writeError)throw new Error('验收模拟：本机存储写入失败');
+          store.setItem(key,value);showStored();
+          const state=document.documentElement.dataset;
+          state.acceptanceWrites=String(Number(state.acceptanceWrites||0)+1);
+          if(state.acceptanceReadback==='armed'){failNextRead=true;state.acceptanceReadback='off';}
+        }
       }});
       window.addEventListener('storage',(event)=>{if(event.key===key||event.key===null)showStored();});
       ${caseName === 'write-error' ? `document.addEventListener('DOMContentLoaded',()=>{
@@ -119,6 +130,9 @@ export function startAcceptanceServer() {
         const toggle=(value)=>{writeError=value;document.documentElement.dataset.acceptanceWriteError=value?'on':'off';enable.disabled=value;disable.disabled=!value;};
         enable.addEventListener('click',()=>toggle(true));
         disable.addEventListener('click',()=>toggle(false));
+        document.getElementById('acceptance-readback').addEventListener('click',()=>{
+          document.documentElement.dataset.acceptanceReadback='armed';
+        });
         toggle(false);
       });` : ''}
       const blobs=new Map();
@@ -135,7 +149,7 @@ export function startAcceptanceServer() {
         return click.call(this);
       };
     })();</script>`;
-    const failureControls = caseName === 'write-error' ? '<div style="display:flex;gap:12px;margin-top:12px"><button id="acceptance-enable-write-error" type="button">启用验收写入故障</button><button id="acceptance-disable-write-error" type="button">解除验收写入故障</button></div>' : '';
+    const failureControls = caseName === 'write-error' ? '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px"><button id="acceptance-enable-write-error" type="button">启用验收写入故障</button><button id="acceptance-disable-write-error" type="button">解除验收写入故障</button><button id="acceptance-readback" type="button">下次写入后读回失败</button></div>' : '';
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(html.replace('<head>', `<head>${setup}`).replace('</body>', `<aside style="padding:16px 16px calc(88px + env(safe-area-inset-bottom));font-size:12px">独立合成数据验收，不使用个人财务存储。${failureControls}<output id="acceptance-download" hidden></output></aside></body>`));
   });

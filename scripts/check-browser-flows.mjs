@@ -20,6 +20,11 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     return document.documentElement.dataset.acceptanceStored;
   });
   const data = async () => JSON.parse(await stored());
+  const savedData = async () => {
+    await observe();
+    await p.locator('.save-label .saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
+    return data();
+  };
   const unlock = async () => {
     await stored();
     const deadline = Date.now() + 60000;
@@ -161,6 +166,15 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.equal((await data()).goals[0].targetDate, '2031-04');
     assert.doesNotMatch(await observe(), /本机数据读取失败/);
 
+    await button('家庭目标').click(); await observe();
+    await button('删除 验收目标').click(); await observe();
+    assert.match(lastSnapshot, /已有目标快照都会保留/);
+    await button('确认删除').click();
+    const afterDeletion = await savedData();
+    assert.deepEqual(afterDeletion.goals, []);
+    assert.deepEqual(afterDeletion.goalHistory, exported.goalHistory, '删除目标保留两个月的原快照');
+    assert.deepEqual(afterDeletion.records, exported.records);
+
     await openMenu('账户管理'); await button('编辑 验收支出').click(); await observe();
     await p.getByRole('checkbox', { name: /这是固定支出/ }).check(); await observe();
     await p.getByLabel('每月默认金额').fill('1500'); await button('保存').click(); await observe();
@@ -169,14 +183,74 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     if (width === 390) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
     const expenseField = p.locator('[data-closing-account-id="expense"]');
     await expenseField.fill('-'); await expenseField.press('Tab'); await observe();
-    const beforeRename = await data();
+    const beforeRename = await savedData();
     assert.equal(beforeRename.monthMeta[secondMonth].pendingAmountDrafts.expense, '-');
     await openMenu('账户管理'); await button('编辑 验收支出').click(); await observe();
     await p.getByLabel('名称', { exact: true }).fill('验收房租'); await button('保存').click(); await observe();
-    const renamed = await data();
+    const renamed = await savedData();
     assert.equal(renamed.accounts.find(account => account.id === 'expense').name, '验收房租');
     assert.deepEqual(renamed.records, beforeRename.records, '仅更名不能覆盖实录金额');
     assert.deepEqual(renamed.monthMeta, beforeRename.monthMeta, '仅更名不能清除金额草稿或原值');
+    await button('编辑 验收房租').click(); await observe();
+    const fixedDefault = p.getByLabel('每月默认金额');
+    await fixedDefault.fill(''); await button('保存').click(); await observe();
+    assert.match(lastSnapshot, /请输入有效的每月默认金额/);
+    assert.equal(await fixedDefault.evaluate(input => input.getAttribute('aria-invalid')), 'true');
+    assert.deepEqual(await savedData(), renamed, '清空默认额不能把实录归零或丢弃草稿');
+    await button('取消').click(); await observe();
+
+    const checkExpense = async (actual, fixedAmount, draft, original) => {
+      const book = await savedData();
+      assert.equal(book.records[secondMonth].expense, actual);
+      assert.equal(book.accounts.find(account => account.id === 'expense').fixedAmount, fixedAmount);
+      assert.equal(book.monthMeta[secondMonth].pendingAmountDrafts?.expense, draft);
+      assert.equal(book.monthMeta[secondMonth].pendingAmountOriginals?.expense, original);
+      return book;
+    };
+    const resumeExpense = async () => {
+      await tab.reload(); await unlock(); await openMenu('月度结账');
+      assert.equal(await p.getByLabel('查看已有月份').evaluate(input => input.value), secondMonth);
+      if (width === 390) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
+    };
+    await openMenu('月度结账');
+    await button('恢复原值').click();
+    await checkExpense(2000, 1500);
+    // 每次退格均产生有效中间值，直到最后一次删空。失焦前不应修改未来默认额。
+    // 键盘直接聚焦时浏览器可能把光标放在首位，先移到末尾。
+    for (let i = 0; i < 4; i++) await expenseField.press('ArrowRight');
+    assert.equal(await expenseField.evaluate(input => input.selectionStart), 4);
+    for (const draft of ['200', '20', '2', '']) {
+      await expenseField.press('Backspace');
+      await checkExpense(draft === '' ? '' : Number(draft), 1500, draft, 2000);
+    }
+    await resumeExpense();
+    await checkExpense('', 1500, '', 2000);
+    await button('恢复原值').click();
+    await checkExpense(2000, 1500);
+    assert.equal(await expenseField.evaluate(input => input.value), '2000');
+
+    await expenseField.fill('1750');
+    await checkExpense(1750, 1500, '1750', 2000);
+    await resumeExpense();
+    assert.match(lastSnapshot, /草稿待确认/);
+    await button('结账检查').click(); await observe();
+    assert.match(lastSnapshot, /验收房租」金额草稿尚未确认/);
+    assert.equal(await button('确认结账').isEnabled(), false);
+    assert.equal((await checkExpense(1750, 1500, '1750', 2000)).monthStatus[secondMonth], 'draft');
+    await button('返回并定位').click(); await observe();
+    await expenseField.press('Enter');
+    await checkExpense(1750, 1750);
+    await closeMonth();
+    const reclosed = await checkExpense(1750, 1750);
+    assert.equal(reclosed.monthStatus[secondMonth], 'closed');
+    assert.deepEqual(reclosed.goals, []);
+    assert.deepEqual(reclosed.goalHistory, exported.goalHistory, '再次结账仍保留已删除目标的原计划和快照');
+    await reopen();
+    await expenseField.fill('-'); await expenseField.press('Tab');
+    await checkExpense(1750, 1750, '-', 1750);
+    await button('恢复原值').click();
+    await checkExpense(1750, 1750);
+    assert.equal(await expenseField.evaluate(input => input.value), '1750', '重开后的恢复以最近一次结账为准');
     await layout();
 
     const invalid = path.join(output, 'invalid.json');
@@ -295,7 +369,9 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.equal(errors.length, 0, JSON.stringify(errors));
     const screenshot = path.join(output, `finance-${width}.jpg`);
     await fs.writeFile(screenshot, await tab.screenshot({ fullPage: false }));
-    return { width, passed: ['录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新', '固定支出更名保留重开月金额和草稿', '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变'], screenshot };
+    return { width, passed: ['录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新',
+      '删除目标与重结保留快照', '固定支出更名保留重开月金额和草稿', '固定支出默认金额留空拒绝保存', '逐位删空、刷新与恢复不改默认金额', '有效草稿刷新阻断、确认结账与重开恢复',
+      '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变'], screenshot };
   } catch (error) {
     try { await observe(); } catch {}
     throw new Error(`${error.message}\n验收页面状态：\n${lastSnapshot}`, { cause: error });
@@ -495,6 +571,38 @@ export async function runAuditFlows(browser, { baseUrl, password, width }) {
     assert.match(await failure.observe(), /本月已结账并保存到本机/);
     await checkLayout(failure);
     passed.push('结账结果未持久化时不报成功、就近重试恢复');
+
+    const writeCount = () => failure.p.evaluate(() => Number(document.documentElement.dataset.acceptanceWrites || 0));
+    await failure.click('重新编辑'); await failure.click('确认重新编辑');
+    await failure.p.locator('.save-label .saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
+    const beforeClose = await writeCount();
+    await failure.click('下次写入后读回失败');
+    await failure.click('完成本月结账'); await failure.click(/^(确认结账|确认以上数值并结账)$/);
+    assert.match(await failure.observe(), /本月显示为已结账，保存结果待确认/);
+    assert.doesNotMatch(lastSnapshot, /本月已结账并保存到本机|本页当前修改尚未保存/);
+    assert.equal((await failure.data()).monthStatus[failureMonth], 'closed');
+    await failure.click('重试保存结账结果');
+    assert.match(await failure.observe(), /本月已结账并保存到本机/);
+    assert.equal(await writeCount(), beforeClose + 1, '读回失败后核对已有结账结果，不重复写入');
+    passed.push('结账读回失败区分待确认与写入失败，重试核对已存版本');
+
+    const beforeReadback = await writeCount();
+    await failure.click('下次写入后读回失败');
+    const retryChooser = failure.p.waitForEvent('filechooser', { timeoutMs: 10000 });
+    await failure.menu('导入数据');
+    await (await retryChooser).setFiles(backup); await failure.observe();
+    await failure.click('确认覆盖并导入');
+    assert.match(await failure.observe(), /备份可能已写入本机/);
+    assert.equal(await writeCount(), beforeReadback + 1);
+    assert.equal(await failure.button('关闭导入确认').isEnabled(), false);
+    await failure.button('重新核对').press('Escape');
+    assert.ok(await failure.button('导出原页副本').isVisible(), '读回前不能误取消导入');
+    await checkLayout(failure);
+    await failure.click('重新核对');
+    assert.match(await failure.observe(), /导入完成/);
+    assert.equal(await writeCount(), beforeReadback + 1, '只核对写入结果，不重复覆盖');
+    assert.deepEqual((await failure.data()).records, JSON.parse(await fs.readFile(backup, 'utf8')).records);
+    passed.push('导入写后读回故障、保留原页与仅核对不重复写入');
 
     const first = await session('shared');
     const second = await session('shared');
