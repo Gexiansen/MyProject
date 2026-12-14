@@ -412,6 +412,67 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.deepEqual(await planTotals('.pc-overview'), ['¥3,000', '¥12,000', '¥9,000']);
     await button('关闭收付日历').click(); await observe();
     await layout();
+
+    // 按全月计划核对缺口和恢复日期，运行当天已过去的扣款仍然参与计算。
+    const previousMonth = new Date(Date.UTC(yearNum, monthNum - 2, 1)).toISOString().slice(0, 7);
+    const rentDay = Math.min(30, new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate());
+    const fundAccounts = [
+      ...billBook.accounts.map(a => {
+        if (a.id === 'expense') return { ...a, name: '验收还款', plan: { ...regular('20', 30000), debtId: 'debt' } };
+        if (a.id === 'income') return { ...a, name: '验收工资', plan: regular('15', 20000) };
+        return a;
+      }),
+      { id: 'rent', name: '验收收租', member: '共同', type: 'income', active: true, plan: regular(rentDay, 20000) },
+    ];
+    const loadFunding = async (name, previous) => {
+      const file = path.join(output, name);
+      const book = { accounts: fundAccounts, records: { [previousMonth]: previous }, monthStatus: { [previousMonth]: 'closed' }, goals: [] };
+      await fs.writeFile(file, JSON.stringify(book));
+      await upload(file); await button('确认覆盖并导入').click();
+      const saved = await savedData();
+      assert.deepEqual(saved.records, book.records);
+      assert.deepEqual(saved.monthStatus, book.monthStatus);
+      return stored();
+    };
+    const fundText = selector => p.locator(selector).evaluate(el => el.innerText.replace(/\s+/g, ' '));
+    const fundInput = p.getByLabel('本月初可用现金（元）');
+    const trial = async amount => { await fundInput.fill(amount); await observe(); };
+    const beforeFunding = await loadFunding('fund-zero.json', { cash: 0, debt: 100000 });
+    assert.deepEqual(await planTotals('.plan-row'), ['¥30,000', '¥40,000', '¥10,000']);
+    assert.match(await fundText('.plan-row'), /计划净流入/);
+    assert.match(await fundText('.fund-entry'), /¥10,000/);
+    await button('查看资金安排').click(); await observe();
+    assert.equal(await p.locator('.fund-chart').count(), 1, '上月现金余额 0 是可用的期初值');
+    assert.match(await fundText('.fund-steps'), /20 日.*¥10,000/);
+    assert.match(await fundText('.fund-dialog'), new RegExp(`${rentDay} 日.*恢复.*${rentDay - 20} 天`));
+    await layout();
+    await trial('12.345');
+    assert.equal(await p.locator('.fund-chart').count(), 0, '非法期初不能沿用旧试算曲线');
+    await trial('6000');
+    assert.equal(await p.locator('.fund-chart').count(), 1);
+    assert.match(await fundText('.fund-steps'), /20 日.*¥4,000/);
+    await trial('');
+    assert.match(await fundText('.fund-steps'), /20 日.*¥10,000/, '清空试算后回到上月结账余额');
+    await trial('10000');
+    assert.match(await fundText('.fund-dialog'), /可覆盖/);
+    await button('关闭资金安排').click(); await observe();
+    await button('查看资金安排').click(); await observe();
+    assert.equal(await fundInput.evaluate(input => input.value), '', '关闭再打开不保留手填金额');
+    assert.match(await fundText('.fund-steps'), /20 日.*¥10,000/);
+    await button('关闭资金安排').click(); await observe();
+    assert.equal(await stored(), beforeFunding, '备款试算不写入账本');
+
+    const beforeManual = await loadFunding('fund-no-cash.json', { debt: 100000 });
+    await button('查看资金安排').click(); await observe();
+    assert.equal(await p.locator('.fund-chart').count(), 0, '上月现金缺失时不能以零值绘制曲线');
+    await trial('6000');
+    assert.equal(await p.locator('.fund-chart').count(), 1);
+    assert.match(await fundText('.fund-steps'), /20 日.*¥4,000/);
+    await trial('');
+    assert.equal(await p.locator('.fund-chart').count(), 0);
+    await layout();
+    await button('关闭资金安排').click(); await observe();
+    assert.equal(await stored(), beforeManual, '手填期初不补写上月现金');
     const errors = await tab.dev.logs({ levels: ['error'], limit: 100 });
     assert.equal(errors.length, 0, JSON.stringify(errors));
     const screenshot = path.join(output, `finance-${width}.jpg`);
@@ -419,7 +480,8 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     return { width, passed: ['录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新',
       '删除目标与重结保留快照', '固定支出更名保留重开月金额和草稿', '固定支出默认金额留空拒绝保存', '逐位删空、刷新与恢复不改默认金额', '有效草稿刷新阻断、确认结账与重开恢复',
       '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变',
-      '本月空态与下月隔离', '本月工资与还款、单期调额和次月恢复'], screenshot };
+      '本月空态与下月隔离', '本月工资与还款、单期调额和次月恢复', '本月正结余下的缺口、恢复日与天数',
+      '期初试算、清空与关闭不写账本', '上月现金缺失时手动试算'], screenshot };
   } catch (error) {
     try { await observe(); } catch {}
     throw new Error(`${error.message}\n验收页面状态：\n${lastSnapshot}`, { cause: error });
