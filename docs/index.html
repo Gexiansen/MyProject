@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-version" content="1.0.1">
+<meta name="app-version" content="1.0.2">
 <title>家庭财务</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
@@ -439,7 +439,7 @@
     .pc-bars { grid-template-columns: repeat(4,minmax(0,1fr)); }
     .plan-calendar .range-switch { grid-template-columns: 1fr 1fr; }
   }
-  /* 本月资金安排 */
+  /* 资金安排 */
   .fund-entry, .fund-summary { --fund-bg:#edf7f1; --fund-fg:#116451; background:var(--fund-bg); color:var(--fund-fg); border-radius:13px; padding:13px 15px; }
   .fund-warn { --fund-bg:#fff5e3; --fund-fg:#8d490d; }
   .fund-urgent { --fund-bg:#fff0ed; --fund-fg:#ad352d; }
@@ -452,7 +452,7 @@
   .fund-entry small, .fund-summary p, .fund-caption { display:block; font-size:13px; margin-top:4px; line-height:1.55; }
   .fund-entry > strong { display:flex; align-items:center; gap:4px; font-size:13px; font-weight:600; }
   .fund-dialog { max-width:680px; overflow-wrap:anywhere; }
-  .fund-summary strong { font-size:19px; line-height:1.35; }
+  .fund-summary strong { font-size:24px; line-height:1.35; font-variant-numeric:tabular-nums; }
   .fund-dialog h4 { font-size:15px; font-weight:650; }
   .fund-caption { color:#536b62; }
   .fund-source, .fund-stats, .fund-line, .fund-steps li { display:flex; gap:10px; align-items:center; justify-content:space-between; }
@@ -482,16 +482,50 @@
   .fund-steps li strong { color:#944e11; text-align:right; }
   .fund-steps li span { flex-shrink:0; }
   .fund-dialog .cf-link { margin:12px auto 0; }
+  .fund-dialog .range-switch button { flex:1; padding-inline:2px; font-size:14px; }
+  .fund-dialog .pc-heading .fund-caption { margin:0; color:var(--ui-muted); }
+  .fund-period { color:#536b62; font-size:13px; }
+  .fund-period button, .fund-create { color:var(--ui-accent); font-weight:600; }
+  .fund-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .fund-fields label { min-width:0; font-size:13px; font-weight:550; }
+  .fund-fields input, .fund-fields select { display:block; min-width:0; max-width:100%; width:100%; margin-top:5px; background:white; color:var(--ui-ink); padding:7px; border:1px solid #cddcd5; border-radius:9px; font-size:15px; font-weight:400; }
+  .fund-fields input[aria-invalid=true] { border-color:#c63d37; }
+  .fund-list { scroll-margin-block:14px; outline:none; }
+  .fund-create { display:flex; align-items:center; gap:5px; }
+  .fund-list > .fund-caption { margin:0 0 10px; }
+  .fund-result { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; padding:8px 12px; width:100%; margin-bottom:8px; border-radius:10px; background:#edf6f1; color:var(--ui-accent); }
+  .fund-result span { font-size:13px; }
+  .fund-list li, .fund-list li label { display:flex; gap:10px; align-items:center; min-width:0; }
+  .fund-list li { border-top:1px solid var(--ui-line); }
+  .fund-list li label { cursor:pointer; padding:10px 0; min-height:48px; flex:1; }
+  .fund-list li span { flex:1; min-width:0; }
+  .fund-list li button { display:grid; place-items:center; min-width:44px; color:#b5392e; border-radius:9px; }
+  .fund-list li button:hover { background:#fff0ed; }
+  .fund-list li input { width:20px; height:20px; flex-shrink:0; }
+  .fund-list li small { display:block; color:var(--ui-muted); font-size:13px; }
+  .fund-list li strong { text-align:right; max-width:44%; }
+  .fund-income { color:var(--ui-accent); }
+  .fund-list .is-done :is(b,strong) { text-decoration:line-through; color:var(--ui-muted); }
+  .fund-add { margin:12px 0; padding:14px; background:#f3f7f5; border-radius:13px; }
+  .fund-foot { margin-top:16px; padding-top:12px; border-top:1px solid var(--ui-line); font-size:13px; text-align:center; color:var(--ui-muted); }
   @media(max-width: 660px) {
     .finance-app .fund-dialog .ui-dialog-body { padding:14px; }
     .fund-entry { padding:12px; gap:6px; flex-wrap:wrap; }
     .fund-entry > span { flex-basis:100%; }
     .fund-entry > svg { display:none; }
     .fund-summary { padding:12px; }
-    .fund-summary strong { font-size:17px; }
+    .fund-summary strong { font-size:21px; }
     .fund-source { display:block; }
     .fund-source input { margin-top:6px; width:100%; }
     .fund-stats dd { font-size:15px; }
+    .fund-list li { gap:3px; }
+    .fund-fields input[type=date] { padding-inline:3px; }
+  }
+  @media(max-width: 380px) {
+    .fund-fields { grid-template-columns:1fr; }
+    .fund-period { gap:0 6px; }
+    .fund-period > span { margin-top:10px; }
+    .fund-list li label { gap:6px; }
   }
   /* 现金流预测 */
   .cf-entry, .cf-entry > span, .cf-between, .cf-end, .cf-link { display: flex; align-items: center; gap: 10px; }
@@ -1183,13 +1217,15 @@ function planItems(account, month) {
   return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// 日历与试算统一按同日先付后收排序，未定日期的项目放在末尾。
+const comparePlanItems = (a, b) => (a.date || '9999-12-32').localeCompare(b.date || '9999-12-32') || a.type.localeCompare(b.type);
+
 function planMonth(accounts, month) {
   const byId = new Map(accounts.map(a => [a.id, a]));
   const items = accounts.filter(isActive).flatMap(account => planItems(account, month).map(item => ({
     ...item, debtName: byId.get(account.plan?.debtId)?.name || '', reminderDays: account.plan?.reminderDays || 0,
   })));
-  // 同日先付后收，避免把当天尚未到账的钱算作可用。没有日期时只给月度合计。
-  items.sort((a, b) => (a.date || '9999-12-32').localeCompare(b.date || '9999-12-32') || a.type.localeCompare(b.type));
+  items.sort(comparePlanItems);
   let balance = 0, peak = 0, peakDate = '';
   for (const item of items) {
     balance += (item.type === 'expense' ? 1 : -1) * planCents(item.amount);
@@ -1254,23 +1290,47 @@ function cashBasis(accounts, records, status, meta, currentPlan) {
   return { amount: amount / 100, bridge: true, note: opening.note + '，加本月全部计划收入、减本月全部计划支出，不叠加草稿' };
 }
 
-// 沿用 planMonth 的同日先付后收顺序。每次跌破此前最低值只补新增差额，曲线不计入这些假设补款。
-function monthlyFunding(plan, opening) {
-  if (!Number.isFinite(opening) || plan.peak === null) return null;
+// 用完整月份内的原始序号区分同日同额的多笔收付，切换区间不改变勾选对应的计划。
+function fundingSchedule(months, start, end, temporary = [], done = new Set()) {
+  const rows = [];
+  for (const { month, items } of months) {
+    if (month < start.slice(0, 7) || month > end.slice(0, 7)) continue;
+    items.forEach((item, index) => {
+      if (item.date && (item.date < start || item.date > end)) return;
+      const key = 'plan-' + month + '-' + index;
+      rows.push({ ...item, month, key, done: done.has(key) });
+    });
+  }
+  for (const item of temporary) {
+    if (item.date < start || item.date > end) continue;
+    rows.push({ ...item, month: item.date.slice(0, 7), done: done.has(item.key) });
+  }
+  rows.sort(comparePlanItems);
+  const items = rows.filter(row => !row.done && row.date);
+  const undated = rows.filter(row => !row.done && !row.date);
+  return { rows, items, undated };
+}
+
+// 只使用区间内待发生的收付和手填现金。每次跌破此前最低值只补新增差额，曲线不计入这些假设补款。
+function fundingProjection(start, items, opening = 0) {
+  if (!validPlanDate(start) || !Number.isFinite(opening) || planCents(opening) / 100 !== opening) return null;
   const events = [], steps = [], gaps = [];
   let balance = 0, low = Infinity, lowDate = '', gap = null;
+  const safeCents = cents => Number.isSafeInteger(cents) && planCents(cents / 100) === cents;
   const record = (date, change, item) => {
     const before = balance;
     balance += change;
-    if (!Number.isSafeInteger(change) || !Number.isSafeInteger(balance)) return false;
+    if (!safeCents(balance)) return false;
     const event = { date, item, before: before / 100, balance: balance / 100 };
     events.push(event);
     if (balance < low) {
       if (balance < 0) {
         const addition = Math.min(0, low) - balance;
         const last = steps[steps.length - 1];
-        if (last?.date === date) last.amount = (planCents(last.amount) + addition) / 100;
-        else steps.push({ date, amount: addition / 100 });
+        const total = last?.date === date ? planCents(last.amount) + addition : addition;
+        if (!safeCents(total)) return false;
+        if (last?.date === date) last.amount = total / 100;
+        else steps.push({ date, amount: total / 100 });
       }
       low = balance;
       lowDate = date;
@@ -1286,9 +1346,11 @@ function monthlyFunding(plan, opening) {
     }
     return true;
   };
-  if (!record(plan.month + '-01', planCents(opening), null)) return null;
-  for (const item of plan.items) {
-    if (!item.date || !record(item.date, planCents(item.amount) * (item.type === 'income' ? 1 : -1), item)) return null;
+  if (!record(start, planCents(opening), null)) return null;
+  for (const item of items) {
+    if (!validPlanDate(item.date) || item.date < events[events.length - 1].date
+      || !validPlanAmount(item.amount) || !['income', 'expense'].includes(item.type)) return null;
+    if (!record(item.date, planCents(item.amount) * (item.type === 'income' ? 1 : -1), item)) return null;
   }
   return { safe: true, events, steps, gaps, low: low / 100, lowDate, needed: Math.max(0, -low) / 100, end: balance / 100 };
 }
@@ -2435,86 +2497,76 @@ const cashDay = key => cashMonth(key) + (key.length === 10 ? ' ' + Number(key.sl
 const cashValue = value => (value < 0 ? '-' : '') + planMoney(Math.abs(value));
 const cashPeriod = months => months[0].month + ' 至 ' + months[months.length - 1].month;
 
-const fundDay = date => Number(date.slice(-2)) + ' 日';
+// 资金安排只接受排期和本次试算的调整，日期按日历日计算，避免夏令时影响跨日。
+const fundDateAt = (start, offset) => new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10);
+const fundMonthEnd = month => fundDateAt(nextMonth(month) + '-01', -1);
+const fundDay = date => Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(-2)) + ' 日';
+const fundShortDay = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(-2));
 function fundRecovery(gap) {
-  if (!gap.recovery) return '按已登记计划，月底前余额仍未恢复。';
+  if (!gap.recovery) return '按当前排期，区间结束时仍有缺口。';
   return fundDay(gap.recovery) + '「' + gap.restoredBy.name + '」到账后预计恢复，'
     + (gap.days ? '需周转 ' + gap.days + ' 天。' : '当天即可补回。');
 }
 
-function fundingAdvice(plan, result, opening, today, invalidFixed) {
-  const pending = (title, detail) => ({ tone: 'muted', title, detail });
-  if (invalidFixed) return pending('固定金额待核对', '有 ' + invalidFixed + ' 项固定金额未计入，请核对后再查看备款安排。');
-  if (plan.peak === null) return pending('收付日期待补充', '部分固定支出只有金额，补齐日期后才能判断哪天需要备款。');
-  if (opening === null) return pending('月初可用现金待确认', plan.peak > 0
-    ? '按计划，' + fundDay(plan.peakDate) + '累计净流出最高，达 ' + planMoney(plan.peak) + '。填入月初现金后可查看差额。'
-    : '请填入本月初可用金额，查看逐日余额。');
-  if (!result) return pending('金额超出计算范围', '请检查月初现金和本月计划金额。');
-  const { gaps, steps, low, lowDate, needed } = result;
-  if (!gaps.length) return {
-    tone: 'ok', title: '可覆盖本月已知收付',
-    detail: '按月初可用现金 ' + cashValue(opening) + ' 估算，' + fundDay(lowDate) + ' 余额最低，为 ' + cashValue(low) + '。',
-  };
-  const gap = gaps.find(g => !g.recovery || g.recovery >= today);
-  if (!gap) return pending('本月计划中的缺口时段已过', '最大缺口 ' + planMoney(needed) + '，请核对实际收付款。');
-  const underway = gap.start < today;
-  const step = steps.find(s => s.date >= today && (underway ? !gap.recovery || s.date <= gap.recovery : s.date === gap.start));
-  const date = step?.date || gap.start;
-  const days = (Date.parse(date) - Date.parse(today)) / 86400000;
-  const when = days === 0 ? '今天' : days === 1 ? '明天（' + fundDay(date) + '）' : fundDay(date);
-  const title = step ? when + (days > 1 ? '前' : '') + (step === steps[0] ? '需备 ' : '再备 ') + planMoney(step.amount)
-    : when + '预计再次出现缺口';
-  if (underway) {
-    const previous = result.events.filter(e => e.date < today).pop();
-    const shortfall = planMoney(-previous.balance);
-    return {
-      tone: 'urgent', title: step ? title : '今天收付前预计仍差 ' + shortfall,
-      detail: (step ? '若此前未备款，今天收付前预计仍差 ' + shortfall + '。' : '请核对实际余额。') + fundRecovery(gap),
-    };
-  }
-  const { item, before, balance } = gap.first;
-  const detail = item
-    ? '「' + item.name + '」需付 ' + planMoney(item.amount) + '，扣款前预计可用 ' + cashValue(before) + '。'
-    : '月初余额为 ' + cashValue(balance) + '。';
-  return { tone: days <= 1 ? 'urgent' : 'warn', title, detail: detail + fundRecovery(gap) };
+function fundingEstimate(months, start, end, invalidFixed, temporary, done) {
+  const { rows, items, undated } = fundingSchedule(months, start, end, temporary, done);
+  const plan = invalidFixed || undated.length ? null : fundingProjection(start, items);
+  const issue = invalidFixed ? invalidFixed + ' 项固定金额无效，请在账户管理核对后再试算。'
+    : undated.length ? undated.length + ' 笔固定支出待补日期。已支付的可勾选完成，其余请先在收付日历补齐日期。'
+    : !plan ? '金额超出计算范围，请检查收付金额。' : '';
+  return { rows, items, plan, issue };
 }
 
-function FundingChart({ plan, result }) {
-  const { events, low, lowDate, end } = result;
+function fundingAdvice(estimate, today) {
+  const { items, plan, issue } = estimate;
+  if (issue) return { tone: 'muted', title: '备款需求待核对', detail: issue };
+  if (!items.length) return { tone: 'muted', title: '本月剩余时间暂无排期', detail: '可临时添加收付，或试算未来 30 天。' };
+  const detail = '今天起至月底共 ' + items.length + ' 笔收付，未扣除当前可用现金。';
+  const first = plan.steps[0];
+  if (!first) return { tone: 'ok', title: '按计划无需额外备款', detail };
+  const when = first.date === today ? '今天' : first.date === fundDateAt(today, 1) ? '明天' : Number(first.date.slice(-2)) + ' 日前';
+  return { tone: first.date <= fundDateAt(today, 1) ? 'urgent' : 'warn',
+    title: when + '需备 ' + planMoney(first.amount) + (plan.steps.length > 1 ? '，后续还需追加' : ''), detail };
+}
+
+function FundingChart({ start, end, result, hasCash }) {
+  const { events, low, lowDate } = result;
   const [picked, setPicked] = useState(null);
   const id = React.useId();
-  const [year, month] = plan.month.split('-').map(Number);
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const day = picked ?? Number(lowDate.slice(-2));
-  const onDay = event => Number(event.date.slice(-2));
-  const x = n => (n - 1) * 300 / (last - 1);
+  const offset = date => (Date.parse(date) - Date.parse(start)) / 86400000;
+  const last = offset(end);
+  const day = picked ?? offset(lowDate);
+  const date = fundDateAt(start, day);
+  const x = n => last ? n * 300 / last : 150;
   const bottom = Math.min(0, low);
   const top = events.reduce((max, e) => Math.max(max, e.balance), 0);
   const y = amount => 9 + (top - amount) * 114 / (top - bottom || 1);
   const zero = y(0);
-  // 在收付日垂直跳变，不把一笔扣款平摊到前几天。同日扣款后又到账也标出最低点。
-  const line = events.map((e, i) => (i ? 'H' + x(onDay(e)) + 'V' : 'M0 ') + y(e.balance)).join('') + 'H300';
-  const selected = events.filter(e => onDay(e) === day && e.item);
-  const closing = events.filter(e => onDay(e) <= day).pop().balance;
-  // 优先标出缺口、最低值与恢复日期，窄屏相邻标签至少间隔四天。
+  // 同日的每笔收付都保留，日末转正也能看见日内最低值。
+  const line = events.map((e, i) => (i ? 'H' + x(offset(e.date)) + 'V' : 'M0 ') + y(e.balance)).join('') + 'H300';
+  const selected = events.filter(e => e.date === date && e.item);
+  const closing = events.filter(e => e.date <= date).pop().balance;
+  const metric = hasCash ? '余额' : '累计净额';
   const ticks = [];
-  for (const n of [Number(lowDate.slice(-2)), ...result.gaps.flatMap(g => [g.start, g.recovery].filter(Boolean).map(d => Number(d.slice(-2)))),
-    1, last, 5, 10, 15, 20, 25]) {
-    if (ticks.every(t => Math.abs(n - t) >= 4)) ticks.push(n);
+  for (const n of [0, last, offset(lowDate), ...result.gaps.map(g => g.recovery).filter(Boolean).map(offset),
+    ...[1, 2, 3].map(i => Math.round(i * last / 4))]) {
+    if (ticks.every(t => Math.abs(n - t) >= Math.max(1, last / 5))) ticks.push(n);
   }
   return <section className="fund-chart fund-section">
-    <div className="fund-line"><h4>本月预计余额</h4><span className="fund-caption">拖动或按方向键查看</span></div>
+    <div className="fund-line"><h4>{hasCash ? '预计可用余额' : '计划收支走势'}</h4>
+      {last > 0 && <span className="fund-caption">拖动或按方向键查看</span>}
+    </div>
     <dl className="fund-stats">
-      <div><dt>月初可用</dt><dd>{cashValue(events[0].balance)}</dd></div>
-      <div><dt>{fundDay(lowDate)}最低</dt><dd className={low < 0 ? 'fund-negative' : ''}>{cashValue(low)}</dd></div>
-      <div><dt>月末余额</dt><dd className={end < 0 ? 'fund-negative' : ''}>{cashValue(end)}</dd></div>
+      <div><dt>{hasCash ? '可用起点' : '试算起点'}</dt><dd>{cashValue(events[0].balance)}</dd></div>
+      <div><dt>{fundShortDay(lowDate)} 最低</dt><dd className={low < 0 ? 'fund-negative' : ''}>{cashValue(low)}</dd></div>
+      <div><dt>期末{metric}</dt><dd className={result.end < 0 ? 'fund-negative' : ''}>{cashValue(result.end)}</dd></div>
     </dl>
     <div className="fund-plot">
       <svg width="100%" height="132" viewBox="0 0 300 132" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="132">
-            <stop offset={(zero + 1) / 132} stopColor="#138269" />
-            <stop offset={(zero + 1) / 132} stopColor="#cf473c" />
+            <stop offset={zero / 132} stopColor="#138269" />
+            <stop offset={zero / 132} stopColor="#cf473c" />
           </linearGradient>
         </defs>
         {ticks.map(n => <line key={n} x1={x(n)} x2={x(n)} y1="6" y2="126" stroke="#e8eeeb" vectorEffect="non-scaling-stroke" />)}
@@ -2525,73 +2577,209 @@ function FundingChart({ plan, result }) {
       </svg>
       <span className="fund-zero" style={{ top: zero }}>0</span>
       {events.filter(e => e.balance === low || e.item && e.before < 0 && e.balance >= 0).map((e, i) =>
-        <i key={i} className="fund-point" style={{ left: x(onDay(e)) / 3 + '%', top: y(e.balance), background: e.balance < 0 ? '#c63830' : '#127661' }} />)}
+        <i key={i} className="fund-point" style={{ left: x(offset(e.date)) / 3 + '%', top: y(e.balance), background: e.balance < 0 ? '#c63830' : '#127661' }} />)}
       <i className="fund-point" style={{ left: x(day) / 3 + '%', top: y(closing), background: closing < 0 ? '#c63830' : '#127661' }} />
-      <input type="range" min="1" max={last} value={day} aria-label="查看每日预计余额"
-        aria-valuetext={day + ' 日，日末余额 ' + cashValue(closing)} onChange={e => setPicked(Number(e.target.value))} />
+      {last > 0 && <input type="range" min="0" max={last} value={day} aria-label="查看每日预计余额"
+        aria-valuetext={fundDay(date) + '，日末' + metric + ' ' + cashValue(closing)} onChange={e => setPicked(Number(e.target.value))} />}
     </div>
-    <div className="fund-days" aria-hidden="true">{ticks.map(n => <span key={n} style={{ left: x(n) / 3 + '%' }}>{n} 日</span>)}</div>
+    <div className="fund-days" aria-hidden="true">{ticks.map(n =>
+      <span key={n} style={{ left: x(n) / 3 + '%' }}>{fundShortDay(fundDateAt(start, n))}</span>)}</div>
     <div className="fund-readout" aria-live="polite">
-      <div className="fund-line"><b>{day} 日 · 日末余额</b><strong className={closing < 0 ? 'fund-negative' : ''}>{cashValue(closing)}</strong></div>
-      {selected.map(({ item, balance }, i) => <p key={i} className="fund-caption">{item.member} · {item.name} {item.type === 'expense' ? '−' : '+'}{planMoney(item.amount)}，余额 {cashValue(balance)}</p>)}
-      {!selected.length && <p className="fund-caption">当天无计划收付</p>}
+      <div className="fund-line"><b>{fundDay(date)} · 日末{metric}</b><strong className={closing < 0 ? 'fund-negative' : ''}>{cashValue(closing)}</strong></div>
+      {selected.map(({ item, balance }) => <p key={item.key} className="fund-caption">{item.member || '临时'} · {item.name} {item.type === 'expense' ? '−' : '+'}{planMoney(item.amount)}，{metric} <span className="inline-block max-w-full">{cashValue(balance)}</span></p>)}
+      {!selected.length && <p className="fund-caption">当天无待发生收付</p>}
     </div>
-    <p className="fund-caption">红色表示缺口。同日先付后收，曲线不含建议补款。</p>
+    <p className="fund-caption">同日先付后收，红色表示缺口。曲线不含建议补款。</p>
   </section>;
 }
 
-function FundingDialog({ plan, basis, today, invalidFixed, onCalendar, onClose }) {
+function TemporaryPayment({ start, end, onAdd, onCancel }) {
+  const [name, setName] = useState('');
+  const [type, setType] = useState('expense');
+  const [date, setDate] = useState(start);
+  const [amount, setAmount] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const cents = trialCents(amount, false);
+  const error = !name.trim() ? '请填写收付名称。'
+    : !validPlanDate(date) || date < start || date > end ? '请在试算区间内选择日期。'
+    : !cents ? '金额须大于 0，最多保留两位小数。' : '';
+  return <form className="fund-add" noValidate onSubmit={event => {
+    event.preventDefault();
+    if (error) {
+      setAttempted(true);
+      requestAnimationFrame(() => event.target.querySelector('[aria-invalid=true]')?.focus());
+      return;
+    }
+    onAdd({ name: name.trim(), type, date, amount: cents / 100 });
+  }}>
+    <div className="fund-fields">
+      <label>收付类型<select aria-label="临时收付类型" value={type} onChange={e => setType(e.target.value)}>
+        <option value="expense">支出</option><option value="income">收入</option>
+      </select></label>
+      <label>名称<input aria-label="临时收付名称" autoFocus autoComplete="off" placeholder="如房租" value={name}
+        aria-invalid={attempted && !name.trim()} onChange={e => setName(e.target.value)} /></label>
+      <label>日期<input type="date" aria-label="临时收付日期" min={start} max={end} value={date}
+        aria-invalid={attempted && (!validPlanDate(date) || date < start || date > end)} onChange={e => setDate(e.target.value)} /></label>
+      <label>金额（元）<input inputMode="decimal" aria-label="临时收付金额（元）" autoComplete="off" placeholder="0.00"
+        aria-invalid={attempted && !cents} value={amount} onChange={e => setAmount(e.target.value)} /></label>
+    </div>
+    {attempted && error && <p className="fund-negative mt-2" role="alert">{error}</p>}
+    <div className="flex flex-wrap justify-end gap-2 mt-3">
+      <button type="button" className="ui-button-secondary" onClick={onCancel}>取消添加</button>
+      <button type="submit" className="ui-button-primary">加入试算</button>
+    </div>
+  </form>;
+}
+
+function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
   const dialogRef = useDialogA11y(true, onClose);
+  const listRef = useRef(null);
+  const summaryRef = useRef(null);
+  const addButton = useRef(null);
+  const nextId = useRef(0);
+  const monthEnd = fundMonthEnd(months[0].month);
+  const limit = fundMonthEnd(months[months.length - 1].month);
+  const [range, setRange] = useState('month');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(monthEnd);
   const [text, setText] = useState('');
+  const [temporary, setTemporary] = useState([]);
+  const [done, setDone] = useState(new Set());
+  const [adding, setAdding] = useState(false);
+  const start = range === 'custom' ? from : today;
+  const end = range === 'custom' ? to : range === 'month' ? monthEnd : fundDateAt(today, 29);
+  const dateError = !validPlanDate(start) || !validPlanDate(end) ? '请填写完整的起止日期。'
+    : start < today || end > limit ? '可选日期为 ' + today + ' 至 ' + limit + '。'
+    : start > end ? '结束日期不能早于开始日期。' : '';
+  const estimate = useMemo(() => dateError ? null : fundingEstimate(months, start, end, invalidFixed, temporary, done),
+    [months, start, end, invalidFixed, temporary, done, dateError]);
+  const { rows, items, plan, issue } = estimate || {};
+  const firstStep = plan?.steps[0];
+  const firstDue = firstStep && (firstStep.date === today ? '今天' : fundDay(firstStep.date) + '前');
+  const adjusted = rows?.some(row => row.temporary || row.done);
+  const hasCash = text !== '';
   const trial = trialCents(text, true);
-  const invalid = text !== '' && trial === null;
-  const opening = text === '' ? basis.amount : invalid ? null : trial / 100;
-  const result = invalidFixed ? null : monthlyFunding(plan, opening);
-  const advice = fundingAdvice(plan, result, opening, today, invalidFixed);
-  return <div className="fixed inset-0 z-50 flex items-center justify-center p-3">
+  const result = !plan || !hasCash ? plan : trial === null ? null : fundingProjection(start, items, trial / 100);
+  const cashError = hasCash && trial === null ? '请输入有效的可用现金，最多保留两位小数。'
+    : plan && !result ? '余额超出可计算范围，请检查输入金额。' : '';
+  const toggle = key => setDone(previous => {
+    const next = new Set(previous);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
+  const closeForm = () => {
+    setAdding(false);
+    requestAnimationFrame(() => addButton.current?.focus());
+  };
+  const showList = () => {
+    if (!rows.length) setAdding(true);
+    listRef.current.scrollIntoView({ block: 'start' });
+    listRef.current.focus({ preventScroll: true });
+  };
+  return <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-3">
     <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex="-1" aria-labelledby="fund-title" className="ui-dialog fund-dialog">
       <div className="pc-heading">
-        <Wallet width="21" aria-hidden="true" /><h3 id="fund-title" className="font-semibold">本月资金安排</h3>
-        <span className="text-sm text-slate-500">{plan.month}</span>
-        <button className="ml-auto" aria-label="关闭资金安排" data-dialog-autofocus onClick={onClose}><X width="20" /></button>
+        <Wallet width="21" aria-hidden="true" /><h3 id="fund-title" className="font-semibold">资金安排</h3>
+        <span className="fund-caption">仅本次试算</span>
+        <button className="ml-auto" aria-label="关闭资金安排" data-dialog-autofocus onClick={onClose}><X width="20" height="20" /></button>
       </div>
       <div className="ui-dialog-body">
-        <div className="fund-source">
-          <div><label htmlFor="fund-opening">本月初可用现金（元）</label>
-            <p className="fund-caption" id="fund-source">{text ? '临时试算，清空或关闭后恢复默认值' : basis.note}</p>
-          </div>
-          <input id="fund-opening" inputMode="decimal" value={text} placeholder={basis.amount == null ? '请填写月初金额' : String(basis.amount)}
-            aria-invalid={invalid} aria-describedby={invalid ? 'fund-error' : 'fund-source fund-note'} onChange={e => setText(e.target.value)} />
+        <div className="range-switch" role="group" aria-label="试算区间">
+          {[['month', '本月剩余'], ['30', '未来 30 天'], ['custom', '自定义']].map(([key, label]) =>
+            <button key={key} aria-pressed={range === key} onClick={() => setRange(key)}>{label}</button>)}
         </div>
-        <p id="fund-note" className="fund-caption mb-3">按月初金额推演整月，未扣除备用金。请扣除不能动用的部分，勿重复计入本月工资。</p>
-        {invalid ? <p id="fund-error" role="alert" className="fund-summary fund-urgent">请输入有效的月初金额，最多保留两位小数。</p>
-          : <div className={'fund-summary fund-' + advice.tone} aria-live="polite">
-            <strong>{advice.title}</strong><p>{advice.detail}</p>
-          </div>}
-        {result && <>
-          {result.steps.length > 0 && <section className="fund-steps fund-section">
-            <div className="fund-line"><h4>备款安排</h4><b>合计 {planMoney(result.needed)}</b></div>
-            <ol>{result.steps.map(({ date, amount }, i) => <li key={date}>
-              <span>{fundDay(date)}{date < today ? ' · 已过' : date === today ? ' · 今天' : '前'}</span>
-              <strong>{i ? '再备 ' : '准备 '}{planMoney(amount)}</strong>
-            </li>)}</ol>
-            {result.steps.length > 1 && <p className="fund-caption">前一笔备款继续留用，只列需要追加的金额。</p>}
-          </section>}
-          <FundingChart key={opening} plan={plan} result={result} />
-          {(result.gaps.length > 1 || result.gaps[0]?.recovery && result.gaps[0].recovery < today) && <section className="fund-section">
-            <h4>缺口与恢复</h4>
-            {result.gaps.map((gap, i) => <p className="fund-caption" key={i}>
-              {fundDay(gap.start)}{gap.first.item ? '「' + gap.first.item.name + '」扣款后' : '月初'}出现缺口。{fundRecovery(gap)}
-            </p>)}
-          </section>}
+        {range === 'custom' && <div className="fund-fields mt-3">
+          <label>开始日期<input type="date" min={today} max={limit} value={from} onChange={e => setFrom(e.target.value)} /></label>
+          <label>结束日期<input type="date" min={from || today} max={limit} value={to} onChange={e => setTo(e.target.value)} /></label>
+        </div>}
+        {dateError ? <p role="alert" className="fund-summary fund-urgent mt-3">{dateError}</p> : <>
+          <div className="fund-line fund-period">
+            <span>{start} 至 {end}</span>
+            <button onClick={showList}>{rows.length ? '收付明细 · ' + rows.filter(r => !r.done).length + ' 笔待处理' : '添加收付'} ↓</button>
+          </div>
+          <div ref={summaryRef} tabIndex="-1" className={'fund-summary fund-' + (issue ? 'muted' : plan.needed ? 'warn' : 'ok')} aria-live="polite">
+            {issue ? <><b>备款需求待核对</b><p>{issue}</p></> : <>
+              <div className="fund-line">
+                <b>{plan.steps.length === 1 ? firstDue + '需备' : '区间备款需求'}</b>
+                <strong>{planMoney(plan.needed)}</strong>
+              </div>
+              <p>{!items.length ? '区间内暂无待发生的收付。' : plan.steps.length > 1 ?
+                firstDue + '先备 ' + planMoney(firstStep.amount) + '。' : ''}未扣除当前可用现金。</p>
+            </>}
+          </div>
+          <div className="fund-source">
+            <div><label htmlFor="fund-opening">当前可用现金（元）</label>
+              <p className="fund-caption" id="fund-note">{start > today ? '选填，按区间开始时可用的金额试算'
+                : items.some(item => item.date === today) ? '选填，今天已收付的项目请先勾选完成' : '选填，只算能动用的金额'}</p>
+            </div>
+            <input id="fund-opening" inputMode="decimal" autoComplete="off" value={text} placeholder="不填按计划计算"
+              aria-invalid={!!cashError} aria-describedby={cashError ? 'fund-error' : 'fund-note'} onChange={e => setText(e.target.value)} />
+          </div>
+          {cashError ? <p id="fund-error" role="alert" className="fund-summary fund-urgent">{cashError}</p>
+            : result && hasCash && <div role="status" className={'fund-line fund-summary fund-' + (result.needed ? 'urgent' : 'ok')}>
+              <b>{result.needed ? '还需额外准备' : '可覆盖区间内的计划收付'}</b><strong>{planMoney(result.needed)}</strong>
+            </div>}
+          {result && (items.length > 0 || result.needed > 0) && <>
+            <FundingChart key={start + end} start={start} end={end} result={result} hasCash={hasCash} />
+            {result.steps.length > 0 && <section className="fund-steps fund-section">
+              <div className="fund-line"><h4>{hasCash ? '额外备款安排' : '计划备款安排'}</h4><b>合计 {planMoney(result.needed)}</b></div>
+              <ol>{result.steps.map(({ date, amount }, i) => <li key={date}>
+                <span>{fundDay(date)}{date === today ? ' · 今天' : '前'}</span>
+                <strong>{i ? '再备 ' : '准备 '}{planMoney(amount)}</strong>
+              </li>)}</ol>
+              {result.steps.length > 1 && <p className="fund-caption">前一笔备款继续留用，只列需要追加的金额。</p>}
+              {result.gaps.map((gap, i) => <p className="fund-caption" key={i}>
+                {fundDay(gap.start)}{gap.first.item ? '「' + gap.first.item.name + '」扣款后' : '起始金额为负，'}出现缺口。{fundRecovery(gap)}
+              </p>)}
+            </section>}
+          </>}
+          <section ref={listRef} tabIndex="-1" className="fund-list fund-section" aria-labelledby="fund-list-title">
+            <div className="fund-line">
+              <h4 id="fund-list-title">区间收付</h4>
+              <button className="fund-create" ref={addButton} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+                <PlusCircle width="17" height="17" />临时添加
+              </button>
+            </div>
+            {rows.length > 0 && <p className="fund-caption">已收付的项目请勾选完成，避免重复计算。延期的收付可临时添加。</p>}
+            {adjusted && result && <button className="fund-result" onClick={() => {
+              summaryRef.current.scrollIntoView({ block: 'center' });
+              summaryRef.current.focus({ preventScroll: true });
+            }}>
+              <b aria-live="polite">{hasCash ? '额外需备 ' : '计划需备 '}{planMoney(result.needed)}</b>
+              <span>查看结果 ↑</span>
+            </button>}
+            {adding && <TemporaryPayment start={start} end={end} onCancel={closeForm} onAdd={row => {
+              setTemporary([...temporary, { ...row, temporary: true, key: 'temp-' + (++nextId.current) }]);
+              closeForm();
+            }} />}
+            <ul>{rows.map(row => <li key={row.key} className={row.done ? 'is-done' : ''}>
+              <label>
+                <input type="checkbox" checked={row.done} aria-label={'标记已完成 ' + row.name + ' ' + (row.date || row.month)}
+                  onChange={() => toggle(row.key)} />
+                <span><b>{row.name}</b>
+                  <small>{row.date ? fundDay(row.date) : row.month + ' 待补日期'} · {row.temporary ? '临时' : row.member}
+                    {row.label && ' · ' + row.label}{row.done && ' · 已完成'}</small>
+                </span>
+                <strong className={row.type === 'income' ? 'fund-income' : ''}>{row.type === 'income' ? '+' : '−'}{planMoney(row.amount)}</strong>
+              </label>
+              {row.temporary && <button aria-label={'移除临时收付 ' + row.name} onClick={() => {
+                setTemporary(temporary.filter(item => item.key !== row.key));
+                if (row.done) toggle(row.key);
+                addButton.current?.focus();
+              }}><Trash2 width="17" height="17" /></button>}
+            </li>)}</ul>
+            {!rows.length && !adding && <p className="fund-readout mt-3">当前区间没有收付，可临时添加一笔。</p>}
+            {onCalendar && <button className="cf-link" onClick={onCalendar}>退出试算并查看收付日历 <ArrowRight width="16" height="16" /></button>}
+          </section>
         </>}
-        <button className="cf-link" onClick={onCalendar}>查看本月收付明细 <ArrowRight width="16" height="16" /></button>
+        <p className="fund-foot">试算不修改账本，关闭后清空。</p>
       </div>
     </div>
   </div>;
 }
 
-function FundingEntry({ plan, basis, advice, today, invalidFixed, onCalendar }) {
+function FundingEntry({ months, advice, today, invalidFixed, onCalendar }) {
   const [open, setOpen] = useState(false);
   const Icon = advice.tone === 'ok' ? Shield : advice.tone === 'muted' ? Info : AlertTriangle;
   return <>
@@ -2600,8 +2788,8 @@ function FundingEntry({ plan, basis, advice, today, invalidFixed, onCalendar }) 
       <span id="fund-message"><b>{advice.title}</b><small>{advice.detail}</small></span>
       <strong>查看资金安排 <ArrowRight width="16" height="16" /></strong>
     </button>
-    {open && <FundingDialog plan={plan} basis={basis} today={today} invalidFixed={invalidFixed}
-      onClose={() => setOpen(false)} onCalendar={() => { setOpen(false); onCalendar(); }} />}
+    {open && <FundingDialog months={months} today={today} invalidFixed={invalidFixed}
+      onClose={() => setOpen(false)} onCalendar={onCalendar && (() => { setOpen(false); onCalendar(); })} />}
   </>;
 }
 
@@ -3158,12 +3346,10 @@ function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatu
   const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && fixedExpenseAmount(a) == null);
   const largeAmounts = [thisMonth.expense, thisMonth.income].some(value => planMoney(value).length > 9);
   const hasPlans = accounts.some(a => isActive(a) && (a.plan || (a.type === 'expense' && a.isFixed)));
-  const basis = monthOpening(accounts, records, monthStatus, monthMeta, current);
-  const result = invalidFixed.length ? null : monthlyFunding(thisMonth, basis.amount);
-  const advice = fundingAdvice(thisMonth, result, basis.amount, today, invalidFixed.length);
-  const funding = (thisMonth.items.length > 0 || invalidFixed.length > 0) &&
-    <FundingEntry plan={thisMonth} basis={basis} advice={advice} today={today}
-      invalidFixed={invalidFixed.length} onCalendar={() => setOpened(current)} />;
+  const estimate = fundingEstimate(months, today, fundMonthEnd(current), invalidFixed.length);
+  const advice = fundingAdvice(estimate, today);
+  const funding = <FundingEntry key={today} months={months} advice={advice} today={today}
+    invalidFixed={invalidFixed.length} onCalendar={hasPlans ? () => setOpened(current) : null} />;
   return <>
     {advice.tone === 'urgent' && funding}
     {children}
@@ -3272,7 +3458,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
         {accounts.length > 0 ? '开始月度结账' : '去账户管理'}
       </button>
     </div>
-    {accounts.some(a => a.plan || a.isFixed) && <PlanPreview key={today.slice(0, 7)} {...planProps} />}
+    <PlanPreview key={today.slice(0, 7)} {...planProps} />
     </div>
   );
 

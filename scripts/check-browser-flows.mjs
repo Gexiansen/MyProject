@@ -88,6 +88,13 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     await tab.goto(`${baseUrl}/?run=${run}`);
     await unlock();
     assert.equal(Object.keys((await data()).records).length, 0);
+    assert.equal(await button('查看资金安排').count(), 1, '未建月、无计划也能独立使用资金安排');
+    await button('查看资金安排').click(); await observe();
+    assert.equal(await button('临时添加').isEnabled(), true);
+    await button('添加收付 ↓').click(); await observe();
+    assert.equal(await p.getByLabel('临时收付名称').isVisible(), true);
+    await button('取消添加').click(); await observe();
+    await button('关闭资金安排').click(); await observe();
     await button('开始月度结账').click(); await observe();
     const firstMonth = await createMonth();
     assert.equal((await data()).monthMeta[firstMonth].inheritedBalanceIds.length, 2);
@@ -429,76 +436,139 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.deepEqual(await data(), updated, '取消下月调整不得修改本月、下月或历史实录');
     await layout();
 
-    // 按全月计划核对缺口和恢复日期，运行当天已过去的扣款仍然参与计算。
+    // 用浏览器本地日期构造一次性收付。跨月、月底运行时仍覆盖相同的窗口边界。
     const previousMonth = new Date(Date.UTC(yearNum, monthNum - 2, 1)).toISOString().slice(0, 7);
-    const rentDay = Math.min(30, new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate());
-    const fundAccounts = [
-      ...billBook.accounts.map(a => {
-        if (a.id === 'expense') return { ...a, name: '验收还款', plan: { ...regular('20', 30000), debtId: 'debt' } };
-        if (a.id === 'income') return { ...a, name: '验收工资', plan: regular('15', 20000) };
-        return a;
-      }),
-      { id: 'rent', name: '验收收租', member: '共同', type: 'income', active: true, plan: regular(rentDay, 20000) },
-    ];
-    const loadFunding = async (name, previous, accounts = fundAccounts) => {
+    const today = await p.evaluate(() => new Date().getDate());
+    const dateAfter = days => new Date(Date.UTC(yearNum, monthNum - 1, today + days)).toISOString().slice(0, 10);
+    const once = (id, name, type, days, amount) => ({ id, name, member: '共同', type, active: true,
+      plan: { ...regular('01', amount), start: dateAfter(days), interval: 0 } });
+    const fundingState = async () => ({ book: await stored(),
+      writes: await p.evaluate(() => Number(document.documentElement.dataset.acceptanceWrites || 0)) });
+    const loadFunding = async (name, previous, plans) => {
       const file = path.join(output, name);
+      const accounts = [...billBook.accounts.filter(a => a.type === 'asset' || a.type === 'liability'), ...plans];
       const book = { accounts, records: { [previousMonth]: previous }, monthStatus: { [previousMonth]: 'closed' }, goals: [] };
       await fs.writeFile(file, JSON.stringify(book));
       await upload(file); await button('确认覆盖并导入').click();
       const saved = await savedData();
       assert.deepEqual(saved.records, book.records);
       assert.deepEqual(saved.monthStatus, book.monthStatus);
-      return stored();
+      return fundingState();
     };
     const fundText = selector => p.locator(selector).evaluate(el => el.innerText.replace(/\s+/g, ' '));
-    const fundInput = p.getByLabel('本月初可用现金（元）');
+    const fundClick = async name => { await button(name).click(); await observe(); };
+    const fundInput = p.getByLabel('当前可用现金（元）');
     const trial = async amount => { await fundInput.fill(amount); await observe(); };
-    const today = await p.evaluate(() => String(new Date().getDate()).padStart(2, '0'));
-    const dueToday = billBook.accounts.map(a => a.id === 'expense' ? { ...a, plan: regular(today, 20000) } : a);
-    await loadFunding('due-today.json', { cash: 0 }, dueToday);
+    const addTemporary = async (type, name, date, amount) => {
+      await fundClick('临时添加');
+      await p.getByLabel('临时收付类型').selectOption(type);
+      await p.getByLabel('临时收付名称').fill(name);
+      await p.getByLabel('临时收付日期').fill(date);
+      await p.getByLabel('临时收付金额（元）').fill(amount);
+      await fundClick('加入试算');
+    };
+    const beforeFunding = await loadFunding('fund-high-cash.json', { cash: 100000, debt: 100000 }, [
+      once('past', '昨日已排收入', 'income', -1, 5000),
+      once('income', '验收工资', 'income', 0, 20000),
+      once('expense', '验收还款', 'expense', 0, 10000),
+    ]);
+    assert.deepEqual(await planTotals('.plan-row'), today === 1
+      ? ['¥10,000', '¥20,000', '¥10,000'] : ['¥10,000', '¥25,000', '¥15,000']);
+    assert.match(await fundText('.plan-row'), /计划净流入/);
     assert.equal(await button('查看资金安排').count(), 1);
+    assert.match(await fundText('.fund-entry'), /¥10,000/, '上月高额现金和昨天的收入均不抵扣今天的备款');
+    assert.match(await fundText('.fund-entry'), /未扣除当前可用现金/);
     assert.equal(await p.evaluate(() => {
       const alert = document.querySelector('.fund-entry.fund-urgent')?.getBoundingClientRect();
       return !!alert && alert.top >= document.querySelector('.app-header').getBoundingClientRect().bottom
         && alert.bottom <= document.querySelector('.wealth').getBoundingClientRect().top && alert.bottom < innerHeight;
     }), true, '紧急备款应在净资产前完整显示');
-    const beforeFunding = await loadFunding('fund-zero.json', { cash: 0, debt: 100000 });
-    assert.deepEqual(await planTotals('.plan-row'), ['¥30,000', '¥40,000', '¥10,000']);
-    assert.match(await fundText('.plan-row'), /计划净流入/);
-    assert.match(await fundText('.fund-entry'), /¥10,000/);
-    await button('查看资金安排').click(); await observe();
-    assert.equal(await p.locator('.fund-chart').count(), 1, '上月现金余额 0 是可用的期初值');
-    assert.match(await fundText('.fund-steps'), /20 日.*¥10,000/);
-    assert.match(await fundText('.fund-dialog'), new RegExp(`${rentDay} 日.*恢复.*${rentDay - 20} 天`));
+    await fundClick('查看资金安排');
+    assert.equal(await fundInput.evaluate(input => input.value), '');
+    assert.match(await fundText('.fund-dialog'), /未扣除当前可用现金/);
+    assert.doesNotMatch(await fundText('.fund-list'), /昨日已排收入/);
+    assert.match(await fundText('.fund-steps'), /¥10,000/);
+    assert.match(await fundText('.fund-dialog'), /当天/);
+    assert.equal(await p.locator('.fund-chart').count(), 1);
     await layout();
     await trial('12.345');
-    assert.equal(await p.locator('.fund-chart').count(), 0, '非法期初不能沿用旧试算曲线');
+    assert.equal(await p.locator('.fund-chart').count(), 0, '非法现金不能沿用旧试算曲线');
+    assert.equal(await p.locator('.fund-dialog [role="alert"]').count(), 1);
     await trial('6000');
     assert.equal(await p.locator('.fund-chart').count(), 1);
-    assert.match(await fundText('.fund-steps'), /20 日.*¥4,000/);
+    assert.match(await fundText('.fund-steps'), /¥4,000/);
+    assert.match(await fundText('.fund-dialog'), /还需额外准备/);
     await trial('');
-    assert.match(await fundText('.fund-steps'), /20 日.*¥10,000/, '清空试算后回到上月结账余额');
+    assert.match(await fundText('.fund-steps'), /¥10,000/, '清空现金后回到计划需求');
     await trial('10000');
     assert.match(await fundText('.fund-dialog'), /可覆盖/);
-    await button('关闭资金安排').click(); await observe();
-    await button('查看资金安排').click(); await observe();
+    await trial('0');
+    const repayment = p.getByRole('checkbox', { name: '标记已完成 验收还款 ' + dateAfter(0), exact: true });
+    await repayment.click(); await observe();
+    assert.equal(await p.locator('.fund-steps').count(), 0, '今天已完成的支出不再参与推演');
+    await repayment.click(); await observe();
+    assert.match(await fundText('.fund-steps'), /¥10,000/);
+    await addTemporary('expense', '临时车费', dateAfter(0), '0');
+    assert.equal(await p.locator('.fund-dialog [role="alert"]').count(), 1);
+    assert.equal(await button('移除临时收付 临时车费').count(), 0);
+    await p.getByLabel('临时收付金额（元）').fill('500');
+    await fundClick('加入试算');
+    assert.match(await fundText('.fund-steps'), /¥10,500/);
+    assert.match(await fundText('.fund-result'), /¥10,500/);
+    await p.locator('.fund-result').click(); await observe();
+    assert.ok(await p.evaluate(() => document.activeElement === document.querySelector('.fund-summary')));
+    await fundClick('移除临时收付 临时车费');
+    assert.match(await fundText('.fund-steps'), /¥10,000/);
+    await repayment.click(); await observe();
+    await addTemporary('expense', '临时住宿', dateAfter(0), '300');
+    await trial('100');
+    assert.match(await fundText('.fund-steps'), /¥200/);
+    await fundClick('关闭资金安排');
+    await fundClick('查看资金安排');
     assert.equal(await fundInput.evaluate(input => input.value), '', '关闭再打开不保留手填金额');
-    assert.match(await fundText('.fund-steps'), /20 日.*¥10,000/);
-    await button('关闭资金安排').click(); await observe();
-    assert.equal(await stored(), beforeFunding, '备款试算不写入账本');
+    assert.equal(await repayment.evaluate(el => el.checked), false);
+    assert.doesNotMatch(await fundText('.fund-list'), /临时住宿/);
+    assert.match(await fundText('.fund-steps'), /¥10,000/);
+    await fundClick('关闭资金安排');
+    assert.deepEqual(await fundingState(), beforeFunding, '试算、勾选、临时增删和关闭均不得写入账本');
 
-    const beforeManual = await loadFunding('fund-no-cash.json', { debt: 100000 });
-    assert.equal(await p.locator('.plan-preview .fund-entry.fund-muted').count(), 1, '期初缺失时入口仍在本月收付');
-    await button('查看资金安排').click(); await observe();
-    assert.equal(await p.locator('.fund-chart').count(), 0, '上月现金缺失时不能以零值绘制曲线');
+    const beforeManual = await loadFunding('fund-no-cash.json', { debt: 100000 }, [
+      once('income', '验收工资', 'income', 1, 20000),
+      once('expense', '验收还款', 'expense', 29, 30000),
+      once('rent', '验收收租', 'income', 30, 20000),
+    ]);
+    assert.equal(await p.locator('.plan-preview .fund-entry').count(), 1, '普通入口仍在本月收付');
+    await fundClick('查看资金安排');
+    await fundClick('未来 30 天');
+    assert.match(await fundText('.fund-list'), /验收还款/);
+    assert.doesNotMatch(await fundText('.fund-list'), /验收收租/, '未来 30 天含今天，不含第 31 天');
+    assert.equal(await p.locator('.fund-chart').count(), 1, '未录上月余额也能推演');
+    assert.match(await fundText('.fund-steps'), /¥10,000/);
     await trial('6000');
-    assert.equal(await p.locator('.fund-chart').count(), 1);
-    assert.match(await fundText('.fund-steps'), /20 日.*¥4,000/);
+    assert.match(await fundText('.fund-steps'), /¥4,000/);
     await trial('');
-    assert.equal(await p.locator('.fund-chart').count(), 0);
+    await addTemporary('income', '临时回款', dateAfter(2), '2500');
+    assert.match(await fundText('.fund-steps'), /¥7,500/);
+    await fundClick('自定义'); await fundClick('未来 30 天');
+    assert.match(await fundText('.fund-steps'), /¥7,500/, '切换范围后保留本次临时调整');
+    await fundClick('移除临时收付 临时回款');
+    await fundClick('自定义');
+    const startDate = p.getByLabel('开始日期', { exact: true });
+    const endDate = p.getByLabel('结束日期', { exact: true });
+    await endDate.fill(dateAfter(30)); await startDate.fill(dateAfter(0)); await observe();
+    assert.match(await fundText('.fund-list'), /验收收租/);
+    assert.match(await fundText('.fund-dialog'), /恢复.*1 天|1 天.*恢复/);
+    await startDate.fill(dateAfter(31)); await observe();
+    assert.equal(await p.locator('.fund-dialog [role="alert"]').count(), 1);
+    assert.equal(await p.locator('.fund-chart').count(), 0, '起止倒置时停止试算');
+    await startDate.fill(dateAfter(29)); await endDate.fill(dateAfter(29)); await observe();
+    assert.doesNotMatch(await fundText('.fund-list'), /验收工资|验收收租/);
+    assert.match(await fundText('.fund-steps'), /¥30,000/, '单日只计当日收付');
+    assert.ok(await p.locator('.fund-dialog .ui-dialog-body').evaluate(el => el.scrollWidth <= el.clientWidth));
     await layout();
-    await button('关闭资金安排').click(); await observe();
-    assert.equal(await stored(), beforeManual, '手填期初不补写上月现金');
+    await fundClick('本月剩余');
+    await fundClick('关闭资金安排');
+    assert.deepEqual(await fundingState(), beforeManual, '切换区间和试算不补写上月现金，也不改动计划');
     const errors = await tab.dev.logs({ levels: ['error'], limit: 100 });
     assert.equal(errors.length, 0, JSON.stringify(errors));
     const screenshot = path.join(output, `finance-${width}.jpg`);
@@ -506,8 +576,9 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     return { width, passed: ['录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新',
       '删除目标与重结保留快照', '固定支出更名保留重开月金额和草稿', '固定支出默认金额留空拒绝保存', '逐位删空、刷新与恢复不改默认金额', '有效草稿刷新阻断、确认结账与重开恢复',
       '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变',
-      '本月空态与下月隔离', '本月工资与还款、单期调额和次月恢复', '下月调额上下文、变更摘要与取消', '紧急备款首屏可见与普通入口位置', '本月正结余下的缺口、恢复日与天数',
-      '期初试算、清空与关闭不写账本', '上月现金缺失时手动试算'], screenshot };
+      '本月空态与下月隔离', '本月工资与还款、单期调额和次月恢复', '下月调额上下文、变更摘要与取消', '无计划入口、紧急备款首屏可见与普通入口位置',
+      '不扣上月现金和已过收入、同日先付后收', '当前现金校验、清空和覆盖', '勾选完成、临时增删、关闭复位且不写账本',
+      '无上月金额试算、未来 30 天边界', '自定义区间、单日、日期倒置和恢复天数'], screenshot };
   } catch (error) {
     try { await observe(); } catch {}
     throw new Error(`${error.message}\n验收页面状态：\n${lastSnapshot}`, { cause: error });

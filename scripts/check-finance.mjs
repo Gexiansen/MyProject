@@ -164,7 +164,7 @@ const cashYear = (accounts, opening, cost = 0) => {
 };
 const planOnce = (account, start, amount) => ({ ...account, plan: makePlan(start, amount, 0) });
 
-// 本月备款只用紧邻上月的结账现金，不能将本月收付重复计入期初。
+// 未来 12 个月预测仍需衔接紧邻上月的结账现金。独立资金安排不读取账本余额。
 const closedBoth = { '2026-12': 'closed', ...closedNow };
 const openingOf = (records, status = closedBoth, meta = {}, accounts = basisAccounts) =>
   context.monthOpening(accounts, records, status, { '2026-12': meta }, '2027-01').amount;
@@ -179,14 +179,17 @@ assert.equal(openingOf(balances, closedBoth, {}, []), null);
 for (const meta of [{ reviewRequired: true }, { inheritedBalanceIds: ['cash'] }, { pendingAmountDrafts: { cash: '-' } }]) {
   assert.equal(openingOf(balances, closedBoth, meta), null, '上月待复核或现金未核对时不推算期初');
 }
+
+// 资金安排从选定首日开始，未填可用现金时只计算排期本身所需的资金。
+const { fundingSchedule, fundingProjection } = context;
 const fundingSteps = result => Array.from(result.steps, step => [step.date, step.amount]);
 const fundingGaps = result => Array.from(result.gaps, gap => [gap.start, gap.recovery, gap.days]);
 const billCycle = monthlyPlans([...bills.slice(0, 2), planOnce(flows[3], '2026-12-30', 3000)], '2026-12');
-const payday = context.monthlyFunding(billCycle, 0);
+const payday = fundingProjection('2026-12-15', billCycle.items);
 assert.deepEqual([payday.safe, payday.low, payday.lowDate, payday.end, payday.needed], [true, -2500, '2026-12-20', 500, 2500]);
 assert.deepEqual(fundingSteps(payday), [['2026-12-20', 2500]]);
 assert.deepEqual(fundingGaps(payday), [['2026-12-20', '2026-12-30', 10]], '15 日工资不足以覆盖 20 日还款，30 日到账才恢复');
-const exactCover = context.monthlyFunding(billCycle, 2500);
+const exactCover = fundingProjection('2026-12-15', billCycle.items, 2500);
 assert.deepEqual([exactCover.low, exactCover.needed, exactCover.steps.length, exactCover.gaps.length], [0, 0, 0, 0]);
 
 // 同日两笔先扣后收，第二次短缺比第一次浅，第三次只需增补超出首次的部分。
@@ -194,34 +197,100 @@ const repeatedDips = monthlyPlans([
   planOnce(flows[3], '2027-01-03', 0.3), planOnce(flows[0], '2027-01-03', 0.1), planOnce(flows[2], '2027-01-03', 0.2),
   planOnce(flows[2], '2027-01-10', 0.2), planOnce(flows[3], '2027-01-13', 0.2), planOnce(flows[0], '2027-01-20', 0.45),
 ].map((row, i) => ({ ...row, id: 'dip' + i })), '2027-01');
-const dips = context.monthlyFunding(repeatedDips, 0);
+const dips = fundingProjection('2027-01-03', repeatedDips.items, 0);
 assert.deepEqual(fundingSteps(dips), [['2027-01-03', 0.3], ['2027-01-20', 0.15]]);
 assert.deepEqual(fundingGaps(dips), [['2027-01-03', '2027-01-03', 0], ['2027-01-10', '2027-01-13', 3], ['2027-01-20', '', null]]);
 assert.deepEqual([dips.needed, dips.low, dips.end], [0.45, -0.45, -0.45], '分次补款只作建议，不改写原始余额');
-const negativeStart = context.monthlyFunding(monthlyPlans([], '2027-01'), -0.01);
+const negativeStart = fundingProjection('2027-01-01', [], -0.01);
 assert.deepEqual(fundingSteps(negativeStart), [['2027-01-01', 0.01]]);
 assert.deepEqual(fundingGaps(negativeStart), [['2027-01-01', '', null]]);
-for (const opening of [null, 1e15]) assert.equal(context.monthlyFunding(billCycle, opening), null);
-assert.equal(context.monthlyFunding(legacyMonth, 1000), null, '固定支出缺日期时不猜缺口时间');
-assert.equal(context.monthlyFunding(monthlyPlans([planOnce(flows[0], '2027-01-03', 5e13)], '2027-01'), -5e13), null,
+for (const opening of [null, NaN, 1e15, -1e15, 0.001, '100']) assert.equal(fundingProjection('2026-12-15', billCycle.items, opening), null);
+for (const amount of [null, NaN, 1e15, 0, -1, 0.001, '100']) {
+  assert.equal(fundingProjection('2026-12-15', [{ ...billCycle.items[0], amount }]), null);
+}
+assert.equal(fundingProjection('2026-02-29', []), null, '不接受无效日期');
+assert.equal(fundingProjection('2026-12-16', billCycle.items), null, '不接受包含过去交易的待办队列');
+assert.equal(fundingProjection('2028-02-01', legacyMonth.items, 1000), null, '固定支出缺日期时不猜缺口时间');
+assert.equal(fundingProjection('2027-01-03', monthlyPlans([planOnce(flows[0], '2027-01-03', 5e13)], '2027-01').items, -5e13), null,
   '期初与扣款单笔合法，合计超出安全范围也不推算');
 
-vm.runInContext(between('const cashValue =', 'function FundingChart('), context);
 const staged = monthlyPlans([
   planOnce(flows[3], '2027-01-15', 20000), planOnce(flows[0], '2027-01-20', 30000),
   planOnce(flows[2], '2027-01-25', 5000), planOnce(flows[3], '2027-01-30', 20000),
 ], '2027-01');
-const adviceOn = (day, opening = 0) => context.fundingAdvice(staged, context.monthlyFunding(staged, opening), opening, '2027-01-' + day, 0);
-assert.deepEqual(fundingSteps(context.monthlyFunding(staged, 0)), [['2027-01-20', 10000], ['2027-01-25', 5000]]);
+const remaining = (day, cash, done) => {
+  const start = '2027-01-' + day;
+  const { items } = fundingSchedule([staged], start, '2027-01-31', [], done);
+  return fundingProjection(start, items, cash);
+};
+assert.deepEqual(fundingSteps(remaining(15)), [['2027-01-20', 10000], ['2027-01-25', 5000]]);
+assert.deepEqual(fundingSteps(remaining(15, 6000)), [['2027-01-20', 4000], ['2027-01-25', 5000]]);
+assert.equal(remaining(15, 15000).needed, 0);
+assert.equal(remaining(16).needed, 35000, '不把已过日期的工资当作今天仍可用的现金');
+assert.deepEqual(fundingSteps(remaining(20, 6000)), [['2027-01-20', 24000], ['2027-01-25', 5000]]);
+const paidToday = fundingSchedule([staged], '2027-01-15', '2027-01-20').items[1].key;
+assert.deepEqual(fundingSteps(remaining(20, 0, new Set([paidToday]))), [['2027-01-25', 5000]], '缩短区间后仍正确跳过已付的那笔');
+assert.equal(remaining(26).needed, 0);
+const emptyProjection = remaining(31);
+assert.equal(emptyProjection.events.length, 1);
+assert.deepEqual([emptyProjection.lowDate, emptyProjection.low, emptyProjection.needed], ['2027-01-31', 0, 0]);
+
+// 未来 30 天含首尾，跨年后仍按新月份的真实排期计算。
+const crossYear = fundingSchedule([decemberBills, januaryBills], '2026-12-27', '2027-01-25');
+assert.deepEqual(Array.from(crossYear.items, i => i.date), ['2026-12-27', '2027-01-02', '2027-01-15', '2027-01-20']);
+const across = fundingProjection('2026-12-27', crossYear.items);
+assert.deepEqual(fundingSteps(across), [['2026-12-27', 1200], ['2027-01-02', 6400]]);
+assert.deepEqual(fundingGaps(across), [['2026-12-27', '2027-01-15', 19]]);
+assert.equal(across.end, 1400);
+
+// 单日试算保留每笔同额收付。临时行与计划共用排序，勾选一笔不影响其他行及原始排期。
+const leapDay = '2028-02-29';
+const leapMonth = monthlyPlans([{ ...single, plan: makePlan(leapDay, 1, 0, {
+  extras: [{ date: leapDay, amount: 1, label: '' }, { date: leapDay, amount: 1, label: '' }],
+}) }, ...monthEnd], '2028-02');
+const temporary = ['2028-02-28', leapDay, '2028-03-01'].map((date, i) => ({
+  key: 'temp-' + i, temporary: true, name: '临时支出', type: 'expense', amount: 2, date,
+}));
+const originalSchedule = JSON.stringify([leapMonth, temporary]);
+const oneDay = fundingSchedule([leapMonth], leapDay, leapDay, temporary);
+assert.deepEqual(Array.from(oneDay.items, i => i.amount), [0.1, 2, 1, 1, 1], '同日临时支出优先于收入');
+assert.equal(new Set(oneDay.rows.map(row => row.key)).size, 5);
+assert.deepEqual(fundingSteps(fundingProjection(leapDay, oneDay.items)), [[leapDay, 2.1]]);
+const marked = fundingSchedule([leapMonth], leapDay, leapDay, temporary, new Set(['temp-1', oneDay.items[3].key]));
+assert.deepEqual(Array.from(marked.rows, row => row.done), [false, true, false, true, false]);
+assert.deepEqual(Array.from(marked.items, row => row.amount), [0.1, 1, 1]);
+assert.equal(fundingProjection(leapDay, marked.items).end, 1.9);
+assert.equal(fundingSchedule([leapMonth], leapDay, leapDay).rows.length, 4, '移除临时收付不改原排期');
+assert.equal(JSON.stringify([leapMonth, temporary]), originalSchedule);
+
+const fixedMonths = [legacyMonth, monthlyPlans([legacyExpense], '2028-03')];
+const pendingFixed = fundingSchedule(fixedMonths, leapDay, '2028-03-01');
+assert.deepEqual(Array.from(pendingFixed.undated, row => row.month), ['2028-02', '2028-03']);
+assert.equal(pendingFixed.items.length, 1);
+const settledFixed = fundingSchedule(fixedMonths, leapDay, leapDay, [], new Set([pendingFixed.undated[0].key]));
+assert.equal(settledFixed.rows.length, 2);
+assert.equal(settledFixed.undated.length, 0, '仅在对应月份的无日期项目已勾选时解除该项阻断');
+
+vm.runInContext(between('const cashValue =', 'function FundingChart('), context);
+assert.equal(run("fundMonthEnd('2028-02')"), leapDay);
+assert.equal(run("fundDateAt('2026-12-27', 29)"), '2027-01-25');
+const adviceOn = day => {
+  const today = '2027-01-' + day;
+  return context.fundingAdvice(context.fundingEstimate([staged], today, '2027-01-31', 0), today);
+};
 assert.equal(adviceOn(15).tone, 'warn');
+assert.match(adviceOn(15).title, /20 日前需备.*10,000.*追加/);
 assert.equal(adviceOn(19).tone, 'urgent');
-assert.match(adviceOn(20, 6000).title, /今天.*4,000/);
-assert.match(adviceOn(24).title, /明天.*再备.*5,000/);
-assert.match(adviceOn(26).title, /仍差.*15,000/);
-assert.equal(adviceOn(31).tone, 'muted', '恢复日期已过不再催款');
-assert.equal(adviceOn(15, 15000).tone, 'ok');
-assert.equal(adviceOn(15, null).tone, 'muted', '缺期初现金不能判定充足或缺口');
-assert.equal(context.fundingAdvice(staged, null, 0, '2027-01-15', 1).tone, 'muted');
+assert.match(adviceOn(20).title, /今天.*30,000/);
+assert.match(adviceOn(24).title, /明天.*5,000/);
+assert.equal(adviceOn(26).tone, 'ok', '过去的缺口不继续催款');
+assert.equal(adviceOn(31).tone, 'muted', '无计划时保留试算入口');
+const unknownDate = context.fundingEstimate(fixedMonths, leapDay, leapDay, 0);
+assert.equal(unknownDate.plan, null);
+assert.match(unknownDate.issue, /待补日期/);
+assert.equal(context.fundingAdvice(unknownDate, leapDay).tone, 'muted');
+assert.ok(context.fundingEstimate(fixedMonths, leapDay, leapDay, 0, [], new Set([pendingFixed.undated[0].key])).plan);
+assert.equal(context.fundingEstimate([staged], '2027-01-15', '2027-01-31', 1).plan, null, '无效固定金额不显示精确备款');
 
 const inOut = [planOnce(flows[2], '2027-01-03', 8000), planOnce(flows[3], '2027-01-25', 12000)];
 const recovered = cashYear(inOut, 5000);
@@ -1218,4 +1287,4 @@ assert.equal(closedLabel(false, { status: 'error' }), '已结账 · 修改未保
 assert.equal(closedLabel(false, { status: 'unverified' }), '已结账 · 保存待确认');
 assert.equal(closedLabel(true, { status: 'conflict' }), '已结账 · 修改未保存', '旧页历史保存过的内容发生冲突后也不能宣称当前已保存');
 assert.equal(closedLabel(true, null), '已结账并保存');
-console.log('财务回归检查通过：本月分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');
+console.log('财务回归检查通过：资金安排区间、临时试算、分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');
