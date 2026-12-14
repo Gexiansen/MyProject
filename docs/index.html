@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
 <meta name="theme-color" content="#ffffff">
+<meta name="app-version" content="1.0.0">
 <title>家庭财务</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
@@ -51,6 +52,8 @@
   .unlock { position: relative; text-align: center; border-radius: 28px; background: #fffefa; width: min(440px, 46vw); padding: 46px 42px 32px; box-shadow: 0 24px 80px #17372d35, 0 2px 6px #17372d0d; }
   .unlock .brand-mark { width: 56px; height: 56px; margin: auto; }
   .unlock h1 { font-size: 28px; margin: 14px 0 6px; font-weight: 650; letter-spacing: .04em; }
+  .app-version { color: #526e64; font-size: 12px; font-weight: 500; line-height: 1.2; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+  .unlock .app-version { display: inline-block; vertical-align: middle; margin-left: 9px; padding: 3px 8px; border-radius: 6px; background: #eaf3ed; }
   .passcode { display: grid; position: relative; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 9px; margin: 26px 0 0; }
   .passcode span { display: grid; place-items: center; height: 60px; border: 1px solid #d5e0dc; border-radius: 12px; background: #fff; color: var(--ui-accent); font-size: 24px; }
   .passcode input { position: absolute; inset: 0; height: 100%; width: 100%; opacity: 0; cursor: text; }
@@ -93,7 +96,8 @@
   .app-bar, .app-main { max-width: calc(1160px + 2 * var(--gutter)); padding-inline: var(--gutter); margin-inline: auto; }
   .app-bar, .app-brand, .app-nav, .app-nav button, .app-tools, .page-top, .save-label, .demo-button, .page-note, .page-top h2 { display: flex; align-items: center; }
   .app-bar { height: var(--bar); justify-content: space-between; gap: 12px; }
-  .app-brand { gap: 10px; font-size: 20px; font-weight: 700; white-space: nowrap; letter-spacing: .01em; }
+  .app-brand { gap: 10px; font-size: 20px; font-weight: 700; white-space: nowrap; letter-spacing: .01em; line-height: 1.15; }
+  .app-brand .app-version { display: block; margin-top: 2px; }
   .app-tools { gap: 14px; }
   .save-label { font-size: 13px; color: #556d65; gap: 6px; }
   .save-label[data-feedback=saved] { color: var(--ui-accent); }
@@ -671,6 +675,8 @@
 <!-- 应用代码：由上方加载器在依赖就位后手动编译执行 -->
 <script type="text/babel" data-presets="react" id="appScript">
 const { useState, useMemo, useRef, useEffect } = React;
+const APP_VERSION = 'v' + document.querySelector('meta[name="app-version"]').content;
+document.title = '家庭财务 ' + APP_VERSION;
 const {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid, ComposedChart, Line,
@@ -2099,7 +2105,7 @@ function FamilyFinance({ onChangePassword }) {
     <div className="finance-app min-h-screen">
       {!loadError && <header className="app-header">
         <div className="app-bar">
-          <h1 className="app-brand"><BrandMark />家庭财务</h1>
+          <h1 className="app-brand"><BrandMark /><span>家庭财务<small className="app-version">{APP_VERSION}</small></span></h1>
           <nav aria-label="主导航" className="app-nav">
             {primaryTabs.map(({ key, label, icon: Icon }) => (
               <button key={key} aria-current={tab === key ? 'page' : undefined}
@@ -5905,7 +5911,7 @@ function PasswordGate() {
       <Landscape />
       <main className="unlock">
         <BrandMark />
-        <h1>家庭财务</h1>
+        <h1>家庭财务<small className="app-version">{APP_VERSION}</small></h1>
         <p className="text-slate-500">输入 6 位数字密码，打开家庭账本</p>
         <div className="passcode">
           <input ref={passwordInputRef} type="password" inputMode="numeric" pattern="[0-9]*" maxLength="6"

@@ -772,8 +772,13 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     await stored(); await observe();
+    const version = await p.evaluate(() => 'v' + document.querySelector('meta[name="app-version"]').content);
+    assert.match(version, /^v\d+\.\d+\.\d+$/);
+    assert.equal(await p.evaluate(() => document.title), '家庭财务 ' + version);
+    assert.equal(await p.locator('.unlock .app-version').innerText(), version);
     await p.getByRole('textbox', { name: '6位数字密码', exact: true }).fill(password);
     await click('打开');
+    assert.equal(await p.locator('.app-brand .app-version').innerText(), version);
     return { tab, p, observe, stored, button, click, text };
   };
   const layout = async view => {
