@@ -880,12 +880,15 @@ for (const key of ['records', 'accounts', 'monthMeta', 'monthStatus', 'amountDra
 }
 const editFixed = action => vm.runInContext(`(() => {
   const rec = records[sel], closingAccounts = accounts, entryOrder = accounts, isClosed = monthStatus[sel] === 'closed';
+  const latestMonth = months[months.length - 1];
+  ${between('  const isHistorical = sel <', '  const preserveMonthAccounts =')}
   ${between('  const markInputReviewed =', '  const addMonth =')}
   ${between('  let inc = 0, exp = 0;', '  const reopenMonth =')}
   ${action}
 })()`, draftContext);
 for (const raw of ['1050', '1', '', '-']) {
   editFixed(`setAmountValue(accounts[0], ${JSON.stringify(raw)})`);
+  if (raw !== '-') assert.equal(draftContext.records[editMonth].rent, raw === '' ? '' : Number(raw), '最新月份继续实时预览');
   assert.equal(draftContext.accounts[0].fixedAmount, 12000, '逐键输入和删除均不更新默认金额');
   assert.equal(draftContext.monthMeta[editMonth].pendingAmountOriginals.rent, 10500);
   assert.equal(editFixed('return closeBlockers.length'), 1, '合法但未确认的草稿也阻断结账');
@@ -908,11 +911,56 @@ editFixed('closeMonth()');
 assert.equal(draftContext.monthStatus[editMonth], 'closed');
 assert.equal(Object.keys(draftContext.amountDrafts).length + Object.keys(draftContext.amountOriginals).length, 0);
 draftContext.monthStatus[editMonth] = 'draft';
-draftContext.months.push('2026-10');
+draftContext.months.push('2026-10', '2026-11');
+draftContext.records['2026-10'] = { rent: 1450 };
+draftContext.records['2026-11'] = { rent: 1450 };
+draftContext.monthStatus['2026-10'] = 'closed';
+draftContext.monthStatus['2026-11'] = 'closed';
+draftContext.monthMeta['2026-11'] = { reviewRequired: true, reviewReason: '已有复核原因' };
+const reloadRentDraft = () => {
+  const { accounts, records, monthMeta, monthStatus } = draftContext;
+  const backup = JSON.parse(JSON.stringify({ accounts, records, monthMeta, monthStatus }));
+  const restored = run('normalizeImportedData')(backup);
+  const meta = restored.monthMeta[editMonth];
+  Object.assign(draftContext, restored, {
+    amountDrafts: { ...meta.pendingAmountDrafts }, amountOriginals: { ...meta.pendingAmountOriginals }, amountErrors: {},
+  });
+};
+for (const raw of ['', '1', '14', '145', '1450', '1450.', '1450.00']) {
+  editFixed(`setAmountValue(accounts[0], "${raw}")`);
+  assert.equal(draftContext.records[editMonth].rent, 1450, '历史月中间输入不能改写实录');
+  assert.equal(draftContext.monthMeta['2026-10']?.reviewRequired, undefined);
+}
+reloadRentDraft();
+editFixed('finishAmountEdit(accounts[0], amountDrafts.rent)');
+assert.equal(draftContext.monthMeta['2026-10']?.reviewRequired, undefined, '等值金额不触发复核');
+for (const raw of ['', '-']) {
+  editFixed(`setAmountValue(accounts[0], "${raw}")`);
+  editFixed('finishAmountEdit(accounts[0], amountDrafts.rent)');
+  reloadRentDraft();
+  assert.equal(editFixed('return closeBlockers.length'), 1);
+  editFixed('restoreAmountValue(accounts[0])');
+  assert.equal(draftContext.records[editMonth].rent, 1450);
+  assert.equal(draftContext.monthMeta['2026-10']?.reviewRequired, undefined, '恢复原值不触发复核');
+}
 editFixed('setAmountValue(accounts[0], "2000")');
+reloadRentDraft();
 assert.equal(draftContext.monthMeta[editMonth].pendingAmountOriginals.rent, 1450, '重开后使用上次结账值作为新的原值');
-editFixed('finishAmountEdit(accounts[0], "2000")');
+editFixed('finishAmountEdit(accounts[0], amountDrafts.rent)');
+assert.equal(draftContext.records[editMonth].rent, 2000);
+assert.equal(draftContext.monthMeta['2026-10'].reviewRequired, true, '历史金额确认后标记后续已结账月');
+assert.equal(draftContext.monthMeta['2026-11'].reviewReason, '已有复核原因');
 assert.equal(draftContext.accounts[0].fixedAmount, 1450, '更早月份的有效修改不影响默认值');
+// 旧版备份的实录可与未确认的预览相同。确认或恢复都不能遗漏对后续月份的保护。
+for (const restore of [false, true]) {
+  draftContext.monthMeta['2026-10'] = {};
+  draftContext.records[editMonth].rent = 0;
+  draftContext.monthMeta[editMonth] = { pendingAmountDrafts: { rent: '0' }, pendingAmountOriginals: { rent: -5.25 } };
+  reloadRentDraft();
+  editFixed(restore ? 'restoreAmountValue(accounts[0])' : 'finishAmountEdit(accounts[0], amountDrafts.rent)');
+  assert.equal(draftContext.records[editMonth].rent, restore ? -5.25 : 0);
+  assert.equal(draftContext.monthMeta['2026-10'].reviewRequired, true);
+}
 
 const scripts = [];
 let timeout;

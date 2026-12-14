@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-version" content="1.0.0">
+<meta name="app-version" content="1.0.1">
 <title>家庭财务</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
@@ -214,6 +214,15 @@
   .trend-legend button::before { border-top: 2px dashed #da9242; }
   .trend-legend button[aria-pressed=false] { text-decoration: line-through; color: #77877e; }
   .trend-chart { height: 193px; margin: 4px 0 16px -6px; }
+  .monthly-legend { display:flex; flex-wrap:wrap; gap:5px 16px; align-items:center; margin:12px 0 4px; font-size:13px; color:var(--ui-muted); }
+  .monthly-legend span { display:inline-flex; align-items:center; gap:6px; }
+  .monthly-legend span::before { content:''; width:15px; border-top:3px solid var(--series); }
+  .monthly-legend .rate::before { border-top:2px dashed var(--series); }
+  .monthly-legend .bar::before { width:10px; height:10px; border:none; background:var(--series); border-radius:2px; }
+  .monthly-plot { overflow-x:auto; overscroll-behavior-x:contain; }
+  .monthly-plot:focus-visible { outline:2px solid #65af99; outline-offset:2px; border-radius:6px; }
+  .monthly-latest { background:#f0f7f3; border-radius:12px; padding:12px 14px; margin:12px 0; }
+  .monthly-latest dd { font-size:17px; }
   .trend-footer { justify-content: space-between; margin-top: auto; border-top: 1px solid var(--ui-line); padding-top: 13px; font-size: 13px; flex-wrap: wrap; min-height: 36px; }
   .trend-footer button { margin: -10px 0; }
   .allocation > .panel-heading { min-height: 44px; }
@@ -436,6 +445,7 @@
   .fund-urgent { --fund-bg:#fff0ed; --fund-fg:#ad352d; }
   .fund-muted { --fund-bg:#f2f5f4; --fund-fg:#485f57; }
   .fund-entry { display:flex; text-align:left; align-items:center; gap:12px; width:100%; margin-top:14px; }
+  .dashboard-grid > .fund-urgent { grid-column:1 / -1; margin:0; border:1px solid #f5ccc5; overflow-wrap:anywhere; }
   .fund-entry:hover { filter:brightness(.98); }
   .fund-entry > span { flex:1; min-width:0; }
   .fund-entry b { font-size:16px; }
@@ -1054,7 +1064,7 @@ function saveFinancialData(payload, expectedRaw) {
 
 function markLaterMonthsForReview(meta, month, records, monthStatus) {
   const next = { ...meta };
-  Object.keys(records).filter((key) => key > month && monthStatus[key] === 'closed').forEach((key) => {
+  Object.keys(records).filter((key) => key > month && monthStatus[key] === 'closed' && !meta[key]?.reviewRequired).forEach((key) => {
     next[key] = { ...(next[key] || {}), reviewRequired: true, reviewReason: `${month} 的历史金额或记录已变更` };
   });
   return next;
@@ -1565,7 +1575,7 @@ function FamilyFinance({ onChangePassword }) {
   const [loadError, setLoadError] = useState(loaded.error);
 
   const today = useLocalDay();
-  const [planTarget, setPlanTarget] = useState('');
+  const [planTarget, setPlanTarget] = useState(null);
   const [accounts, setAccounts] = useState(() =>
     saved ? saved.accounts.map((a) => ({ ...a, active: a.active !== false })) : demo.accounts.map((a) => ({ ...a }))
   );
@@ -1580,6 +1590,7 @@ function FamilyFinance({ onChangePassword }) {
   const [lastExportAt, setLastExportAt] = useState(() => saved?.lastExportAt || null);
   const [isDemoData, setIsDemoData] = useState(() => saved ? saved.isDemoData === true : true);
   const [tab, setTab] = useState('overview');
+  const [goalSourceTarget, setGoalSourceTarget] = useState(null);
   const [closingRequestedMonth, setClosingRequestedMonth] = useState(null);
   useEffect(() => { if (tab !== 'closing') setClosingRequestedMonth(null); }, [tab]);
   const [range, setRange] = useState('1y');
@@ -1593,6 +1604,10 @@ function FamilyFinance({ onChangePassword }) {
   const [importPreview, setImportPreview] = useState(null);
   const [importSaving, setImportSaving] = useState(false);
   const [importResult, setImportResult] = useState(null);
+  useEffect(() => {
+    // 在总览内导入时 tab 不变，也要让新账本的状态和紧急备款进入视口。
+    if (importResult?.imported) window.scrollTo(0, 0);
+  }, [importResult]);
   const [demoOpen, setDemoOpen] = useState(false);
   useEffect(() => { setDemoOpen(false); }, [tab, isDemoData]);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -1720,7 +1735,14 @@ function FamilyFinance({ onChangePassword }) {
   };
 
   useEffect(() => {
+    if (tab !== 'goals') setGoalSourceTarget(null);
     const frame = requestAnimationFrame(() => {
+      const target = tab === 'goals' && document.querySelector('[data-goal-source-target]');
+      if (target) {
+        target.scrollIntoView({ block: 'start' });
+        target.focus({ preventScroll: true });
+        return;
+      }
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       document.querySelector('main')?.focus({ preventScroll: true });
     });
@@ -2038,7 +2060,7 @@ function FamilyFinance({ onChangePassword }) {
     setLastExportAt(data.lastExportAt);
     setIsDemoData(data.isDemoData);
     setLoadError(null);
-    setImportResult({ type: 'success', message: `导入完成：${importPreview.summary.accountCount} 个账户，${importPreview.summary.monthCount} 个月度记录。` });
+    setImportResult({ type: 'success', imported: true, message: `导入完成：${importPreview.summary.accountCount} 个账户，${importPreview.summary.monthCount} 个月度记录。` });
     setImportPreview(null);
     setTab('overview');
   };
@@ -2070,10 +2092,10 @@ function FamilyFinance({ onChangePassword }) {
     setTab('accounts');
   };
 
-  const selectedAccount = accounts.find(a => a.id === planTarget);
+  const selectedAccount = planTarget && accounts.find(a => a.id === planTarget.id);
   const selectedDebt = selectedAccount?.type === 'liability' ? selectedAccount : null;
   const plannedAccount = selectedDebt ? accounts.find(a => a.plan?.debtId === selectedDebt.id) : selectedAccount;
-  const managePlan = (id) => id ? setPlanTarget(id) : setTab('accounts');
+  const managePlan = (id, calendarItem) => id ? setPlanTarget({ id, calendarItem }) : setTab('accounts');
   const applyPlan = ({ accountId, name, plan }) => {
     const month = latest?.month;
     if (month && plan && accounts.find(a => a.id === accountId)?.isFixed && Object.hasOwn(records[month], accountId)
@@ -2090,9 +2112,10 @@ function FamilyFinance({ onChangePassword }) {
         return updated;
       });
     });
-    setPlanTarget('');
+    setPlanTarget(null);
   };
 
+  const hasClosingDraft = tab === 'closing' && Object.keys(monthMeta[closingRequestedMonth]?.pendingAmountDrafts || {}).length > 0;
   const primaryTabs = [
     { key: 'overview', label: '总览', icon: Grid },
     { key: 'annual', label: '年度小结', icon: BarChart3 },
@@ -2124,7 +2147,7 @@ function FamilyFinance({ onChangePassword }) {
             </button>}
             <div className="save-label" role="status" data-feedback={saveStatus}>
               {storageIssue ? <span className="text-rose-700">{storageIssue.status === 'conflict' ? '保存已暂停' : storageIssue.status === 'unverified' ? '保存待确认' : '本机保存失败'}</span>
-                : persistedPayload === payload ? <><Check aria-hidden="true" /><span className="saved-text">已保存</span></> : '保存中'}
+                : persistedPayload === payload ? <><Check aria-hidden="true" /><span className="saved-text">{hasClosingDraft ? '草稿已保存' : '已保存'}</span></> : '保存中'}
             </div>
             <div ref={moreMenuRef} className="relative">
             <button ref={moreButtonRef} onClick={() => setMoreMenuOpen((open) => !open)} aria-label="更多" title="更多" aria-expanded={moreMenuOpen} aria-haspopup="menu" aria-controls="more-menu" className="more">
@@ -2195,6 +2218,7 @@ function FamilyFinance({ onChangePassword }) {
             withdrawalRate={withdrawalRate} setWithdrawalRate={setWithdrawalRate}
             accounts={accounts} records={records} range={range} setRange={setRange} goals={goals} setTab={setTab}
             monthMeta={monthMeta} monthStatus={monthStatus} lastExportAt={lastExportAt} onExport={() => exportData()}
+            onCheckGoalSource={(id) => { setGoalSourceTarget(id); setTab('goals'); }}
             onOpenLatestClosing={() => { setClosingRequestedMonth(latest?.month || null); setTab('closing'); }} />
         )}
         {tab === 'accounts' && (
@@ -2204,18 +2228,18 @@ function FamilyFinance({ onChangePassword }) {
         {tab === 'closing' && (
           <Closing accounts={accounts} setAccounts={setAccounts} records={records} setRecords={setRecords}
             series={series} monthStatus={monthStatus} setMonthStatus={setMonthStatus} monthMeta={monthMeta} setMonthMeta={setMonthMeta}
-            goals={goals} goalHistory={goalHistory} setGoalHistory={setGoalHistory} initialMonth={closingRequestedMonth || reviewMonths[0]}
+            goals={goals} goalHistory={goalHistory} setGoalHistory={setGoalHistory} initialMonth={closingRequestedMonth || reviewMonths[0]} onMonthChange={setClosingRequestedMonth}
             isDataPersisted={payload === persistedPayload} storageIssue={storageIssue}
             onRetrySave={() => setSaveAttempt((attempt) => attempt + 1)} onExportCopy={() => exportData({ copyOnly: true })} onReloadSaved={reloadSavedData} />
         )}
-        {tab === 'goals' && <Goals goals={goals} setGoals={setGoals} goalHistory={goalHistory}
+        {tab === 'goals' && <Goals goals={goals} setGoals={setGoals} goalHistory={goalHistory} sourceTarget={goalSourceTarget}
           accounts={accounts} records={records} latest={latest} series={series} monthMeta={monthMeta} />}
         {tab === 'annual' && <Annual annual={annual} />}
         </>}
       </main>
 
       {selectedAccount && <PlanEditor account={plannedAccount || null} accounts={accounts} debt={selectedDebt}
-        today={today} onApply={applyPlan} onClose={() => setPlanTarget('')} />}
+        today={today} calendarItem={planTarget.calendarItem} onApply={applyPlan} onClose={() => setPlanTarget(null)} />}
       {resetOpen && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div ref={resetDialogRef} role="dialog" aria-modal="true" aria-labelledby="reset-data-title" tabIndex="-1" className="ui-dialog max-w-sm">
@@ -2567,11 +2591,8 @@ function FundingDialog({ plan, basis, today, invalidFixed, onCalendar, onClose }
   </div>;
 }
 
-function FundingEntry({ accounts, plan, records, monthStatus, monthMeta, today, invalidFixed, onCalendar }) {
+function FundingEntry({ plan, basis, advice, today, invalidFixed, onCalendar }) {
   const [open, setOpen] = useState(false);
-  const basis = monthOpening(accounts, records, monthStatus, monthMeta, plan.month);
-  const result = invalidFixed ? null : monthlyFunding(plan, basis.amount);
-  const advice = fundingAdvice(plan, result, basis.amount, today, invalidFixed);
   const Icon = advice.tone === 'ok' ? Shield : advice.tone === 'muted' ? Info : AlertTriangle;
   return <>
     <button className={'fund-entry fund-' + advice.tone} aria-label="查看资金安排" aria-describedby="fund-message" onClick={() => setOpen(true)}>
@@ -2830,7 +2851,7 @@ function PlanCalendar({ months, initialMonth, today, onManage, onClose }) {
             </div>}
           </div>
           {active.items.map((item, index) => (
-            <button key={index} className="pc-item" onClick={() => onManage(item.accountId)}>
+            <button key={index} className="pc-item" onClick={() => onManage(item.accountId, { ...item, month: active.month })}>
               <span className="pc-date">{item.date === today ? '今天' : item.date ? item.date.slice(-2) + ' 日' : '待补'}</span>
               <span>
                 <span className="font-semibold">{item.name}</span>
@@ -2848,7 +2869,7 @@ function PlanCalendar({ months, initialMonth, today, onManage, onClose }) {
   );
 }
 
-function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
+function PlanEditor({ account, accounts, debt, today, calendarItem, onApply, onClose }) {
   const expenses = accounts.filter(a => a.type === 'expense' && isActive(a) && !a.plan);
   const [accountId, setAccountId] = useState(account?.id ?? (expenses.length ? null : ''));
   const target = account || accounts.find(a => a.id === accountId);
@@ -2909,11 +2930,50 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
   const linked = draft.debtId !== '';
   const repeating = custom || draft.interval !== 0;
   const currentMonth = today.slice(0, 7);
-  const canAdjustCurrent = account?.plan && repeating && !error && planDueDate(plan, currentMonth)
-    && !draft.changes.some(row => row.month === currentMonth);
+  const adjustmentMonth = calendarItem?.month || currentMonth;
+  const changeIndex = draft.changes.findIndex(row => row.month === adjustmentMonth);
+  const canAdjust = account?.plan && repeating && !calendarItem?.extra && !error && planDueDate(plan, adjustmentMonth);
+  const adjustButton = canAdjust && changeIndex < 0 && (
+    <button type="button" className={calendarItem ? 'ui-button-secondary' : 'pe-add'} data-dialog-autofocus={calendarItem ? true : undefined}
+      onClick={() => addRow('changes', { month: adjustmentMonth, scope: 'once', amount: '' })}>
+      {adjustmentMonth === currentMonth ? '仅调本月' : `仅调 ${adjustmentMonth.slice(0, 4)} 年 ${Number(adjustmentMonth.slice(-2))} 月`}
+    </button>
+  );
   const debts = accounts.filter(a => a.type === 'liability' && (a.id === draft.debtId ||
     (isActive(a) && !accounts.some(other => other.id !== accountId && other.plan?.debtId === a.id))));
   const title = debt ? '还款计划' : type === 'income' ? '收款计划' : '付款计划';
+  const describeReplacement = () => {
+    const previous = target.plan;
+    const lines = [];
+    const schedule = p => p.interval
+      ? `${p.start} 起${p.end ? '至 ' + p.end : ''}，${p.interval === 1 ? '每月' : '每 ' + p.interval + ' 个月'}默认 ${planMoney(p.amount)}`
+      : p.start + ' 一次性 ' + planMoney(p.amount);
+    if (!previous) {
+      lines.push('每月固定 ' + planMoney(Number(target.fixedAmount) || 0) + ' → ' + schedule(plan));
+    } else if (previous.start !== plan.start || previous.end !== plan.end || previous.interval !== plan.interval || previous.amount !== plan.amount) {
+      lines.push(schedule(previous) + ' → ' + schedule(plan));
+    }
+
+    // 比较该期实际采用的常规金额，包含此前「从本期起」的调额，跳过的期次按零显示。
+    const before = new Map(previous?.changes.map(row => [row.month, row]));
+    const after = new Map(plan.changes.map(row => [row.month, row]));
+    for (const month of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+      const old = before.get(month), next = after.get(month);
+      if (old?.amount === next?.amount && old?.scope === next?.scope) continue;
+      const payment = p => p && planDueDate(p, month) ? planMoney(regularPayment(p, month)?.amount ?? 0) : '无常规收付';
+      const date = planDueDate(plan, month) || planDueDate(previous, month);
+      const scope = !next ? '取消调整' : next.scope === 'once' ? '仅本期' : '从本期起，后续调整优先';
+      const reverts = old?.scope === 'future' && next?.scope !== 'future' ? '，同时取消原调整对后续各期的影响' : '';
+      lines.push(`${date} · ${scope}${reverts} · ${payment(previous)} → ${payment(plan)}`);
+    }
+    const extras = previous?.extras || [];
+    for (const date of [...new Set([...extras, ...plan.extras].map(row => row.date))].sort()) {
+      const describe = rows => rows.filter(row => row.date === date).map(row => [row.label, planMoney(row.amount)].filter(Boolean).join(' ')).join('、') || '无';
+      const original = describe(extras), updated = describe(plan.extras);
+      if (original !== updated) lines.push(`${date} · 额外收付 · ${original} → ${updated}`);
+    }
+    return lines;
+  };
   const removeButton = (key, i) => (
     <button type="button" className="text-rose-700 w-11 grid place-items-center" aria-label={'移除第 ' + (i + 1) + ' 条' + (key === 'extras' ? '额外收付' : '金额调整')}
       onClick={() => editRow(key, i, null)}><Trash2 width="17" height="17" /></button>
@@ -2950,9 +3010,21 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
           {debt && account && <p className="text-sm text-slate-600">还款支出账户 · {account.member} · {account.name}</p>}
           {target && !isActive(target) && <p className="text-sm text-amber-800">关联支出已停用，计划暂停。请在账户管理的「已停用」中重新启用该支出。</p>}
           {target?.isFixed && <p className="text-xs rounded-lg bg-amber-50 text-amber-800 p-3">原每月固定支出 {planMoney(Number(target.fixedAmount) || 0)} 将由此计划替代，已录入的金额保持不变，请在当前月度草稿中核对。</p>}
+          {calendarItem && account?.plan && <div className="rounded-xl bg-pine-50 p-3 text-pine-800 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{calendarItem.date} · 原定{calendarItem.extra ? '额外' : ''}{type === 'income' ? '收' : '付'} <b>{planMoney(calendarItem.amount)}</b></span>
+              {calendarItem.extra ? <button type="button" className="ui-button-secondary" data-dialog-autofocus
+                onClick={() => document.getElementById('plan-extras-heading')?.focus()}>查看额外收付</button>
+                : changeIndex >= 0 ? <button type="button" className="ui-button-secondary" data-dialog-autofocus
+                  onClick={() => document.getElementById('plan-change-amount-' + changeIndex)?.focus()}>
+                  {draft.changes[changeIndex].scope === 'future' ? '编辑连续调整' : '编辑本期调整'}
+                </button> : adjustButton}
+            </div>
+            {repeating && <p className="mt-1 text-xs">修改每期金额会影响所有未单独调整的常规收付。</p>}
+          </div>}
           <div className="pe-grid">
             <Field label="每期金额（元）" htmlFor="plan-amount">
-              <input id="plan-amount" inputMode="decimal" placeholder="0.00" data-dialog-autofocus={account ? true : undefined}
+              <input id="plan-amount" inputMode="decimal" placeholder="0.00" data-dialog-autofocus={account && !calendarItem ? true : undefined}
                 value={draft.amount} onChange={e => update({ amount: e.target.value })} />
             </Field>
             <Field label="重复周期" htmlFor="plan-cycle">
@@ -2990,7 +3062,7 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
             {(repeating || draft.changes.length > 0) && <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold">金额调整</h4>
-                {canAdjustCurrent && <button type="button" className="pe-add" onClick={() => addRow('changes', { month: currentMonth, scope: 'once', amount: '' })}>仅调本月</button>}
+                {!calendarItem && adjustButton}
                 <button type="button" className="pe-add" disabled={!repeating} onClick={() => addRow('changes', { month: '', scope: 'once', amount: '' })}><PlusCircle width="16" />添加金额调整</button>
               </div>
               {draft.changes.length > 0 && <p className="text-xs text-slate-500">{repeating ? '只调整常规收付。「仅本期」填 0 可跳过该期。' : '一次性计划不支持调整，请先移除下列调整。'}</p>}
@@ -3010,7 +3082,7 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
               ))}
             </>}
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold">{linked ? '额外还款' : '额外收付'}</h4>
+              <h4 id="plan-extras-heading" tabIndex="-1" className="text-sm font-semibold">{linked ? '额外还款' : '额外收付'}</h4>
               <button type="button" className="pe-add" onClick={() => addRow('extras', { date: repeating ? '' : draft.start, label: linked ? '还本' : '', amount: '' })}><PlusCircle width="16" />添加额外收付</button>
             </div>
             {draft.extras.length > 0 && <p className="text-xs text-slate-500">每笔会另行计入当月合计，常规金额照常计算。</p>}
@@ -3050,7 +3122,11 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
         <div ref={confirmRef} role="alertdialog" aria-modal="true" aria-labelledby="plan-confirm-title" aria-describedby="plan-confirm-text" tabIndex="-1" className="ui-dialog max-w-sm">
           <div className="ui-dialog-body">
             <h3 id="plan-confirm-title" className="font-semibold mb-2">{confirm === 'delete' ? '删除收付计划？' : '替换原有设置？'}</h3>
-            <p id="plan-confirm-text" className="text-sm text-slate-600">「{target.member} · {target.name}」{confirm === 'delete' ? '将停止计划提醒与核对，所有调整和额外收付将一并移除。' : target.isFixed ? '的每月固定支出将由新计划替代，新建月份需核对实际金额。' : '将使用这次设置的日期、金额和特殊安排。'}已录入的账本金额与负债余额保持不变。</p>
+            <div id="plan-confirm-text" className="text-sm text-slate-600 space-y-3">
+              <p>「{target.member} · {target.name}」{confirm === 'delete' ? '将停止计划提醒与核对，所有调整和额外收付将一并移除。' : target.isFixed ? '的每月固定支出将由新计划替代，新建月份需核对实际金额。' : '将使用本次设置。'}</p>
+              {confirm === 'replace' && describeReplacement().map((line, i) => <p key={i} className="rounded-lg bg-pine-50 p-3 font-medium text-pine-800">{line}</p>)}
+              <p>已录入的账本金额与负债余额保持不变。</p>
+            </div>
           </div>
           <div className="ui-dialog-footer">
             <button data-dialog-autofocus onClick={() => setConfirm('')} className="ui-button-secondary">返回修改</button>
@@ -3062,7 +3138,7 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
   );
 }
 
-function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatus }) {
+function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatus, children }) {
   const [opened, setOpened] = useState('');
   const current = today.slice(0, 7);
   const months = useMemo(() => {
@@ -3082,7 +3158,15 @@ function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatu
   const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && fixedExpenseAmount(a) == null);
   const largeAmounts = [thisMonth.expense, thisMonth.income].some(value => planMoney(value).length > 9);
   const hasPlans = accounts.some(a => isActive(a) && (a.plan || (a.type === 'expense' && a.isFixed)));
-  return (
+  const basis = monthOpening(accounts, records, monthStatus, monthMeta, current);
+  const result = invalidFixed.length ? null : monthlyFunding(thisMonth, basis.amount);
+  const advice = fundingAdvice(thisMonth, result, basis.amount, today, invalidFixed.length);
+  const funding = (thisMonth.items.length > 0 || invalidFixed.length > 0) &&
+    <FundingEntry plan={thisMonth} basis={basis} advice={advice} today={today}
+      invalidFixed={invalidFixed.length} onCalendar={() => setOpened(current)} />;
+  return <>
+    {advice.tone === 'urgent' && funding}
+    {children}
     <section className="panel plan-preview" aria-labelledby="plan-preview-heading">
       <div className="plan-row">
         <div className="plan-heading">
@@ -3111,14 +3195,13 @@ function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatu
         {invalidFixed.length > 0 && <button className="plan-urgent" onClick={() => onManage()}>{invalidFixed.length} 项固定金额待核对，未计入 ›</button>}
         {!thisMonth.items.length && !invalidFixed.length && <span>本月暂无计划收付</span>}
       </div>}
-      {(thisMonth.items.length > 0 || invalidFixed.length > 0) && <FundingEntry accounts={accounts} plan={thisMonth} records={records}
-        monthStatus={monthStatus} monthMeta={monthMeta} today={today} invalidFixed={invalidFixed.length} onCalendar={() => setOpened(current)} />}
+      {advice.tone !== 'urgent' && funding}
       {hasPlans && <ForecastEntry months={months} accounts={accounts} records={records} monthMeta={monthMeta}
         monthStatus={monthStatus} invalidFixed={invalidFixed.length} onMonth={setOpened} />}
       {opened && <PlanCalendar months={months} initialMonth={opened} today={today} onClose={() => setOpened('')}
-        onManage={id => { setOpened(''); onManage(id); }} />}
+        onManage={(id, item) => { setOpened(''); onManage(id, item); }} />}
     </section>
-  );
+  </>;
 }
 
 function planDescription(plan, today) {
@@ -3129,7 +3212,45 @@ function planDescription(plan, today) {
   return frequency + (plan.changes.length ? ' · 分期调整' : ' ' + planMoney(plan.amount)) + (count ? ' · 另有 ' + count + ' 笔' : '');
 }
 
-function Overview({ today, onManage, latest, chartData, series, fire, cashflow, withdrawalRate, setWithdrawalRate, accounts, records, range, setRange, goals, setTab, monthMeta, monthStatus, lastExportAt, onExport, onOpenLatestClosing }) {
+function MonthlyPlot({ label, minWidth, range, children }) {
+  const viewport = useRef(null);
+  React.useLayoutEffect(() => {
+    const node = viewport.current;
+    const showLatest = () => { node.scrollLeft = node.scrollWidth; };
+    showLatest();
+    const observer = new ResizeObserver(showLatest);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [minWidth, range]);
+  return <div ref={viewport} role="region" aria-label={label} tabIndex="0" className="monthly-plot"
+    onKeyDown={event => {
+      if (event.key !== 'Home' && event.key !== 'End') return;
+      const node = event.currentTarget;
+      if (node.scrollWidth <= node.clientWidth) return;
+      event.preventDefault();
+      node.scrollLeft = event.key === 'Home' ? 0 : node.scrollWidth;
+    }}>
+    <div style={{ minWidth, height: 224 }}>
+      <ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer>
+    </div>
+  </div>;
+}
+
+function GoalProgressBar({ goal, progress, coverageMonths, coverageTarget }) {
+  const emergency = goal.goalType === 'emergency';
+  const unknown = emergency && coverageMonths == null;
+  const value = unknown ? undefined : Math.max(0, Math.min(100, (emergency ? coverageMonths / coverageTarget : progress) * 100));
+  const description = unknown ? '缺少有效支出，保障待核对' : emergency
+    ? `可覆盖 ${coverageMonths.toFixed(1)} 个月，目标 ${coverageTarget} 个月`
+    : `${(progress * 100).toFixed(1)}%`;
+  return <div role="progressbar" aria-label={goal.name + (emergency ? '保障进度' : '金额进度')}
+    aria-valuemin="0" aria-valuemax="100" aria-valuenow={value} aria-valuetext={description}
+    className="h-2 bg-slate-100 rounded-full overflow-hidden mt-2">
+    {!unknown && <div className={`h-full rounded-full ${emergency && coverageMonths < coverageTarget ? 'bg-amber-500' : 'bg-pine-600'}`} style={{ width: `${value}%` }} />}
+  </div>;
+}
+
+function Overview({ today, onManage, latest, chartData, series, fire, cashflow, withdrawalRate, setWithdrawalRate, accounts, records, range, setRange, goals, setTab, monthMeta, monthStatus, lastExportAt, onExport, onOpenLatestClosing, onCheckGoalSource }) {
   const [expandCat, setExpandCat] = useState(null);
   const [inWan, setInWan] = useState(false);
   const [showDebt, setShowDebt] = useState(true);
@@ -3140,8 +3261,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
     requestAnimationFrame(() => document.getElementById('allocation-title')?.focus({ preventScroll: true }));
   };
   const [moreOpen, setMoreOpen] = useState(false);
-  const planPreview = <PlanPreview key={today.slice(0, 7)} accounts={accounts} today={today} onManage={onManage}
-    records={records} monthMeta={monthMeta} monthStatus={monthStatus} />;
+  const planProps = { accounts, today, onManage, records, monthMeta, monthStatus };
   if (!latest) return (
     <div className="overview">
     <div className="panel text-center">
@@ -3152,7 +3272,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
         {accounts.length > 0 ? '开始月度结账' : '去账户管理'}
       </button>
     </div>
-    {accounts.some(a => a.plan || a.isFixed) && planPreview}
+    {accounts.some(a => a.plan || a.isFixed) && <PlanPreview key={today.slice(0, 7)} {...planProps} />}
     </div>
   );
 
@@ -3300,15 +3420,19 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
       && records[month][account.id] !== '' && records[month][account.id] != null)
     && balanceCheckMonths.every((month) => Number(records[month][account.id]) === Number(records[balanceCheckMonths[0]][account.id]))) : [];
   const unannotatedLargeDrivers = latest.drivers.filter((driver) => Math.abs(driver.contribution) >= 10000 && !driver.reason);
-  const linkedAccountUsage = {};
-  goals.forEach((goal) => (Array.isArray(goal.linkedAccountIds) ? goal.linkedAccountIds : []).forEach((accountId) => { linkedAccountUsage[accountId] = (linkedAccountUsage[accountId] || 0) + 1; }));
-  const duplicateGoalAccounts = Object.keys(linkedAccountUsage).filter((accountId) => linkedAccountUsage[accountId] > 1);
-  const accountIds = new Set(accounts.map((account) => account.id));
-  const missingGoalAccounts = Object.keys(linkedAccountUsage).filter((accountId) => !accountIds.has(accountId));
-  const invalidGoalSourceLinks = goals.flatMap((goal) => (Array.isArray(goal.linkedAccountIds) ? goal.linkedAccountIds : []).filter((accountId) => {
-    const account = accounts.find((item) => item.id === accountId);
-    return account && !isGoalSource(goal, account);
-  }));
+  const sourceOwners = new Map();
+  const duplicateGoalAccounts = new Map();
+  const missingGoalAccounts = new Map();
+  const invalidGoalSourceLinks = [];
+  for (const goal of goals) {
+    for (const id of goal.linkedAccountIds || []) {
+      if (sourceOwners.has(id)) duplicateGoalAccounts.set(id, sourceOwners.get(id));
+      else sourceOwners.set(id, goal.id);
+      const account = accounts.find((item) => item.id === id);
+      if (!account) missingGoalAccounts.set(id, goal.id);
+      else if (!isGoalSource(goal, account)) invalidGoalSourceLinks.push(goal.id);
+    }
+  }
   const exportDate = lastExportAt ? new Date(lastExportAt) : null;
   const exportDaysAgo = exportDate && !Number.isNaN(exportDate.getTime()) ? Math.floor((Date.now() - exportDate.getTime()) / 86400000) : null;
   const trustItems = [];
@@ -3316,9 +3440,9 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
   if (unannotatedLargeDrivers.length > 0) trustItems.push({ title: '大额变化未标注', detail: `${unannotatedLargeDrivers.length} 个账户变化超过 1 万元但尚未填写原因。`, tone: 'amber', action: 'closing', actionLabel: '查看变化' });
   if (Math.abs(latest.nonCashChange) > Math.abs(latest.saved) && Math.abs(latest.nonCashChange) >= 10000) trustItems.push({ title: '非收支变化较大', detail: `非收支变化 ${yuanSign(latest.nonCashChange)}，绝对值超过本期结余。`, tone: 'amber', action: 'closing', actionLabel: '查看变化' });
   if (unchangedBalanceAccounts.length > 0) trustItems.push({ title: '最近三条记录余额不变', detail: `${unchangedBalanceAccounts.length} 个现金、投资或负债账户最近三条记录相同，请确认不是忘记更新；记录不一定连续。`, tone: 'slate', action: 'closing', actionLabel: '核对余额' });
-  if (duplicateGoalAccounts.length > 0) trustItems.push({ title: '目标资金重复计算', detail: `${duplicateGoalAccounts.length} 个资产账户同时关联多个目标。`, tone: 'rose', action: 'goals', actionLabel: '检查目标来源' });
-  if (missingGoalAccounts.length > 0) trustItems.push({ title: '目标关联账户已不存在', detail: `${missingGoalAccounts.length} 个目标资金账户无法在账户管理中找到。`, tone: 'rose', action: 'goals', actionLabel: '检查目标来源' });
-  if (invalidGoalSourceLinks.length > 0) trustItems.push({ title: '目标资金来源不符合口径', detail: `${invalidGoalSourceLinks.length} 个关联账户已不计入目标进度，请到家庭目标中重新选择资金来源。`, tone: 'rose', action: 'goals', actionLabel: '检查目标来源' });
+  if (duplicateGoalAccounts.size) trustItems.push({ title: '目标资金重复计算', detail: `${duplicateGoalAccounts.size} 个资产账户同时关联多个目标。`, tone: 'rose', goalId: duplicateGoalAccounts.values().next().value, actionLabel: '检查目标来源' });
+  if (missingGoalAccounts.size) trustItems.push({ title: '目标关联账户已不存在', detail: `${missingGoalAccounts.size} 个目标资金账户无法在账户管理中找到。`, tone: 'rose', goalId: missingGoalAccounts.values().next().value, actionLabel: '检查目标来源' });
+  if (invalidGoalSourceLinks.length > 0) trustItems.push({ title: '目标资金来源不符合口径', detail: `${invalidGoalSourceLinks.length} 个关联账户已不计入目标进度，请到家庭目标中重新选择资金来源。`, tone: 'rose', goalId: invalidGoalSourceLinks[0], actionLabel: '检查目标来源' });
   if (exportDaysAgo == null) trustItems.push({ title: '尚无导出备份记录', detail: '建议完成首次数据导出，并将 JSON 保存在其他位置。', tone: 'slate', action: 'export', actionLabel: '导出备份' });
   else if (exportDaysAgo > 30) trustItems.push({ title: '备份超过 30 天', detail: `距离上次导出已经 ${exportDaysAgo} 天。`, tone: 'amber', action: 'export', actionLabel: '导出备份' });
   const criticalTrustItems = trustItems.filter((item) => item.tone === 'rose');
@@ -3330,7 +3454,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
           <p className="text-sm font-medium">{item.title}</p>
           <p className="text-sm text-slate-600 mt-1 leading-5">{item.detail}</p>
         </div>
-        <button onClick={() => item.action === 'export' ? onExport() : item.action === 'closing' ? onOpenLatestClosing() : setTab(item.action)} className="shrink-0 min-h-10 px-2 text-sm text-pine-700 rounded-lg hover:bg-pine-50">{item.actionLabel}</button>
+        <button onClick={() => item.action === 'export' ? onExport() : item.action === 'closing' ? onOpenLatestClosing() : onCheckGoalSource(item.goalId)} className="shrink-0 min-h-10 px-2 text-sm text-pine-700 rounded-lg hover:bg-pine-50">{item.actionLabel}</button>
       </div>
     </div>
   );
@@ -3377,61 +3501,61 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
   return (
     <div className="overview">
       <div className="dashboard-grid">
-        <section aria-labelledby="asset-status-title" className="wealth">
-          <Landscape compact />
-          <div className="balance-content">
-            <div className="flex items-center gap-2">
-              <Wallet width="20" height="20" /><h2 id="asset-status-title">家庭净资产</h2>
-              <button onClick={() => setInWan(!inWan)} aria-label={inWan ? '总览金额切换为元' : '总览金额切换为万元'} className="unit-toggle">
-                {inWan ? '万元' : '元'}<SwitchUnits width="13" height="13" />
-              </button>
-            </div>
-            <div className="balance-amount">{amount(latest.nw)}</div>
-            {latest.netChange != null && previousMonth
-              ? <div className="balance-change">
-                  <span className={latest.netChange < 0 ? 'negative' : ''}>
-                    <TrendUp width="15" height="15" className={latest.netChange < 0 ? 'scale-y-[-1]' : ''} />
-                    {signed(latest.netChange)}
-                  </span>
-                  较 {previousMonth.month}
-                </div>
-              : <div className="text-sm text-white/80">首条月末记录</div>}
-            <dl className="balance-detail">
-              <div><dt>总资产</dt><dd>{amount(latest.assets)}</dd></div>
-              <div><dt>总负债</dt><dd>{amount(latest.liab)}</dd></div>
-            </dl>
-            <span className="sr-only">截至 {latestMonthLabel}末</span>
-          </div>
-        </section>
-
-        <section aria-labelledby="monthly-cashflow-title" className="panel flow-panel">
-          <h2 id="monthly-cashflow-title" className="ui-section-title panel-heading"><PiggyBank />{latestMonthLabel}现金流</h2>
-          <div className="flow-total">
-            <div>
-              <p>本期结余</p>
-              <strong className={latest.saved < 0 ? 'text-rose-700' : ''}>{amount(latest.saved)}</strong>
-            </div>
-            <div className="text-right">
-              <p>储蓄率</p>
-              <b className={!latest.inc ? 'text-slate-500' : latest.saved / latest.inc < 0 ? 'text-rose-700' : 'text-emerald-700'}>
-                {latest.inc ? (latest.saved / latest.inc * 100).toFixed(1) + '%' : '—'}
-              </b>
-            </div>
-          </div>
-          <dl className="flow-rows">
-            {[['收入', latest.inc], ['支出', latest.exp]].map(([label, value]) => (
-              <div key={label}>
-                <dt><ArrowIn width="16" height="16" />{label}</dt>
-                <div className="flow-track" aria-hidden="true">
-                  <div style={{ width: Math.abs(value) / (Math.max(Math.abs(latest.inc), Math.abs(latest.exp)) || 1) * 100 + '%' }} />
-                </div>
-                <dd className={value < 0 ? 'text-rose-700' : ''}>{amount(value)}</dd>
+        <PlanPreview key={today.slice(0, 7)} {...planProps}>
+          <section aria-labelledby="asset-status-title" className="wealth">
+            <Landscape compact />
+            <div className="balance-content">
+              <div className="flex items-center gap-2">
+                <Wallet width="20" height="20" /><h2 id="asset-status-title">家庭净资产</h2>
+                <button onClick={() => setInWan(!inWan)} aria-label={inWan ? '总览金额切换为元' : '总览金额切换为万元'} className="unit-toggle">
+                  {inWan ? '万元' : '元'}<SwitchUnits width="13" height="13" />
+                </button>
               </div>
-            ))}
-          </dl>
-        </section>
+              <div className="balance-amount">{amount(latest.nw)}</div>
+              {latest.netChange != null && previousMonth
+                ? <div className="balance-change">
+                    <span className={latest.netChange < 0 ? 'negative' : ''}>
+                      <TrendUp width="15" height="15" className={latest.netChange < 0 ? 'scale-y-[-1]' : ''} />
+                      {signed(latest.netChange)}
+                    </span>
+                    较 {previousMonth.month}
+                  </div>
+                : <div className="text-sm text-white/80">首条月末记录</div>}
+              <dl className="balance-detail">
+                <div><dt>总资产</dt><dd>{amount(latest.assets)}</dd></div>
+                <div><dt>总负债</dt><dd>{amount(latest.liab)}</dd></div>
+              </dl>
+              <span className="sr-only">截至 {latestMonthLabel}末</span>
+            </div>
+          </section>
 
-        {planPreview}
+          <section aria-labelledby="monthly-cashflow-title" className="panel flow-panel">
+            <h2 id="monthly-cashflow-title" className="ui-section-title panel-heading"><PiggyBank />{latestMonthLabel}现金流</h2>
+            <div className="flow-total">
+              <div>
+                <p>本期结余</p>
+                <strong className={latest.saved < 0 ? 'text-rose-700' : ''}>{amount(latest.saved)}</strong>
+              </div>
+              <div className="text-right">
+                <p>储蓄率</p>
+                <b className={!latest.inc ? 'text-slate-500' : latest.saved / latest.inc < 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                  {latest.inc ? (latest.saved / latest.inc * 100).toFixed(1) + '%' : '—'}
+                </b>
+              </div>
+            </div>
+            <dl className="flow-rows">
+              {[['收入', latest.inc], ['支出', latest.exp]].map(([label, value]) => (
+                <div key={label}>
+                  <dt><ArrowIn width="16" height="16" />{label}</dt>
+                  <div className="flow-track" aria-hidden="true">
+                    <div style={{ width: Math.abs(value) / (Math.max(Math.abs(latest.inc), Math.abs(latest.exp)) || 1) * 100 + '%' }} />
+                  </div>
+                  <dd className={value < 0 ? 'text-rose-700' : ''}>{amount(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </PlanPreview>
 
         <section className="panel trend-panel" aria-labelledby="trend-title">
           <div className="panel-heading">
@@ -3591,15 +3715,12 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
             {activeGoalPlans.length > 0 ? <div aria-label="重点家庭目标" className="divide-y divide-slate-100">
               {activeGoalPlans.slice(0, 2).map((goal) => {
                 const isEmergency = goal.goalType === 'emergency';
-                const displayedProgress = isEmergency ? (goal.coverageMonths == null ? null : goal.coverageMonths / goal.coverageMonthsTarget) : goal.progress;
                 return <div key={goal.id} className="py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-1 text-sm">
                     <span className="font-medium text-slate-800 break-words min-w-0">{goal.name}</span>
                     <span className={`shrink-0 font-semibold ui-number ${goal.coverageShortfall ? 'text-amber-800' : 'text-slate-700'}`}>{isEmergency ? `保障 ${goal.coverageMonths == null ? '—' : goal.coverageMonths.toFixed(1)}／${goal.coverageMonthsTarget} 个月` : `${(goal.progress * 100).toFixed(1)}%`}</span>
                   </div>
-                  <div role="progressbar" aria-label={`${goal.name}${isEmergency ? '保障进度' : '金额进度'}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={displayedProgress == null ? undefined : Math.min(100, displayedProgress * 100)} aria-valuetext={isEmergency ? `可覆盖 ${goal.coverageMonths == null ? '暂无法估算' : `${goal.coverageMonths.toFixed(1)} 个月`}，目标 ${goal.coverageMonthsTarget} 个月` : `${(goal.progress * 100).toFixed(1)}%`} className="h-1.5 bg-slate-100 rounded-full overflow-hidden mt-2">
-                    <div className={`h-full rounded-full ${goal.coverageShortfall ? 'bg-amber-500' : 'bg-pine-600'}`} style={{ width: `${displayedProgress == null ? 0 : Math.min(100, displayedProgress * 100)}%` }} />
-                  </div>
+                  <GoalProgressBar goal={goal} progress={goal.progress} coverageMonths={goal.coverageMonths} coverageTarget={goal.coverageMonthsTarget} />
                   <div className="flex flex-wrap justify-between gap-1 text-xs text-slate-600 mt-2">
                     <span>{isEmergency ? `已准备 ${fmtWan(goal.currentAmount)} · 金额目标 ${fmtWan(goal.targetAmount)}` : `还差 ${fmtWan(goal.gap)}`} · 目标 {goal.targetDate}</span>
                     <span className={goal.coverageShortfall ? 'text-amber-800' : goal.monthlyNeed == null ? 'text-rose-700' : 'text-slate-700'}>{isEmergency && goal.coverageMonths == null ? '缺少有效支出，保障待核对' : goal.gap === 0 && goal.coverageShortfall ? '金额已达成，保障仍不足' : goal.monthlyNeed == null ? '已到期' : `每月需 ${fmtWan(goal.monthlyNeed)}`}</span>
@@ -3702,8 +3823,8 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
           {missingChartMonths.length > 0 && <p className="text-amber-700">缺少月份：{missingChartMonths.join('、')}（按现有记录计算）</p>}
 
       <section aria-labelledby="cashflow-trend-title" className="bg-white rounded-xl p-4 border border-slate-200" style={{ containerType: 'inline-size', containerName: 'monthly-chart' }}>
-        <h2 id="cashflow-trend-title" className="font-semibold mb-2">收入、支出与结余趋势（万元）</h2>
-        {cashTrend.slice(-1).map((item) => <div key={item.fullMonth} className="mb-3">
+        <h2 id="cashflow-trend-title" className="ui-section-title">收入、支出与结余趋势（万元）</h2>
+        {cashTrend.slice(-1).map((item) => <div key={item.fullMonth} className="monthly-latest">
           <div className="text-sm font-medium text-slate-700">最近一期 · {item.fullMonth}</div>
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 mt-2">
             <div><dt className="text-sm text-slate-600">收入</dt><dd className="font-semibold text-slate-800">{fmtWan(item.收入金额)}</dd></div>
@@ -3712,7 +3833,7 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
             <div><dt className="text-sm text-slate-600">储蓄率</dt><dd className={`font-semibold ${item.储蓄率 != null && item.储蓄率 < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{item.储蓄率 == null ? '—' : (item.储蓄率 * 100).toFixed(1) + '%'}</dd></div>
           </dl>
         </div>)}
-        <div className="border-t border-slate-200 pt-3 mb-3">
+        <div className="pb-3 border-b border-slate-200">
           <div className="text-sm font-medium text-slate-700 mb-2">当前区间 · {chartData.length} 条记录汇总</div>
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-sm text-slate-600">
             <div><dt>平均月收入</dt><dd>{fmtWan(cashTotals.income / cashMonthCount)}</dd></div>
@@ -3721,58 +3842,58 @@ function Overview({ today, onManage, latest, chartData, series, fire, cashflow, 
             <div><dt>区间储蓄率</dt><dd className={periodSavingsRate != null && periodSavingsRate < 0 ? 'text-rose-700' : ''}>{periodSavingsRate == null ? '—' : (periodSavingsRate * 100).toFixed(1) + '%'}</dd></div>
           </dl>
         </div>
-        <div role="region" aria-label="现金流趋势图" tabIndex="0" className="overflow-x-auto">
-          <div className="h-60" style={{ minWidth: `${monthlyChartMinWidth}px` }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={cashTrend} margin={{ top: 24, bottom: 8 }} maxBarSize={40}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                <XAxis dataKey="month" height={46} tickMargin={21} tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-                <YAxis yAxisId="amount" tick={{ fontSize: 11 }} width={38} />
-                <YAxis yAxisId="rate" orientation="right" tick={{ fontSize: 11 }} width={44} tickFormatter={(v) => (v * 100).toFixed(0) + '%'} />
-                <Tooltip content={<CashflowTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <ReferenceLine yAxisId="amount" y={0} stroke="#cbd5e1" />
-                <ReferenceLine yAxisId="rate" y={0} stroke="#cbd5e1" strokeDasharray="3 3" />
-                <Line yAxisId="amount" type="monotone" dataKey="收入" stroke="#229a76" strokeWidth={2} dot={false} />
-                <Line yAxisId="amount" type="monotone" dataKey="支出" stroke="#e5a450" strokeWidth={2} dot={false} />
-                <Line yAxisId="rate" type="monotone" dataKey="储蓄率" stroke="#8b5cf6" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
-                <Bar yAxisId="amount" dataKey="结余" name="结余" fill="#1c7664" fillOpacity={0.85} radius={[3, 3, 0, 0]}>
-                  {cashTrend.map((d, i) => <Cell key={i} fill={d.结余 >= 0 ? '#1c7664' : '#e11d48'} />)}
-                  <LabelList dataKey="结余" content={<BarValueLabel color="#155844" />} />
-                </Bar>
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="monthly-legend">
+          <span style={{ '--series': '#229a76' }}>收入</span>
+          <span style={{ '--series': '#e5a450' }}>支出</span>
+          <span className="bar" style={{ '--series': '#1c7664' }}>结余</span>
+          <span className="rate" style={{ '--series': '#8b5cf6' }}>储蓄率 %</span>
         </div>
-        <p data-chart-scroll-hint className="monthly-chart-scroll-hint hidden text-sm text-slate-600 mt-2">左右滑动图表，查看全部月份。</p>
+        <MonthlyPlot label="现金流趋势图" minWidth={monthlyChartMinWidth} range={range}>
+          <ComposedChart data={cashTrend} margin={{ top: 24, bottom: 8 }} maxBarSize={40}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+            <XAxis dataKey="month" height={46} tickMargin={21} tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis yAxisId="amount" tick={{ fontSize: 11 }} width={38} />
+            <YAxis yAxisId="rate" orientation="right" tick={{ fontSize: 11 }} width={44} tickFormatter={(v) => (v * 100).toFixed(0) + '%'} />
+            <Tooltip content={<CashflowTooltip />} />
+            <ReferenceLine yAxisId="amount" y={0} stroke="#cbd5e1" />
+            <ReferenceLine yAxisId="rate" y={0} stroke="#cbd5e1" strokeDasharray="3 3" />
+            <Line yAxisId="amount" type="monotone" dataKey="收入" stroke="#229a76" strokeWidth={2} dot={false} />
+            <Line yAxisId="amount" type="monotone" dataKey="支出" stroke="#e5a450" strokeWidth={2} dot={false} />
+            <Line yAxisId="rate" type="monotone" dataKey="储蓄率" stroke="#8b5cf6" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
+            <Bar yAxisId="amount" dataKey="结余" name="结余" fill="#1c7664" fillOpacity={0.85} radius={[3, 3, 0, 0]}>
+              {cashTrend.map((d, i) => <Cell key={i} fill={d.结余 >= 0 ? '#1c7664' : '#e11d48'} />)}
+              <LabelList dataKey="结余" content={<BarValueLabel color="#155844" />} />
+            </Bar>
+          </ComposedChart>
+        </MonthlyPlot>
+        <p data-chart-scroll-hint className="monthly-chart-scroll-hint hidden text-sm text-slate-600 mt-2">左右滑动图表查看历史月份。</p>
         <p className="text-sm text-slate-600 mt-2">结余柱使用左轴，紫色虚线储蓄率使用右轴；收入为 0 的月份不计算储蓄率。区间储蓄率按总结余 ÷ 总收入计算。</p>
       </section>
 
       <section aria-labelledby="growth-trend-title" className="bg-white rounded-xl p-4 border border-slate-200" style={{ containerType: 'inline-size', containerName: 'monthly-chart' }}>
-        <h2 id="growth-trend-title" className="font-semibold mb-2">净资产增长来源（万元）</h2>
+        <h2 id="growth-trend-title" className="ui-section-title mb-2">净资产增长来源（万元）</h2>
         {growthTrend.length < chartData.length && <p className="text-sm text-slate-600">{chartData[0].month} 缺少期初余额，首月收支只计入收支统计，不计入增长拆解。</p>}
         {growthTrend.length > 0 && <>
-        <div role="region" aria-label="净资产增长来源图" tabIndex="0" className="overflow-x-auto">
-          <div className="h-60" style={{ minWidth: `${monthlyChartMinWidth}px` }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart maxBarSize={40} data={growthTrend} stackOffset="sign" margin={{ top: 36, bottom: 3 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-                <XAxis height={52} tickMargin={30} dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-                <YAxis tick={{ fontSize: 11 }} width={38} />
-                <Tooltip content={<GrowthTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <ReferenceLine y={0} stroke="#94a3b8" />
-                <Bar dataKey="攒的" stackId="growth" fill="#229a76" radius={[2, 2, 0, 0]}>
-                  <LabelList dataKey="攒的" content={<GrowthLabel rows={growthTrend} savings />} />
-                </Bar>
-                <Bar dataKey="非收支变化" stackId="growth" fill="#e5a450" radius={[2, 2, 0, 0]}>
-                  <LabelList dataKey="非收支变化" content={<GrowthLabel rows={growthTrend} />} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="monthly-legend">
+          <span className="bar" style={{ '--series': '#229a76' }}>攒的</span>
+          <span className="bar" style={{ '--series': '#e5a450' }}>非收支变化</span>
         </div>
-        <p data-chart-scroll-hint className="monthly-chart-scroll-hint hidden text-sm text-slate-600 mt-2">左右滑动图表，查看全部月份。</p>
+        <MonthlyPlot label="净资产增长来源图" minWidth={monthlyChartMinWidth} range={range}>
+          <BarChart maxBarSize={40} data={growthTrend} stackOffset="sign" margin={{ top: 36, bottom: 3 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+            <XAxis height={52} tickMargin={30} dataKey="month" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis tick={{ fontSize: 11 }} width={38} />
+            <Tooltip content={<GrowthTooltip />} />
+            <ReferenceLine y={0} stroke="#94a3b8" />
+            <Bar dataKey="攒的" stackId="growth" fill="#229a76" radius={[2, 2, 0, 0]}>
+              <LabelList dataKey="攒的" content={<GrowthLabel rows={growthTrend} savings />} />
+            </Bar>
+            <Bar dataKey="非收支变化" stackId="growth" fill="#e5a450" radius={[2, 2, 0, 0]}>
+              <LabelList dataKey="非收支变化" content={<GrowthLabel rows={growthTrend} />} />
+            </Bar>
+          </BarChart>
+        </MonthlyPlot>
+        <p data-chart-scroll-hint className="monthly-chart-scroll-hint hidden text-sm text-slate-600 mt-2">左右滑动图表查看历史月份。</p>
         <p className="text-sm text-slate-600 mt-2 flex items-start gap-1"><Info className="w-4 h-4 shrink-0 mt-0.5" />“非收支变化”由净资产变化减去当月结余反推，可能包含投资涨跌、房产估值、负债调整、账户增删或余额修正。</p>
         </>}
         {latest.netChange != null && (
@@ -4347,7 +4468,7 @@ function PlanReconciliation({ rows, isClosed, onLocate, onUse }) {
   );
 }
 
-function Closing({ accounts, setAccounts, records, setRecords, series, monthStatus, setMonthStatus, monthMeta, setMonthMeta, goals, goalHistory, setGoalHistory, initialMonth, isDataPersisted, storageIssue, onRetrySave, onExportCopy, onReloadSaved }) {
+function Closing({ accounts, setAccounts, records, setRecords, series, monthStatus, setMonthStatus, monthMeta, setMonthMeta, goals, goalHistory, setGoalHistory, initialMonth, onMonthChange, isDataPersisted, storageIssue, onRetrySave, onExportCopy, onReloadSaved }) {
   const months = Object.keys(records).sort();
   const [sel, setSel] = useState(initialMonth || months[months.length - 1]);
   const [deleteMonth, setDeleteMonth] = useState(null);
@@ -4372,6 +4493,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [newMonth, setNewMonth] = useState(() => months.length ? nextMonth(months[months.length - 1]) : currentMonth);
+  const [newMonthOpen, setNewMonthOpen] = useState(false);
   const newMonthIsValid = validMonth(newMonth);
   const newMonthExists = newMonthIsValid && Boolean(records[newMonth]);
   const newMonthPreviousMonths = newMonthIsValid ? months.filter((m) => m < newMonth) : [];
@@ -4414,6 +4536,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const selectedSummary = series.find((s) => s.month === sel);
   const previousSummary = series.find((s) => s.month === previousMonth);
   const isClosed = monthStatus[sel] === 'closed';
+  const compactNewMonth = Boolean(sel) && !isClosed;
   const closingSaveState = storageIssue ? 'unsaved' : isDataPersisted ? 'saved' : 'saving';
   const awaitingReadback = storageIssue?.status === 'unverified';
   const closingStatusLabel = !isClosed ? '录入中' : closingSaveState === 'saved' ? '已结账并保存'
@@ -4422,6 +4545,8 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   const currentActions = Array.isArray(monthMeta[sel]?.actions) ? monthMeta[sel].actions : [];
   const previousActions = Array.isArray(monthMeta[previousMonth]?.actions) ? monthMeta[previousMonth].actions : [];
   useEffect(() => {
+    onMonthChange(sel);
+    setNewMonthOpen(false);
     if (!closingAccounts.some((account) => account.member === activeMember)) {
       setActiveMember(closingMembers.find((member) => closingAccounts.some((account) => account.member === member)) || closingMembers[0]);
     }
@@ -4437,8 +4562,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     setAmountDrafts({ ...pendingDrafts });
     setAmountOriginals({ ...pendingOriginals });
     setAmountErrors(Object.fromEntries(Object.entries(pendingDrafts).map(([accountId, value]) => [
-      accountId, value === '' ? '尚未保存：请输入金额' : !isValidAmountText(String(value))
-        ? '尚未保存：请输入有效数字' : '草稿待确认，请核对后按 Enter 或移出输入框',
+      accountId, draftMessage(value),
     ])));
   }, [sel]);
   const markInputReviewed = (account) => {
@@ -4495,6 +4619,8 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
       return changed ? { ...prev, [sel]: nextMeta } : prev;
     });
   };
+  const draftMessage = (value, validHint = '草稿待确认，请核对后按 Enter 或移出输入框') =>
+    value === '' ? '金额待填写' : isValidAmountText(String(value)) ? validHint : '请输入有效数字';
   const persistAmountDraft = (account, rawValue) => {
     if (!sel || isClosed || !account) return;
     const originalValue = Object.prototype.hasOwnProperty.call(rec, account.id) ? rec[account.id] : '';
@@ -4539,9 +4665,6 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
   };
   const setAmountValue = (account, rawValue) => {
     if (!sel || isClosed || !account) return;
-    if ((rawValue === '' || isValidAmountText(rawValue)) && String(rec[account.id] ?? '') !== rawValue) {
-      setMonthMeta((prev) => markLaterMonthsForReview(prev, sel, records, monthStatus));
-    }
     setAmountDrafts((prev) => ({ ...prev, [account.id]: rawValue }));
     persistAmountDraft(account, rawValue);
     setAmountErrors((prev) => {
@@ -4550,44 +4673,21 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
       delete next[account.id];
       return next;
     });
-    if (rawValue === '' || !isValidAmountText(rawValue)) {
-      if (rawValue === '') setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: '' } }));
-      markInputPending(account);
-      return;
-    }
-    const value = Number(rawValue);
-    setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: value } }));
     markInputPending(account);
-  };
-  const finishAmountEdit = (account, rawValue) => {
-    if (!sel || isClosed || !account || !Object.prototype.hasOwnProperty.call(amountDrafts, account.id)) return;
-    if (isValidAmountText(rawValue)) {
-      const value = Number(rawValue);
+    // 历史月逐键保存草稿，确认前不让中间值改写实录或触发后续月份复核。
+    if (!isHistorical && (rawValue === '' || isValidAmountText(rawValue))) {
+      const value = rawValue === '' ? '' : Number(rawValue);
       setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: value } }));
-      setAmountErrors((prev) => {
-        if (!prev[account.id]) return prev;
-        const next = { ...prev };
-        delete next[account.id];
-        return next;
-      });
-      clearAmountDraft(account.id);
-      markInputReviewed(account);
-      if (account?.type === 'expense' && account.isFixed && sel === months[months.length - 1]) {
-        setAccounts((prev) => prev.map((a) => a.id === account.id ? { ...a, fixedAmount: value } : a));
-      }
-      return;
     }
-    setAmountErrors((prev) => ({ ...prev, [account.id]: rawValue === '' ? '尚未保存：请输入金额' : '尚未保存：请输入有效数字' }));
-    persistAmountDraft(account, rawValue);
-    markInputPending(account);
   };
-  const restoreAmountValue = (account) => {
-    if (!account || !sel || isClosed) return;
-    const original = Object.prototype.hasOwnProperty.call(amountOriginals, account.id)
-      ? amountOriginals[account.id]
-      : Object.prototype.hasOwnProperty.call(rec, account.id) ? rec[account.id] : '';
-    if (original === '' || original == null || !Number.isFinite(Number(original))) return;
-    const value = Number(original);
+  const commitAmount = (account, value) => {
+    // 旧备份可能已把草稿预览写入实录，需同时核对实录与编辑前原值。
+    if (isHistorical) {
+      const original = Object.hasOwn(amountOriginals, account.id) ? amountOriginals[account.id] : rec[account.id];
+      if ([rec[account.id], original].some(amount => amount == null || amount === '' || Number(amount) !== value)) {
+        setMonthMeta((prev) => markLaterMonthsForReview(prev, sel, records, monthStatus));
+      }
+    }
     setRecords((prev) => ({ ...prev, [sel]: { ...prev[sel], [account.id]: value } }));
     setAmountErrors((prev) => {
       if (!prev[account.id]) return prev;
@@ -4597,6 +4697,28 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     });
     clearAmountDraft(account.id);
     markInputReviewed(account);
+  };
+  const finishAmountEdit = (account, rawValue) => {
+    if (!sel || isClosed || !account || !Object.prototype.hasOwnProperty.call(amountDrafts, account.id)) return;
+    if (isValidAmountText(rawValue)) {
+      const value = Number(rawValue);
+      commitAmount(account, value);
+      if (account?.type === 'expense' && account.isFixed && sel === months[months.length - 1]) {
+        setAccounts((prev) => prev.map((a) => a.id === account.id ? { ...a, fixedAmount: value } : a));
+      }
+      return;
+    }
+    setAmountErrors((prev) => ({ ...prev, [account.id]: draftMessage(rawValue) }));
+    persistAmountDraft(account, rawValue);
+    markInputPending(account);
+  };
+  const restoreAmountValue = (account) => {
+    if (!account || !sel || isClosed) return;
+    const original = Object.prototype.hasOwnProperty.call(amountOriginals, account.id)
+      ? amountOriginals[account.id]
+      : Object.prototype.hasOwnProperty.call(rec, account.id) ? rec[account.id] : '';
+    if (original === '' || original == null || !Number.isFinite(Number(original))) return;
+    commitAmount(account, Number(original));
   };
 
   const addMonth = () => {
@@ -4718,13 +4840,18 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     markInputReviewed(account);
   };
   const closeBlockers = closingAccounts.flatMap((account) => {
-    if (amountErrors[account.id] || hasPendingAmountDraft(account)) return [{ id: account.id, member: account.member, name: account.name, message: `账户「${account.member} · ${account.name}」金额草稿尚未确认` }];
+    if (amountErrors[account.id] || hasPendingAmountDraft(account)) {
+      const issue = draftMessage(currentMonthMeta.pendingAmountDrafts?.[account.id] ?? '', '金额草稿尚未确认');
+      return [{ id: account.id, member: account.member, name: account.name, message: `账户「${account.member} · ${account.name}」${issue}` }];
+    }
     if (!hasValidAmount(account)) {
       return [{ id: account.id, member: account.member, name: account.name, message: `${account.type === 'expense' && account.isFixed ? '固定支出' : '账户'}「${account.member} · ${account.name}」未填写` }];
     }
     return [];
   });
   const blockerIds = new Set(closeBlockers.map((item) => item.id));
+  const balancesToConfirm = pendingBalanceAccounts.filter(account => !blockerIds.has(account.id));
+  const flowsToConfirm = pendingFlowAccounts.filter(account => !blockerIds.has(account.id));
   const pendingIds = new Set([...blockerIds, ...pendingInputAccounts.map((account) => account.id)]);
   const pendingInputCountByMember = Object.fromEntries(closingMembers.map((member) => [member, closingAccounts.filter((account) => account.member === member && pendingIds.has(account.id)).length]));
   const firstPending = entryOrder.find((account) => (blockerIds.size ? blockerIds : pendingIds).has(account.id));
@@ -4785,6 +4912,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     setCloseCheckOpen(false);
   };
   const reopenMonth = () => {
+    setNewMonthOpen(false);
     setMonthStatus((prev) => ({ ...prev, [sel]: 'draft' }));
     setMonthMeta((prev) => ({ ...prev, [sel]: { ...(prev[sel] || {}), reopenedAt: new Date().toISOString() } }));
     setReopenCheckOpen(false);
@@ -4867,7 +4995,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     event.preventDefault();
     const input = event.currentTarget;
     if (!isValidAmountText(input.value)) {
-      const message = input.value === '' ? '尚未保存：请输入金额' : '尚未保存：请输入有效数字';
+      const message = draftMessage(input.value);
       setAmountErrors((prev) => ({ ...prev, [account.id]: message }));
       return;
     }
@@ -4890,7 +5018,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
     }));
     setAmountDrafts((prev) => ({ ...prev, [account.id]: '' }));
     setAmountOriginals((prev) => ({ ...prev, [account.id]: '' }));
-    setAmountErrors((prev) => ({ ...prev, [account.id]: '尚未保存：请输入补录金额' }));
+    setAmountErrors((prev) => ({ ...prev, [account.id]: '金额待填写' }));
     setBackfillAccountId('');
     setBackfillOpen(false);
     locateClosingAccount(account.id);
@@ -4915,10 +5043,15 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
                 {months.map((m) => <option key={m} value={m}>{m}{monthMeta[m]?.reviewRequired ? ' · 待复核' : ''}</option>)}
               </select>
               {sel && <span className={`shrink-0 text-xs font-medium px-2 py-1 rounded-full ${isClosed && closingSaveState === 'saved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{closingStatusLabel}</span>}
+              {compactNewMonth && <button type="button" aria-expanded={newMonthOpen} aria-controls="closing-new-month"
+                aria-label={newMonthOpen ? '收起新建月份' : '展开新建月份'} onClick={() => setNewMonthOpen(open => !open)}
+                className="sm:hidden shrink-0 flex items-center gap-1 rounded-lg px-1 text-sm font-medium text-pine-700">
+                新建<ChevronDown className={`h-4 w-4 ${newMonthOpen ? 'rotate-180' : ''}`} />
+              </button>}
             </div>
           </div>
 
-          <div className="min-w-0 border-t border-slate-200 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+          <div id="closing-new-month" className={`${compactNewMonth && !newMonthOpen ? 'hidden sm:block' : ''} min-w-0 border-t border-slate-200 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4`}>
             <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
               <PlusCircle className="w-4 h-4 text-pine-600" />新建月份
               <span className="ml-auto text-xs font-normal text-slate-500">建议月份 {nextAvailableMonth}</span>
@@ -5317,20 +5450,20 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
               <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg p-3 mb-4">本月需要核对的账户均已填写，可以结账。</p>
             )}
             {(goalHistory[sel] != null || preserveMonthAccounts) && <p className="text-xs text-slate-500 mb-3">{goalHistory[sel] != null ? '本次保留当时的目标计划和手动准备金额，只更新原有关联账户的余额。后来新增或修改的目标会在下一次新月份结账时记录。' : '该已记录月份没有目标快照，本次不会用当前目标补写过去的计划。'}</p>}
-            {pendingBalanceAccounts.length > 0 && (
+            {balancesToConfirm.length > 0 && (
               <div className="mb-4">
                 <p className="text-sm font-medium text-amber-700 mb-2">{previousMonth ? `以下余额仍沿用${previousPeriodLabel}，本月没有重新输入：` : '以下资产、负债仍为首月初始值 0，尚未重新输入：'}</p>
                 <ul className="space-y-1 text-sm text-amber-800 bg-amber-50 rounded-lg p-3">
-                  {pendingBalanceAccounts.map((account) => <li key={account.id}>• {account.member} · {account.name}：{fmtYuan(rec[account.id] || 0)}</li>)}
+                  {balancesToConfirm.map((account) => <li key={account.id}>• {account.member} · {account.name}：{fmtYuan(rec[account.id])}</li>)}
                 </ul>
                 <p className="text-xs text-slate-500 mt-2">{previousMonth ? '确认结账后，系统会把这些余额视为本月已核对且没有变化。' : '确认结账后，系统会把这些资产、负债视为月末余额确实为 0。'}</p>
               </div>
             )}
-            {pendingFlowAccounts.length > 0 && (
+            {flowsToConfirm.length > 0 && (
               <div className="mb-4">
                 <p className="text-sm font-medium text-amber-700 mb-2">请核对以下收支，可能仍为初始值或调整计划前带入的金额。</p>
                 <ul className="space-y-1 text-sm text-amber-800 bg-amber-50 rounded-lg p-3">
-                  {pendingFlowAccounts.map((account) => <li key={account.id}>• {account.member} · {account.name}：{planMoney(recordAmount(rec, account.id))}</li>)}
+                  {flowsToConfirm.map((account) => <li key={account.id}>• {account.member} · {account.name}：{planMoney(recordAmount(rec, account.id))}</li>)}
                 </ul>
                 <p className="text-xs text-slate-500 mt-2">确认结账后，将按上面列出的金额计入本月实际收支。</p>
               </div>
@@ -5358,7 +5491,7 @@ function Closing({ accounts, setAccounts, records, setRecords, series, monthStat
 }
 
 // ---------- 家庭目标 ----------
-function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series, monthMeta }) {
+function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series, monthMeta, sourceTarget }) {
   const emptyDraft = { name: '', targetAmount: '', currentAmount: '', targetDate: '', priority: 'medium', goalType: 'standard', coverageMonthsTarget: '6', linkedAccountIds: [] };
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState(null);
@@ -5368,7 +5501,20 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
   const [deleteId, setDeleteId] = useState(null);
   const [formOpen, setFormOpen] = useState(goals.length === 0);
   const goalFormRef = useRef(null);
+  const initialDraft = useRef(emptyDraft);
+  const [switchRequest, setSwitchRequest] = useState(null);
+  const switchDialogRef = useDialogA11y(Boolean(switchRequest), () => setSwitchRequest(null));
   const deleteGoalDialogRef = useDialogA11y(Boolean(deleteId), () => setDeleteId(null));
+  const previousForm = useRef(null);
+  useEffect(() => {
+    const previous = previousForm.current;
+    previousForm.current = formOpen ? { editingId, count: goals.length } : null;
+    if (formOpen || !previous) return;
+    const id = previous.editingId || (goals.length > previous.count && goals[goals.length - 1].id);
+    const target = (id && document.getElementById('goal-card-' + id)) || document.getElementById('goal-add');
+    target?.scrollIntoView({ block: 'start' });
+    target?.focus({ preventScroll: true });
+  }, [formOpen, editingId, goals]);
   const now = new Date();
   const currentMonthIndex = now.getFullYear() * 12 + now.getMonth();
   const priorityLabel = { high: '优先', medium: '正常', low: '以后' };
@@ -5450,17 +5596,36 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
     setManualAmountNotice(false);
     setFormOpen(false);
   };
-  const editGoal = (goal) => {
-    setDraft({ name: goal.name, targetAmount: String(goal.targetAmount), currentAmount: String(goal.currentAmount || ''), targetDate: goal.targetDate, priority: goal.priority || 'medium', goalType: goal.goalType || 'standard', coverageMonthsTarget: String(Number(goal.coverageMonthsTarget) || 6), linkedAccountIds: Array.isArray(goal.linkedAccountIds) ? goal.linkedAccountIds : [] });
-    setEditingId(goal.id);
+  const editGoal = (goal, focusSource = false) => {
+    if (formOpen && goal.id === editingId) {
+      focusEditor(focusSource);
+    } else if (formOpen && JSON.stringify(draft) !== JSON.stringify(initialDraft.current)) {
+      setSwitchRequest({ goal, focusSource });
+    } else {
+      openEditor(goal, focusSource);
+    }
+  };
+  const focusEditor = (focusSource = false) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const source = focusSource && goalFormRef.current?.querySelector('[data-invalid-source]');
+      if (source) {
+        source.scrollIntoView({ block: 'center' });
+        source.focus({ preventScroll: true });
+        return;
+      }
+      goalFormRef.current?.scrollIntoView({ block: 'start' });
+      document.getElementById('goal-name')?.focus({ preventScroll: true });
+    }));
+  };
+  const openEditor = (goal, focusSource) => {
+    initialDraft.current = goal ? { name: goal.name, targetAmount: String(goal.targetAmount), currentAmount: String(goal.currentAmount || ''), targetDate: goal.targetDate, priority: goal.priority || 'medium', goalType: goal.goalType || 'standard', coverageMonthsTarget: String(Number(goal.coverageMonthsTarget) || 6), linkedAccountIds: Array.isArray(goal.linkedAccountIds) ? goal.linkedAccountIds : [] } : emptyDraft;
+    setDraft(initialDraft.current);
+    setEditingId(goal?.id || null);
     setError('');
     setFieldErrors({});
     setManualAmountNotice(false);
     setFormOpen(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      goalFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      document.getElementById('goal-name')?.focus({ preventScroll: true });
-    }));
+    focusEditor(focusSource);
   };
   const cancelEdit = () => { setDraft(emptyDraft); setEditingId(null); setError(''); setFieldErrors({}); setManualAmountNotice(false); setFormOpen(false); };
   const confirmDelete = () => {
@@ -5474,7 +5639,7 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
       {!formOpen && (
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-slate-500">共 {goals.length} 个家庭目标</span>
-          <button onClick={() => { setFormOpen(true); setEditingId(null); setDraft(emptyDraft); setError(''); setFieldErrors({}); setManualAmountNotice(false); requestAnimationFrame(() => requestAnimationFrame(() => { goalFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('goal-name')?.focus({ preventScroll: true }); })); }}
+          <button id="goal-add" onClick={() => openEditor(null)}
             className="ui-button-primary flex items-center gap-2 text-sm rounded-lg px-4 py-2"><PlusCircle className="w-4 h-4" />新增目标</button>
         </div>
       )}
@@ -5540,7 +5705,7 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
                   const unavailable = usedByOther && !checked;
                   const incompatible = !isGoalSource(draft, account);
                   return <label key={account.id} className={`flex min-h-11 items-start gap-3 py-1 text-sm ${unavailable ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
-                    <input type="checkbox" checked={checked} disabled={unavailable} onChange={(e) => changeSource(account.id, e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-pine-600" />
+                    <input type="checkbox" checked={checked} disabled={unavailable} data-invalid-source={checked && (incompatible || usedByOther) || undefined} onChange={(e) => changeSource(account.id, e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-pine-600" />
                     <span className="min-w-0 flex-1 break-words">{account.member} · {account.name}{account.active === false ? '（已停用）' : ''}<span className={`block text-xs mt-0.5 ${incompatible ? 'text-rose-600' : 'text-slate-500'}`}>{CATS[getAssetCategory(account)]} · 最新余额 {fmtYuan(latestRec[account.id] || 0)}{usedByOther ? ' · 已归属其他目标' : ''}{incompatible ? draft.goalType === 'emergency' ? ' · 不符合应急资金来源' : ' · 固定资产不能作为目标来源' : ''}</span></span>
                   </label>;
                 })}
@@ -5552,7 +5717,7 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
                 const account = accounts.find((item) => item.id === id);
                 return <div key={id} className="flex items-center gap-3 text-sm">
                   <span className="min-w-0 flex-1 break-all text-amber-800">{account ? `${account.member} · ${account.name}（非资产账户）` : '已删除的资金来源'}<span className="block text-xs text-amber-700">{id}</span></span>
-                  <button type="button" onClick={() => changeSource(id, false)} aria-label={account ? `解除非资产资金来源 ${account.name}` : `解除已删除资金来源 ${id}`} className="shrink-0 min-h-10 px-2 text-xs text-amber-800 rounded-lg hover:bg-amber-100">解除关联</button>
+                  <button type="button" data-invalid-source onClick={() => changeSource(id, false)} aria-label={account ? `解除非资产资金来源 ${account.name}` : `解除已删除资金来源 ${id}`} className="shrink-0 min-h-10 px-2 text-xs text-amber-800 rounded-lg hover:bg-amber-100">解除关联</button>
                 </div>;
               })}
             </div>}
@@ -5577,7 +5742,12 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
             const goalCoverageTarget = Number(goal.coverageMonthsTarget) || 6;
             const currentCoverageMonths = recentAvgExpense > 0 ? currentAmount / recentAvgExpense : null;
             const coverageShortfall = isEmergency && currentCoverageMonths != null && currentCoverageMonths < goalCoverageTarget;
+            const suggestedAmount = recentAvgExpense * goalCoverageTarget;
+            const coverageGap = suggestedAmount - currentAmount;
             const invalidLinkedCount = linkedAccountIds.filter((id) => !isGoalSource(goal, accounts.find((account) => account.id === id))).length;
+            const sharedSource = linkedAccountIds.some((id) => goals.some((other) => other.id !== goal.id && other.linkedAccountIds?.includes(id)));
+            const sourceProblem = invalidLinkedCount > 0 || sharedSource;
+            const highlighted = goal.id === sourceTarget && sourceProblem;
             const history = Object.keys(goalHistory).sort().map((month) => ({ month, ...(goalHistory[month]?.[goal.id] || {}) }))
               .filter((snapshot) => snapshot.currentAmount != null);
             const latestSnapshot = history[history.length - 1];
@@ -5587,7 +5757,9 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
             const { actualIncrease, plannedIncrease, skippedDeadline } = compareGoalSnapshots(previousSnapshot, latestSnapshot);
             const comparisonNote = sourceChanged ? '来源已变化' : planChanged ? '计划已变化'
               : skippedDeadline ? '缺少到期月快照，无法判断是否按期完成' : null;
-            return <div key={goal.id} className="panel">
+            return <div key={goal.id} id={'goal-card-' + goal.id} role="region" aria-label={goal.name} tabIndex="-1"
+              data-goal-source-target={highlighted || undefined}
+              className={`panel scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-pine-600 ${highlighted ? 'outline outline-2 outline-amber-500 outline-offset-2' : ''}`}>
               <div className="flex items-start gap-1">
                 <span className="goal-icon mr-2">{isEmergency ? <Shield width="21" /> : <Target width="21" />}</span>
                 <div className="min-w-0 flex-1">
@@ -5598,18 +5770,37 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
                 <button onClick={() => editGoal(goal)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-pine-600" title={`编辑 ${goal.name}`} aria-label={`编辑 ${goal.name}`}><Pencil className="w-4 h-4" /></button>
                 <button onClick={() => setDeleteId(goal.id)} className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title={`删除 ${goal.name}`} aria-label={`删除 ${goal.name}`}><Trash2 className="w-4 h-4" /></button>
               </div>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mt-4"><span className="ui-number text-2xl font-semibold text-slate-800">{fmtWan(currentAmount)} <span className="text-sm font-normal text-slate-500">/ {fmtWan(targetAmount)}</span></span><span className="ui-number text-sm font-medium text-slate-600">{(progress * 100).toFixed(1)}%</span></div>
-              <div role="progressbar" aria-label={goal.name + '金额进度'} aria-valuenow={Math.max(0, Math.min(100, progress * 100))}
-                className="h-2 bg-slate-100 rounded-full overflow-hidden mt-2">
-                <div className="h-full bg-pine-600 rounded-full" style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%` }} />
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mt-4">
+                {isEmergency ? <>
+                  <span className="ui-number text-xl font-semibold text-slate-800">保障 {currentCoverageMonths == null ? '—' : currentCoverageMonths.toFixed(1)}／{goalCoverageTarget} 个月</span>
+                  <span className={`text-sm font-medium ${coverageShortfall || currentCoverageMonths == null ? 'text-amber-800' : 'text-pine-700'}`}>
+                    {currentCoverageMonths == null ? '保障待核对' : coverageShortfall ? '保障月数不足' : '保障已达标'}
+                  </span>
+                </> : <>
+                  <span className="ui-number text-2xl font-semibold text-slate-800">{fmtWan(currentAmount)} <span className="text-sm font-normal text-slate-500">/ {fmtWan(targetAmount)}</span></span>
+                  <span className="ui-number text-sm font-medium text-slate-600">{(progress * 100).toFixed(1)}%</span>
+                </>}
               </div>
-              {invalidLinkedCount > 0 && <p className="text-xs text-amber-700 mt-2">{invalidLinkedCount} 个资金来源失效，不计入当前金额。请编辑目标解除关联或更换账户。</p>}
-              {isEmergency && <p className={`text-xs mt-2 ${coverageShortfall ? 'text-amber-700' : 'text-sky-600'}`}>当前可覆盖 {currentCoverageMonths == null ? '—' : currentCoverageMonths.toFixed(1)} 个月 · 家庭目标 {goalCoverageTarget} 个月{coverageShortfall ? ' · 保障月数不足' : ''}</p>}
-              {coverageShortfall && gap === 0 && <div className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800"><p>金额目标已达成，但按近期支出计算的保障月数仍不足。可编辑目标，使用建议金额重新评估。</p><button onClick={() => editGoal(goal)} className="mt-1 min-h-10 text-amber-800 font-medium">复核保障金额</button></div>}
-              <div className="goal-metrics grid grid-cols-2 gap-4 mt-4 text-left">
-                <MiniStat label="还差" value={fmtWan(gap)} c={gap > 0 ? 'text-amber-600' : 'text-emerald-600'} />
-                <MiniStat label="按期每月需准备" value={gap === 0 ? isEmergency ? '金额已达成' : '已完成' : monthlyNeed == null ? '已到期' : fmtWan(monthlyNeed)} c={gap === 0 ? 'text-emerald-600' : 'text-pine-600'} />
-              </div>
+              <GoalProgressBar goal={goal} progress={progress} coverageMonths={currentCoverageMonths} coverageTarget={goalCoverageTarget} />
+              {isEmergency && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-slate-600 mt-2 ui-number">
+                <span>已准备 {planMoney(currentAmount)}</span>
+                <span>金额目标 {planMoney(targetAmount)}</span>
+                {gap === 0 && <span className="font-medium">金额已达成</span>}
+              </div>}
+              {sourceProblem && <div className="mt-3 rounded-lg bg-amber-50 px-3 pt-3 text-sm text-amber-900">
+                {invalidLinkedCount > 0 && <p>{invalidLinkedCount} 个资金来源失效，不计入当前金额。请解除关联或更换账户。</p>}
+                {sharedSource && <p>有资金来源同时关联了其他目标，请核对归属。</p>}
+                <button onClick={() => editGoal(goal, true)} className="inline-flex items-center gap-1 font-medium">编辑资金来源<ArrowRight width="15" height="15" /></button>
+              </div>}
+              {isEmergency && currentCoverageMonths == null && <p className="text-xs mt-2 text-amber-800">缺少有效支出，暂无法估算保障月数。</p>}
+              {coverageShortfall && <div className="mt-3 rounded-lg bg-amber-50 px-3 pt-3 text-sm text-amber-900">
+                <p>按近 {recentExpenseMonths.length} 条记录的平均月支出，<span className="inline-block max-w-full ui-number">建议准备 {planMoney(suggestedAmount)}，</span><span className="inline-block max-w-full ui-number">还差 <strong>{coverageGap < 0.01 ? '不到 0.01 元' : planMoney(coverageGap)}</strong>。</span></p>
+                <button onClick={() => editGoal(goal)} className="inline-flex items-center gap-1 font-medium">复核保障金额<ArrowRight width="15" height="15" /></button>
+              </div>}
+              {(!isEmergency || gap > 0) && <div className="goal-metrics grid grid-cols-2 gap-4 mt-4 text-left">
+                <MiniStat label={isEmergency ? '距金额目标' : '还差'} value={isEmergency ? planMoney(gap) : fmtWan(gap)} c={gap > 0 ? 'text-amber-600' : 'text-emerald-600'} />
+                <MiniStat label="按期每月需准备" value={gap === 0 ? '已完成' : monthlyNeed == null ? '已到期' : fmtWan(monthlyNeed)} c={gap === 0 ? 'text-emerald-600' : 'text-pine-600'} />
+              </div>}
               <div className="mt-4 pt-4 border-t border-slate-100">
                 <div className="text-sm font-medium text-slate-600 mb-2">目标进度历史</div>
                 {history.some((snapshot) => monthMeta[snapshot.month]?.reviewRequired) && <p className="text-xs text-amber-700 mb-2">历史调整后部分目标快照待复核，请在对应月份再次结账后再作比较。</p>}
@@ -5636,6 +5827,18 @@ function Goals({ goals, setGoals, goalHistory, accounts, records, latest, series
         </div>
       )}
 
+      {switchRequest && <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+        <div ref={switchDialogRef} role="alertdialog" aria-modal="true" aria-labelledby="goal-switch-title" aria-describedby="goal-switch-detail" tabIndex="-1" className="ui-dialog max-w-sm">
+          <div className="ui-dialog-body">
+            <h3 id="goal-switch-title" className="ui-section-title">切换编辑目标？</h3>
+            <p id="goal-switch-detail" className="mt-2 text-sm text-slate-600">当前表单有未提交的修改。切换到「{switchRequest.goal.name}」会放弃这些修改。</p>
+          </div>
+          <div className="ui-dialog-footer">
+            <button data-dialog-autofocus className="ui-button-secondary" onClick={() => { setSwitchRequest(null); focusEditor(); }}>继续编辑</button>
+            <button className="ui-button-danger" onClick={() => { setSwitchRequest(null); openEditor(switchRequest.goal, switchRequest.focusSource); }}>放弃并切换</button>
+          </div>
+        </div>
+      </div>}
       {deleteId && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div ref={deleteGoalDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-goal-title" tabIndex="-1" className="ui-dialog max-w-sm w-full">
@@ -5868,6 +6071,8 @@ function PasswordGate() {
   useEffect(() => {
     if (!unlocked) return;
     const resetScroll = () => {
+      // 键盘收起后的延迟回顶不能覆盖解锁后已经完成的定位。
+      if (document.activeElement !== document.body && document.activeElement?.tagName !== 'MAIN') return;
       window.scrollTo(0, 0);
       if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
       document.documentElement.scrollTop = 0;
