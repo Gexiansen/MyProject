@@ -329,7 +329,7 @@
     .accounts-tools { gap: 8px; }
     .year-card dd { font-size: 17px; }
   }
-  /* 下月收付与计划核对 */
+  /* 本月收付与计划核对 */
   .app-main .panel.plan-check { padding-block: 4px; overflow-wrap: anywhere; }
   .finance-app .plan-preview { grid-column: 1 / -1; padding-block: 16px; overflow-wrap: anywhere; }
   .plan-row, .plan-heading, .plan-open, .plan-notes { display: flex; align-items: center; gap: 12px; }
@@ -345,6 +345,7 @@
   .plan-edit { font-size: 13px; padding: 0 8px; }
   .plan-edit:hover, .plan-open:hover { background: #dcefe5; }
   .plan-notes { flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; border-top: 1px solid var(--ui-line); padding-top: 10px; }
+  .plan-notes:empty { display: none; }
   .plan-notes button { text-align: left; color: #106450; font-weight: 500; padding-block: 5px; }
   .plan-notes .plan-urgent { color: #934a10; background: #fff5e3; border-radius: 7px; padding-inline: 8px; }
   @media(max-width: 860px) {
@@ -1128,6 +1129,24 @@ function planMonth(accounts, month) {
   const dated = items.every(item => item.date);
   return { month, items, income: planTotal(items.filter(i => i.type === 'income')), expense: planTotal(items.filter(i => i.type === 'expense')),
     peak: dated ? peak / 100 : null, peakDate: dated ? peakDate : '' };
+}
+
+// 全月合计保留已过日期的计划。近期明细只看今天起的排期，不能由日期推断实收实付。
+function planHighlights(current, next, today) {
+  const upcoming = current.items.filter(item => item.date >= today);
+  const receipt = upcoming.find(item => item.type === 'income');
+  const payment = upcoming.find(item => item.type === 'expense');
+  const extra = upcoming.filter(i => i.type === 'expense' && (i.extra || i.single)).sort((a,b) => b.amount - a.amount)[0];
+  const featured = new Set([receipt, payment, extra]);
+  const shouldRemind = item => Date.parse(item.date) - Date.parse(today) <= item.reminderDays * 86400000;
+  // 其他提醒分月归并，点击后能在同一个月的日历中找到对应的明细。
+  const others = upcoming.filter(item => !featured.has(item) && shouldRemind(item));
+  const reminders = next.items.filter(item => item.date && shouldRemind(item));
+  const rows = upcoming.filter(item => featured.has(item) || item === others[0]).map(item => ({
+    item, urgent: shouldRemind(item) || item === extra, count: item === others[0] ? others.length : 1,
+  }));
+  if (reminders.length) rows.push({ item: reminders[0], urgent: true, count: reminders.length });
+  return rows;
 }
 
 // 只读取现金余额与计划。期初和收付以分累计，不以结余或负债余额再次增减现金。
@@ -2449,7 +2468,7 @@ function ForecastEntry({ accounts, months, records, monthMeta, monthStatus, inva
   </>;
 }
 
-function PlanCalendar({ months, initialMonth, onManage, onClose }) {
+function PlanCalendar({ months, initialMonth, today, onManage, onClose }) {
   const dialogRef = useDialogA11y(true, onClose);
   const [range, setRange] = useState(initialMonth === months[0].month ? 0 : initialMonth === months[1].month ? 1 : 12);
   const [selected, setSelected] = useState(initialMonth);
@@ -2522,7 +2541,9 @@ function PlanCalendar({ months, initialMonth, onManage, onClose }) {
                 {active.peak == null
                   ? '部分收付日期待补充，已计入合计，暂无法估算备款时间。'
                   : active.peak > 0
-                    ? <>{Number(active.peakDate.slice(-2))} 日前累计需备 <strong>{planMoney(active.peak)}</strong></>
+                    ? active.peakDate < today
+                      ? <>全月计划净流出峰值在 {Number(active.peakDate.slice(-2))} 日，累计 <strong>{planMoney(active.peak)}</strong></>
+                      : <>{Number(active.peakDate.slice(-2))} 日前累计需备 <strong>{planMoney(active.peak)}</strong></>
                     : '按本月计划，累计收入可覆盖各日支出。'}
               </div>
               <p className="pc-sub">按本月计划逐日计算，同日先付后收，未计入账户余额及其他收支。</p>
@@ -2533,7 +2554,7 @@ function PlanCalendar({ months, initialMonth, onManage, onClose }) {
           </div>
           {active.items.map((item, index) => (
             <button key={index} className="pc-item" onClick={() => onManage(item.accountId)}>
-              <span className="pc-date">{item.date ? item.date.slice(-2) + ' 日' : '待补'}</span>
+              <span className="pc-date">{item.date === today ? '今天' : item.date ? item.date.slice(-2) + ' 日' : '待补'}</span>
               <span>
                 <span className="font-semibold">{item.name}</span>
                 <span className="pc-sub">{[item.member, item.debtName, item.label].filter(Boolean).join(' · ')}</span>
@@ -2571,7 +2592,8 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
     : draft[key].filter((_, i) => i !== index) });
   const addRow = (key, row) => {
     update({ [key]: [...draft[key], row] });
-    requestAnimationFrame(() => document.getElementById('plan-' + key + '-' + draft[key].length)?.focus());
+    const field = key === 'changes' && row.month ? 'change-amount' : key;
+    requestAnimationFrame(() => document.getElementById('plan-' + field + '-' + draft[key].length)?.focus());
   };
 
   const parseAmount = value => /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(String(value)) ? Number(value) : NaN;
@@ -2609,6 +2631,9 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
   };
   const linked = draft.debtId !== '';
   const repeating = custom || draft.interval !== 0;
+  const currentMonth = today.slice(0, 7);
+  const canAdjustCurrent = account?.plan && repeating && !error && planDueDate(plan, currentMonth)
+    && !draft.changes.some(row => row.month === currentMonth);
   const debts = accounts.filter(a => a.type === 'liability' && (a.id === draft.debtId ||
     (isActive(a) && !accounts.some(other => other.id !== accountId && other.plan?.debtId === a.id))));
   const title = debt ? '还款计划' : type === 'income' ? '收款计划' : '付款计划';
@@ -2686,8 +2711,9 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
           {linked && <p className="text-xs text-slate-500">按银行扣款总额填写。若每月只付利息，可在下方单独添加大额还本。</p>}
           <section className="border-t border-slate-100 pt-2 space-y-2">
             {(repeating || draft.changes.length > 0) && <>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold">金额调整</h4>
+                {canAdjustCurrent && <button type="button" className="pe-add" onClick={() => addRow('changes', { month: currentMonth, scope: 'once', amount: '' })}>仅调本月</button>}
                 <button type="button" className="pe-add" disabled={!repeating} onClick={() => addRow('changes', { month: '', scope: 'once', amount: '' })}><PlusCircle width="16" />添加金额调整</button>
               </div>
               {draft.changes.length > 0 && <p className="text-xs text-slate-500">{repeating ? '只调整常规收付。「仅本期」填 0 可跳过该期。' : '一次性计划不支持调整，请先移除下列调整。'}</p>}
@@ -2701,7 +2727,7 @@ function PlanEditor({ account, accounts, debt, today, onApply, onClose }) {
                     <select aria-label={'调整范围 ' + (i + 1)} value={row.scope} onChange={e => editRow('changes', i, { scope: e.target.value })}>
                       <option value="once">仅本期</option><option value="future">从本期起</option>
                     </select>
-                    <input inputMode="decimal" placeholder="金额（元）" aria-label={'调整金额 ' + (i + 1)} value={row.amount} onChange={e => editRow('changes', i, { amount: e.target.value })} />
+                    <input id={'plan-change-amount-' + i} inputMode="decimal" placeholder="金额（元）" aria-label={'调整金额 ' + (i + 1)} value={row.amount} onChange={e => editRow('changes', i, { amount: e.target.value })} />
                   </div>
                 </div>
               ))}
@@ -2770,49 +2796,48 @@ function PlanPreview({ accounts, today, onManage, records, monthMeta, monthStatu
       return month;
     });
   }, [accounts, current]);
-  const upcoming = months[1];
-  const net = planCents(upcoming.expense) - planCents(upcoming.income);
-  const [year, month] = upcoming.month.split('-');
-  const fixed = upcoming.items.filter(i => i.type === 'expense' && !i.extra && !i.single);
-  const extra = upcoming.items.filter(i => i.type === 'expense' && (i.extra || i.single)).sort((a,b) => b.amount - a.amount)[0];
-  const unknown = upcoming.items.filter(item => !item.date);
-  const soon = [...months[0].items, ...upcoming.items].filter(i => i.date >= today
-    && Date.parse(i.date) - Date.parse(today) <= i.reminderDays * 86400000);
+  const [thisMonth, next] = months;
+  const net = planCents(thisMonth.expense) - planCents(thisMonth.income);
+  const [year, month] = current.split('-');
+  const fixed = thisMonth.items.filter(i => i.type === 'expense' && !i.extra && !i.single);
+  const unknown = thisMonth.items.filter(item => !item.date);
+  const highlights = planHighlights(thisMonth, next, today);
   const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && fixedExpenseAmount(a) == null);
-  const largeAmounts = [upcoming.expense, upcoming.income].some(value => planMoney(value).length > 9);
+  const largeAmounts = [thisMonth.expense, thisMonth.income].some(value => planMoney(value).length > 9);
   const hasPlans = accounts.some(a => isActive(a) && (a.plan || (a.type === 'expense' && a.isFixed)));
-  const showDate = (date) => Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(-2)) + ' 日';
   return (
     <section className="panel plan-preview" aria-labelledby="plan-preview-heading">
       <div className="plan-row">
         <div className="plan-heading">
           <span><CalendarClock width="21" height="21" /></span>
-          <div><h2 id="plan-preview-heading" className="ui-section-title">下月收付</h2><p>{year} 年 {Number(month)} 月</p></div>
+          <div><h2 id="plan-preview-heading" className="ui-section-title">本月收付</h2><p>{year} 年 {Number(month)} 月 · 全月计划</p></div>
         </div>
         {hasPlans ? <dl className={largeAmounts ? 'plan-large' : ''}>
-          <div><dt>计划支出</dt><dd>{planMoney(upcoming.expense)}</dd></div>
-          <div><dt>计划收入</dt><dd className="text-pine-600">{planMoney(upcoming.income)}</dd></div>
+          <div><dt>计划支出</dt><dd>{planMoney(thisMonth.expense)}</dd></div>
+          <div><dt>计划收入</dt><dd className="text-pine-600">{planMoney(thisMonth.income)}</dd></div>
           <div><dt>{net >= 0 ? '计划净流出' : '计划净流入'}</dt><dd>{planMoney(Math.abs(net) / 100)}</dd></div>
         </dl> : <p className="text-sm text-slate-500">为收入、支出或负债设置计划，提前查看每月需要准备的钱。</p>}
-        <button className="plan-open" onClick={() => hasPlans ? setOpened(upcoming.month) : onManage()}>
+        <button className="plan-open" onClick={() => hasPlans ? setOpened(current) : onManage()}>
           {hasPlans ? '查看收付日历' : '设置计划'}<ArrowRight width="16" height="16" />
         </button>
       </div>
       {hasPlans && <div className="plan-notes">
-        {soon.length > 0 && <button className="plan-urgent" onClick={() => setOpened(soon[0].date.slice(0,7))}>
-          {soon[0].date === today ? '今天' : showDate(soon[0].date)}计划{soon[0].type === 'expense' ? '付' : '收'} {planMoney(soon[0].amount)} · {soon[0].name}
-          {soon.length > 1 ? ' 等 ' + soon.length + ' 笔' : ''}</button>}
-        {extra && extra !== soon[0] && <button className="plan-urgent" onClick={() => setOpened(upcoming.month)}>
-          {showDate(extra.date)} · {extra.name} · {extra.label || '一次性'} {planMoney(extra.amount)}</button>}
+        {highlights.map(({ item, urgent, count }, index) => (
+          <button key={index} className={urgent ? 'plan-urgent' : ''} onClick={() => setOpened(item.date.slice(0, 7))}>
+            {item.date.startsWith(next.month) && '下月提醒 · '}{item.date === today ? '今天' : cashDay(item.date)}计划{item.type === 'expense' ? '付' : '收'} {planMoney(item.amount)} · {item.name}
+            {(item.extra || item.single) && ' · ' + (item.label || '一次性')}
+            {count > 1 && ' 等 ' + count + ' 笔'}
+          </button>
+        ))}
         {fixed.length > 0 && <span>含固定及周期支出 {planMoney(planTotal(fixed))}</span>}
-        {upcoming.peak > 0 && <span>按计划，{showDate(upcoming.peakDate)}前累计需备 {planMoney(upcoming.peak)}</span>}
-        {unknown.length > 0 && <button onClick={() => setOpened(upcoming.month)}>{unknown.length} 笔待补日期，已计入合计 ›</button>}
+        {thisMonth.peak > 0 && thisMonth.peakDate >= today && <span>按计划，{cashDay(thisMonth.peakDate)}前累计需备 {planMoney(thisMonth.peak)}</span>}
+        {unknown.length > 0 && <button onClick={() => setOpened(current)}>{unknown.length} 笔待补日期，已计入合计 ›</button>}
         {invalidFixed.length > 0 && <button className="plan-urgent" onClick={() => onManage()}>{invalidFixed.length} 项固定金额待核对，未计入 ›</button>}
-        {!upcoming.items.length && !invalidFixed.length && <span>下月暂无计划收付</span>}
+        {!thisMonth.items.length && !invalidFixed.length && <span>本月暂无计划收付</span>}
       </div>}
       {hasPlans && <ForecastEntry months={months} accounts={accounts} records={records} monthMeta={monthMeta}
         monthStatus={monthStatus} invalidFixed={invalidFixed.length} onMonth={setOpened} />}
-      {opened && <PlanCalendar months={months} initialMonth={opened} onClose={() => setOpened('')}
+      {opened && <PlanCalendar months={months} initialMonth={opened} today={today} onClose={() => setOpened('')}
         onManage={id => { setOpened(''); onManage(id); }} />}
     </section>
   );

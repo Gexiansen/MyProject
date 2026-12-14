@@ -299,7 +299,14 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     await p.locator('#plan-start').fill(target + '-25');
     await button('应用计划').click(); await observe();
     await tab.reload(); await unlock();
+    const planTotals = selector => p.locator(selector).evaluate(el => Array.from(el.querySelectorAll('dd'), d => d.textContent));
+    assert.match(lastSnapshot, /本月暂无计划收付/);
+    assert.deepEqual(await planTotals('.plan-row'), ['¥0', '¥0', '¥0'], '下月的收付不计入本月');
     await button('查看收付日历').click(); await observe();
+    assert.equal(await button('本月').evaluate(el => el.getAttribute('aria-pressed')), 'true');
+    assert.match(await p.locator('.pc-month').evaluate(el => el.innerText), /0 笔/);
+    await button('下月').click(); await observe();
+    assert.deepEqual(await planTotals('.pc-overview'), ['¥30,600', '¥15,000', '¥15,600']);
     assert.match(lastSnapshot, /30,600/);
     assert.match(lastSnapshot, /15,600/);
     assert.match(lastSnapshot, /18 日前累计需备/);
@@ -365,13 +372,54 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.deepEqual((await data()).accounts, reconciled.accounts);
     assert.deepEqual((await data()).monthMeta, reconciled.monthMeta);
     await layout();
+
+    // 即使账本最新记录在下月，收付卡片仍按本地自然月统计。仅改本期不动月结实录或后续金额。
+    const regular = (day, amount) => ({ start: firstMonth + '-' + day, end: '', interval: 1, amount,
+      debtId: '', changes: [], extras: [], reminderDays: 7 });
+    const billBook = { ...reconciled, accounts: reconciled.accounts.map(a => {
+      if (a.id === 'expense') return { ...a, plan: { ...regular('20', 3000), debtId: 'debt' } };
+      if (a.id === 'income') return { ...a, plan: regular('15', 12000) };
+      return a;
+    }) };
+    const billFile = path.join(output, 'monthly-bill.json');
+    await fs.writeFile(billFile, JSON.stringify(billBook));
+    await upload(billFile); await button('确认覆盖并导入').click(); await observe();
+    assert.equal(await p.locator('#plan-preview-heading').evaluate(el => el.innerText), '本月收付');
+    assert.ok((await p.locator('.plan-heading p').evaluate(el => el.innerText)).includes(`${yearNum} 年 ${monthNum} 月`));
+    assert.deepEqual(await planTotals('.plan-row'), ['¥3,000', '¥12,000', '¥9,000']);
+    await button('查看收付日历').click(); await observe();
+    assert.deepEqual(await planTotals('.pc-overview'), ['¥3,000', '¥12,000', '¥9,000']);
+    await p.getByRole('button', { name: /验收支出.*常规还款/ }).click(); await observe();
+    await button('仅调本月').click(); await observe();
+    assert.equal(await p.getByLabel('调整月份 1').evaluate(el => el.value), firstMonth);
+    assert.equal(await p.getByLabel('调整范围 1').evaluate(el => el.value), 'once');
+    assert.equal(await button('仅调本月').count(), 0);
+    await p.getByLabel('调整金额 1').fill('-1');
+    await button('应用计划').click(); await observe();
+    assert.match(lastSnapshot, /调整金额须大于 0/);
+    await p.getByLabel('调整金额 1').fill('14500');
+    await button('应用计划').click(); await observe();
+    await button('确认替换').click(); await observe();
+    const updated = await savedData();
+    assert.deepEqual(updated.records, billBook.records);
+    assert.deepEqual(updated.monthMeta, billBook.monthMeta);
+    assert.deepEqual(await planTotals('.plan-row'), ['¥14,500', '¥12,000', '¥2,500']);
+    assert.match(await p.locator('.plan-row').evaluate(el => el.innerText), /计划净流出/);
+    await button('查看收付日历').click(); await observe();
+    assert.deepEqual(await planTotals('.pc-overview'), ['¥14,500', '¥12,000', '¥2,500']);
+    assert.match(await p.locator('.pc-peak').evaluate(el => el.innerText), /20 日.*¥2,500/);
+    await button('下月').click(); await observe();
+    assert.deepEqual(await planTotals('.pc-overview'), ['¥3,000', '¥12,000', '¥9,000']);
+    await button('关闭收付日历').click(); await observe();
+    await layout();
     const errors = await tab.dev.logs({ levels: ['error'], limit: 100 });
     assert.equal(errors.length, 0, JSON.stringify(errors));
     const screenshot = path.join(output, `finance-${width}.jpg`);
     await fs.writeFile(screenshot, await tab.screenshot({ fullPage: false }));
     return { width, passed: ['录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新',
       '删除目标与重结保留快照', '固定支出更名保留重开月金额和草稿', '固定支出默认金额留空拒绝保存', '逐位删空、刷新与恢复不改默认金额', '有效草稿刷新阻断、确认结账与重开恢复',
-      '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变'], screenshot };
+      '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变',
+      '本月空态与下月隔离', '本月工资与还款、单期调额和次月恢复'], screenshot };
   } catch (error) {
     try { await observe(); } catch {}
     throw new Error(`${error.message}\n验收页面状态：\n${lastSnapshot}`, { cause: error });

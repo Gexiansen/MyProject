@@ -60,11 +60,32 @@ assert.equal(monthlyPlans(monthEnd, '2029-02').items[0].date, '2029-02-28');
 const single = { ...flows[3], plan: makePlan('2028-02-29', 1, 0) };
 assert.equal(monthlyPlans([single], '2028-03').income, 0);
 assert.equal(monthlyPlans([single, ...monthEnd], '2028-02').peak, 0.1, '同一天先扣后收');
+// 出账只调整还款日的本期金额。月中已过的工资仍在整月合计，跨年提醒不提前入账。
+const bills = [
+  { id: 'salary', type: 'income', plan: makePlan('2026-10-15', 12000, 1) },
+  { id: 'card', type: 'expense', plan: makePlan('2026-10-20', 3000, 1, {
+    changes: [{ month: '2026-12', scope: 'once', amount: 14500 }],
+  }) },
+  { id: 'fixed', type: 'expense', plan: makePlan('2026-12-27', 1200, 1) },
+  { id: 'jan', type: 'expense', plan: makePlan('2027-01-02', 6400, 3) },
+];
+const decemberBills = monthlyPlans(bills, '2026-12');
+const januaryBills = monthlyPlans(bills, '2027-01');
+const highlightsOn = day => Array.from(context.planHighlights(decemberBills, januaryBills, day),
+  ({ item, urgent, count }) => [item.accountId, urgent, count]);
+assert.deepEqual(highlightsOn('2026-12-02'), [['salary', false, 1], ['card', false, 1]]);
+assert.deepEqual(highlightsOn('2026-12-15'), [['salary', true, 1], ['card', true, 1]]);
+assert.deepEqual(highlightsOn('2026-12-16'), [['card', true, 1]]);
+assert.deepEqual(highlightsOn('2026-12-27'), [['fixed', true, 1], ['jan', true, 1]]);
+assert.deepEqual(highlightsOn('2026-12-31'), [['jan', true, 1]]);
+assert.deepEqual([decemberBills.income, decemberBills.expense, decemberBills.peak], [12000, 15700, 3700]);
+assert.equal(januaryBills.expense, 10600, '仅调本月不影响下月常规金额');
 const legacyExpense = { id: 'fixed', type: 'expense', isFixed: true, fixedAmount: '0.20' };
 const legacyMonth = monthlyPlans([legacyExpense, ...monthEnd], '2028-02');
 assert.equal(legacyMonth.expense, 0.3);
 assert.equal(legacyMonth.peak, null, '缺少日期时不猜备款时间');
 assert.equal(legacyMonth.items.at(-1).date, '');
+assert.equal(context.planHighlights(legacyMonth, { items: [] }, '2028-02-01').length, 1, '无日期的固定支出只计合计，不当作近期提醒');
 assert.equal(monthlyPlans([{ ...legacyExpense, active: false }, { ...flows[0], active: false }], '2028-02').expense, 0);
 for (const fixedAmount of [null, '', 0, -1, 1e15]) assert.equal(monthlyPlans([{ ...legacyExpense, fixedAmount }], '2027-01').items.length, 0);
 const fixedCoverage = between('  const cashflow = useMemo(() => {', '  }, [series, accounts, today]);')
