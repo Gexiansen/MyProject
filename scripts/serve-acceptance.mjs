@@ -110,17 +110,31 @@ export function startAcceptanceServer() {
       document.documentElement.dataset.acceptanceCase=${JSON.stringify(caseName)};
       Object.defineProperty(window,'localStorage',{value:{
         getItem:(name)=>{
+          if(name===storageKey+':previous:guard')return store.getItem(key+':previous:guard');
+          if(name===storageKey+':previous')return store.getItem(key+':previous');
           if(name!==storageKey)return null;
           if(failNextRead){failNextRead=false;throw new Error('验收模拟：写入后读回失败');}
           return store.getItem(key);
         },
         setItem:(name,value)=>{
+          if(name===storageKey+':previous:guard'){
+            if(writeError)throw new Error('验收模拟：恢复点保护写入失败');
+            store.setItem(key+':previous:guard',value);return;
+          }
+          if(name===storageKey+':previous'){
+            if(writeError)throw new Error('验收模拟：上一版本写入失败');
+            store.setItem(key+':previous',value);return;
+          }
           if(name!==storageKey)return;
           if(writeError)throw new Error('验收模拟：本机存储写入失败');
           store.setItem(key,value);showStored();
           const state=document.documentElement.dataset;
           state.acceptanceWrites=String(Number(state.acceptanceWrites||0)+1);
           if(state.acceptanceReadback==='armed'){failNextRead=true;state.acceptanceReadback='off';}
+        },
+        removeItem:(name)=>{
+          if(name===storageKey+':previous')store.removeItem(key+':previous');
+          if(name===storageKey+':previous:guard')store.removeItem(key+':previous:guard');
         }
       }});
       window.addEventListener('storage',(event)=>{if(event.key===key||event.key===null)showStored();});
