@@ -21,7 +21,7 @@
 | 年度汇总、增长拆解 | `Annual`、`GrowthLabel` | `buildAnnualSummary` |
 | 账户资料、停用与删除 | `Accounts`、`AccountModal`、`ConfirmModal` | `save`、`remove`、`cleanAccountMeta` |
 | 收付计划与日历 | `CashPage`、`PlanEditor`、`PlanPreview`、`PlanCalendar` | `accountPlans`、`withPlans`、`planError`、`applyPlan`、`planItems`、`planMonth` |
-| 资金安排 | `FundingEntry`、`FundingDialog`、`FundingChart` | `fundingSchedule`、`fundingProjection`、`fundingEstimate`、`fundingAdvice` |
+| 资金安排 | `FundingReview`、`FundingEntry`、`FundingDialog`、`FundingChart` | `fundingPosition`、`fundingSchedule`、`fundingProjection`、`fundingEstimate`、`fundingAdvice` |
 | 现金流预测与还款 | `ForecastEntry`、`CashOutlook`、`RepaymentView` | `closedCash`、`monthOpening`、`cashBasis`、`cashForecast`、`repaymentEnds` |
 | 月度录入与结账 | `Closing`、`PlanReconciliation` | `useClosingAmounts`、`getClosingReview`、`getClosingPlanRows`、`closeMonth` |
 | 简报、行动与历史 | `MonthlyReview`、`ClosingHistory` | `monthlyBrief`、`updateActions`、`chooseMonth` |
@@ -43,6 +43,7 @@
 | `goals` | 目标数组，`linkedAccountIds` 关联来源，可选 `allocations` 按账户 ID 记录占用金额 | 空数组 |
 | `monthMeta` | 月份 → 核对标记、草稿、变化原因、行动、计划金额和复核状态 | 空对象 |
 | `goalHistory` | 月份 → 目标 ID → 结账时的目标快照 | 空对象 |
+| `fundingReview` | 备款核对的 `month`、逐笔 `states`、可选的校准 `balance` 和计划变更标记 `needsReview` | 首次核对时写入，仅匹配本月时使用 |
 | `lastExportAt` | 最近导出时间，副本导出不更新本机账本 | `null` |
 | `isDemoData` | 演示账本标识 | 仅显式 `true` 时启用 |
 
@@ -89,8 +90,11 @@
 - **固定支出与计划。** 普通固定支出默认值与适用的最新未结账月份双向同步。转计划后由 `applyPlan` 取消固定默认值，保留当月实录和草稿。月结按账户汇总所有计划，仅对应一条实录和一个计划金额快照。每笔负债最多关联一份还款计划。移除第一份计划时下一份顺延。月结的 `planRows` 区分当前排期与已保存的计划金额，`usePlannedAmount` 仅填入允许确认的待处理项。
 - **本月收付。** `PlanPreview` 按设备本地日期展开本月和未来 12 个月的计划。资金页合计与日历默认取 `months[0]` 的全月计划。`planHighlights` 只从今天起选取近期明细，跨月提醒单独列出。`PlanPreview` 根据 `fundingAdvice` 将唯一的备款入口放在净资产卡前或本月收付内。
 - **单期调整。** `PlanCalendar` 将选中月份和明细通过含 `planIndex` 的 `planTarget.calendarItem` 传给 `PlanEditor`。从账户页进入时沿用本月。快捷调整使用 `plan.changes` 的 `once`，不改后续常规金额或已结账快照。`describeReplacement` 对比原计划和草稿，按实际生效金额展示变化。
+- **备款起点。** `FamilyFinance` 按设备日期生成 `fundingPosition`，首页和资金页共用。自动起点取 `monthOpening` 的紧邻上月结账现金，含目标预留，不读取本月草稿。已过日期的计划和已确认的收付各计一次，后续只推演待收付。延期收入不抵扣，逾期未付的支出挪至今天待付。缺少余额时只算剩余排期，并提示校准。
+- **备款核对。** `FundingReview` 通过 `setFundingReview` 保存本月确认或延期状态。校准时在 `balance` 保存日期、金额及当时的状态快照。按 `countedInCash` 锁定已含的项目，防止提前到账、延后付款或同日收付重复加减。进入新月份不沿用旧校准和状态，不回填历史。
+- **排期变化。** `fundingRows` 根据账户、方向、日期、金额、关联负债、额外收付说明、重复笔数及序号区分每笔。停用保留标记。账户或计划变更时，`reconcileFunding` 清除失配标记，要求重新核对后再计算。导入校验月份、项目引用、状态和校准快照，旧账本无此字段仍可直接使用。
 - **资金安排的范围。** `fundingSchedule(months, start, end, temporary, done)` 读取日历的排期并合并临时收付，按起止日期筛选。默认从今天至月底。勾选「本次排除」的项目保留在列表但不再推演。`fundingEstimate` 供首页、资金和弹窗共用，区间涉及的月份有未排除且缺日期的固定支出或无效固定金额时，暂停精确估算。
-- **资金安排的计算。** `fundingProjection(start, items, opening = 0)` 从区间起点按分逐笔推演，同日先付后收。默认用零作为计算计划资金需求的起点，不取账户余额、实录或结账状态。手填现金后再算额外所需金额。仅追加超出此前最大缺口的部分，同日合并。从负数恢复到非负时结束一段缺口，周转天数取日期差。曲线不计入建议补款。
+- **资金安排的计算。** `fundingProjection(start, items, opening = 0)` 从区间起点按分逐笔推演，同日先付后收。默认从预计可用现金起算。起始日晚于今天时，先计入截至起始日前一天的待收付，包括临时收付和排除操作。仅在缺少可靠起点时用零估算纯排期需求。弹窗内手填金额直接覆盖区间起点。仅追加超出此前最大缺口的部分，同日合并。从负数恢复到非负时结束一段缺口，周转天数取日期差。曲线不计入建议补款。
 - **临时调整。** 手填现金、临时收付和临时排除标记只保留在 `FundingDialog` 内。切换区间不清空，关闭、跨日或刷新后丢弃。试算不回写计划，不进入 `useLedgerStorage` 的 `payload` 或导出备份。
 - **固定支出覆盖。** `cashflow` 使用最近至多 3 条收入记录估算下月固定支出覆盖，和日历共用 `fixedExpenseAmount` 排除无效固定金额。
 - **未来预测的期初。** `closedCash` 读取指定结账月已核对的启用现金账户，保留零值和负数，不自动扣除目标预留款。`cashBasis` 优先取本月结账现金。只有本月未结账时，才通过 `monthOpening` 取紧邻上月的结账现金，加上本月完整计划净额。已结账但待复核时缺少可靠期初，不沿用上月余额或当作零。

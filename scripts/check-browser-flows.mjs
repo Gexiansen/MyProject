@@ -493,6 +493,11 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     const dateAfter = days => new Date(Date.UTC(yearNum, monthNum - 1, today + days)).toISOString().slice(0, 10);
     const once = (id, name, type, days, amount) => ({ id, name, member: '共同', type, active: true,
       plan: { ...regular('01', amount), start: dateAfter(days), interval: 0 } });
+    const fundText = selector => p.locator(selector).evaluate(el => el.innerText.replace(/\s+/g, ' '));
+    const expectAvailable = async amount => {
+      const entry = await fundText('.fund-entry');
+      assert.ok(entry.includes('预计可用 ¥' + amount.toLocaleString('zh-CN')), '备款入口未按已发生的收付衔接余额：' + entry);
+    };
     const mixedFile = path.join(output, 'mixed-goals.json');
     await fs.writeFile(mixedFile, JSON.stringify({
       accounts: [
@@ -510,7 +515,8 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     await button('首页').click(); await observe();
     assert.match(lastSnapshot, /待分配/);
     assert.doesNotMatch(lastSnapshot, /所有家庭目标均已完成|2 个已完成/);
-    assert.match(lastSnapshot, /今天需备 ¥5,000/);
+    assert.match(await fundText('.fund-entry'), /按计划无需额外备款/);
+    await expectAvailable(10000); // 目标来源冲突、未结月份和零元固定项都不应扣减上月已核对现金。
     await button('目标').click(); await observe();
     assert.match(lastSnapshot, /66\.7%/);
     assert.doesNotMatch(lastSnapshot, /133\.3%/);
@@ -527,7 +533,6 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
       assert.deepEqual(saved.monthStatus, book.monthStatus);
       return fundingState();
     };
-    const fundText = selector => p.locator(selector).evaluate(el => el.innerText.replace(/\s+/g, ' '));
     const fundClick = async name => { await button(name).click(); await observe(); };
     const fundInput = p.getByLabel('当前可用现金（元）');
     const trial = async amount => { await fundInput.fill(amount); await observe(); };
@@ -539,13 +544,85 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
       await p.getByLabel('临时收付金额（元）').fill(amount);
       await fundClick('加入试算');
     };
-    const beforeFunding = await loadFunding('fund-high-cash.json', { cash: 100000, debt: 100000 }, [
+    const todayPlans = [
       once('past', '昨日已排收入', 'income', -1, 5000),
       once('income', '验收工资', 'income', 0, 20000),
       once('expense', '验收还款', 'expense', 0, 10000),
-    ]);
+    ];
+    const highCash = await loadFunding('fund-high-cash.json', { cash: 100000, debt: 100000 }, todayPlans);
+    const originalBookState = JSON.parse(highCash.book);
+    const opening = today === 1 ? 100000 : 105000;
     assert.equal(await button('查看资金安排').count(), 1);
-    assert.match(await fundText('.fund-entry'), /¥10,000/, '上月高额现金和昨天的收入均不抵扣今天的备款');
+    assert.match(await fundText('.fund-entry'), /按计划无需额外备款/);
+    await expectAvailable(opening);
+    await fundClick('资金');
+    await expectAvailable(opening);
+    await fundClick('核对收付与余额');
+    assert.equal(await p.locator('.fund-review').isVisible(), true);
+    const wageStatus = p.getByLabel('验收工资 收付状态', { exact: true });
+    const repaymentStatus = p.getByLabel('验收还款 收付状态', { exact: true });
+    const changeStatus = async (field, status, amount) => {
+      await field.selectOption(status);
+      const saved = await savedData();
+      assert.equal(await field.evaluate(el => el.value), status);
+      await expectAvailable(amount);
+      assert.deepEqual(saved.records, originalBookState.records, '核对收付不能提前写入月结实录');
+      assert.deepEqual(saved.accounts, originalBookState.accounts, '核对收付不能修改计划');
+    };
+    await changeStatus(wageStatus, 'confirmed', opening + 20000);
+    await changeStatus(wageStatus, 'delayed', opening);
+    await fundClick('查看资金安排');
+    assert.doesNotMatch(await fundText('.fund-list'), /验收工资/, '延期收入不抵扣待发生的付款');
+    assert.match(await fundText('.fund-list'), /验收还款/);
+    await fundClick('关闭资金安排');
+    await changeStatus(wageStatus, '', opening);
+    await changeStatus(repaymentStatus, 'confirmed', opening - 10000);
+    await fundClick('查看资金安排');
+    assert.doesNotMatch(await fundText('.fund-list'), /验收还款/, '已支付的还款不能重复扣除');
+    assert.match(await fundText('.fund-list'), /验收工资/);
+    await fundClick('关闭资金安排');
+    await changeStatus(repaymentStatus, 'delayed', opening);
+    await fundClick('查看资金安排');
+    assert.match(await fundText('.fund-list'), /验收还款/, '延期付款仍须备款');
+    await fundClick('关闭资金安排');
+    await changeStatus(repaymentStatus, '', opening);
+    await changeStatus(wageStatus, 'confirmed', opening + 20000);
+    const calibration = p.getByLabel('校准可用现金（元）', { exact: true });
+    const beforeCalibration = await fundingState();
+    await calibration.fill('12.345'); await observe();
+    assert.equal(await button('确认校准').isEnabled(), false);
+    assert.deepEqual(await fundingState(), beforeCalibration, '超出分位精度的校准金额不能写入账本');
+    await calibration.fill('6000'); await fundClick('确认校准');
+    const calibrated = await savedData();
+    assert.equal(calibrated.fundingReview.balance.amount, 6000);
+    assert.deepEqual(calibrated.records, originalBookState.records);
+    assert.deepEqual(calibrated.monthStatus, originalBookState.monthStatus);
+    assert.deepEqual(calibrated.monthMeta, originalBookState.monthMeta);
+    assert.equal(await wageStatus.isEnabled(), false, '校准余额内的收付不可再次变更');
+    assert.equal(await repaymentStatus.isEnabled(), true, '未确认的同日收付仍可核对');
+    assert.match(await fundText('.fund-entry'), /¥4,000/, '已到账工资包含在校准余额内，不可重复计入');
+    await layout();
+    await tab.reload(); await unlock();
+    assert.match(await fundText('.fund-entry'), /¥4,000/, '刷新后仍按校准余额计算同日待付缺口');
+    const beforeCalibratedTrial = await fundingState();
+    await fundClick('查看资金安排');
+    assert.match(await fundText('.fund-steps'), /¥4,000/);
+    assert.match(await fundText('.fund-list'), /验收还款/);
+    assert.doesNotMatch(await fundText('.fund-list'), /验收工资|昨日已排收入/);
+    await fundClick('关闭资金安排');
+    assert.deepEqual(await fundingState(), beforeCalibratedTrial, '查看已有校准的试算不写入账本');
+    await fundClick('资金');
+    await fundClick('核对收付与余额');
+    await fundClick('撤销校准'); await fundClick('确认撤销');
+    assert.equal((await savedData()).fundingReview?.balance == null, true);
+    assert.equal(await wageStatus.isEnabled(), true);
+    await expectAvailable(opening + 20000);
+    await changeStatus(wageStatus, '', opening);
+
+    // 缺少上月现金时，只按今天起尚未发生的收付计算，保持原有独立试算和零写入边界。
+    const beforeFunding = await loadFunding('fund-missing-cash.json', { debt: 100000 }, todayPlans);
+    assert.equal(await button('查看资金安排').count(), 1);
+    assert.match(await fundText('.fund-entry'), /¥10,000/, '缺少上月现金时，昨天的收入不抵扣今天的备款');
     assert.match(await fundText('.fund-entry'), /未扣除当前可用现金/);
     assert.equal(await p.evaluate(() => {
       const alert = document.querySelector('.fund-entry.fund-urgent')?.getBoundingClientRect();
@@ -784,7 +861,8 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
       '旧账本普通月与重开月的待处理数量一致', '扩展字段保存导出与重置隔离',
       '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变',
       '本月空态与下月隔离', '本月工资与还款、单期调额和次月恢复', '下月调额上下文、变更摘要与取消', '无计划入口、紧急备款首屏可见与普通入口位置',
-      '不扣上月现金和已过收入、同日先付后收', '当前现金校验、清空和覆盖', '本次排除、临时增删、关闭复位且不写账本', '目标冲突、空白月和零元固定项',
+      '上月现金衔接已过计划、不重复扣减目标预留', '当日收付确认、延期与回退', '校准金额校验、刷新防重算和撤销',
+      '缺上月现金时排除已过收入、同日先付后收', '当前现金校验、清空和覆盖', '本次排除、临时增删、关闭复位且不写账本', '目标冲突、空白月和零元固定项',
       '无上月金额试算、未来 30 天边界', '自定义区间、单日、日期倒置和恢复天数',
       '同户分配、超额保护、情景清空与零写入', '同账户新增计划、日历单独编辑和删除不影响实录',
       '同月差额、取消和刷新后恢复上一版本', '按月份生效和单独纠正成员历史'], screenshot };

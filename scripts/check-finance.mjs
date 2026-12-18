@@ -282,7 +282,7 @@ const cashYear = (accounts, opening, cost = 0) => {
 };
 const planOnce = (account, start, amount) => ({ ...account, plan: makePlan(start, amount, 0) });
 
-// 未来 12 个月预测仍需衔接紧邻上月的结账现金。独立资金安排不读取账本余额。
+// 近期备款和未结账时的远期预测都只衔接紧邻上月的可靠结账现金。
 const closedBoth = { '2026-12': 'closed', ...closedNow };
 const openingOf = (records, status = closedBoth, meta = {}, accounts = basisAccounts) =>
   context.monthOpening(accounts, records, status, { '2026-12': meta }, '2027-01').amount;
@@ -298,10 +298,105 @@ for (const meta of [{ reviewRequired: true }, { inheritedBalanceIds: ['cash'] },
   assert.equal(openingOf(balances, closedBoth, meta), null, '上月待复核或现金未核对时不推算期初');
 }
 
-// 资金安排从选定首日开始，未填可用现金时只计算排期本身所需的资金。
+// 把已过日期的计划移入预计余额，不能只从待收付中删掉它们。
 const { fundingSchedule, fundingProjection } = context;
 const fundingSteps = result => Array.from(result.steps, step => [step.date, step.amount]);
 const fundingGaps = result => Array.from(result.gaps, gap => [gap.start, gap.recovery, gap.days]);
+{
+  const accounts = [cashAccount, planOnce(flows[3], '2027-01-15', 40000), planOnce(flows[2], '2027-01-20', 60000)];
+  const month = monthlyPlans(accounts, '2027-01');
+  const opening = context.monthOpening(accounts, { '2026-12': { cash: 10000 }, '2027-01': { cash: 123 } }, closedBoth, {}, month.month);
+  const positionOn = (day, review, source = opening, plan = month) =>
+    context.fundingPosition(plan, '2027-01-' + day, source, review);
+  const estimate = (position, start = position.today, temporary, done) =>
+    context.fundingEstimate([month], start, '2027-01-31', 0, temporary, done, position);
+  for (const day of [14, 15, 16, 18, 20]) {
+    const position = positionOn(day);
+    assert.equal(position.amount, day <= 15 ? 10000 : 50000);
+    const result = estimate(position);
+    assert.deepEqual(fundingSteps(result.plan), [['2027-01-20', 10000]], '跨过发薪日不丢失收入');
+    assert.equal(result.plan.end, -10000);
+    assert.match(context.fundingAdvice(result, position.today).title, /需备 ¥10,000/);
+  }
+  const [pay, bill] = positionOn(18).rows.map(row => row.key);
+  const review = (states, balance) => ({ month: month.month, states, balance });
+  const late = review({ [pay]: 'delayed' });
+  const received = review({ [pay]: 'confirmed' });
+  assert.equal(estimate(positionOn(18, late)).plan.needed, 50000);
+  assert.equal(estimate(positionOn(18, received)).plan.needed, 10000, '到账不重复计算');
+  assert.equal(positionOn(14, received).amount, 50000, '提前到账即刻可用');
+  assert.equal(estimate(positionOn(14, received)).items.length, 1);
+  const overdue = estimate(positionOn(21, review({ [bill]: 'delayed' })));
+  assert.equal(overdue.opening, 50000);
+  assert.deepEqual(fundingSteps(overdue.plan), [['2027-01-21', 10000]], '逾期未付仍要备款');
+  const paid = estimate(positionOn(18, review({ [bill]: 'confirmed' })));
+  assert.equal(paid.items.length, 0);
+  assert.equal(paid.opening, -10000);
+  assert.match(context.fundingAdvice(paid, '2027-01-18').title, /今天需备 ¥10,000/);
+  assert.equal(estimate(positionOn(18, undefined, { amount: null })).plan.needed, 60000, '无可靠起点退回排期');
+  assert.equal(estimate(positionOn(18, undefined, { amount: 0 })).plan.needed, 20000, '零起点有效');
+  const future = estimate(positionOn(14), '2027-01-20');
+  assert.equal(future.opening, 50000);
+  assert.equal(future.plan.needed, 10000, '未来起始日衔接中间的计划');
+  const wageKey = estimate(positionOn(14)).items[0].key;
+  const temporary = [{ key: 'tmp', type: 'income', date: '2027-01-16', amount: 15000 }];
+  assert.equal(estimate(positionOn(14), '2027-01-20', temporary, new Set([wageKey])).plan.needed, 35000);
+
+  const balance = { date: '2027-01-18', amount: 48000.25, states: {} };
+  const calibrated = review({}, balance);
+  assert.deepEqual(fundingSteps(estimate(positionOn(18, calibrated, { amount: null })).plan), [['2027-01-20', 11999.75]]);
+  assert.equal(positionOn(18, calibrated).rows[0].included, true, '校准时默认含昨天及之前的计划');
+  assert.equal(positionOn(21, calibrated).amount, -11999.75, '校准后继续滚入新的已过支出');
+  const awaiting = { ...balance, amount: 8000, states: late.states };
+  assert.equal(positionOn(18, review(late.states, awaiting)).amount, 8000);
+  const later = review(received.states, awaiting);
+  assert.equal(positionOn(19, later).amount, 48000, '校准后实际到账的延期收入只加一次');
+  const sameDay = { ...balance, date: '2027-01-15', amount: 0 };
+  assert.equal(estimate(positionOn(15, review({}, sameDay))).plan.needed, 20000);
+  assert.equal(positionOn(16, review({}, sameDay)).amount, 40000, '当日尚未确认的收付在次日进入预计现金');
+  assert.equal(positionOn(15, review(received.states, { ...sameDay, states: received.states })).amount, 0, '校准时已到账不再加');
+  assert.equal(positionOn(15, review(received.states, sameDay)).amount, 40000, '同日校准后才到账仍要加');
+  assert.equal(positionOn(18, review({}, { ...balance, amount: -0.01 })).amount, -0.01);
+  assert.equal(positionOn(18, { ...calibrated, month: '2026-12' }).amount, 50000, '不将上个月的校准带入本月');
+  const next = monthlyPlans(accounts, '2027-02');
+  assert.equal(context.fundingEstimate([month, next], '2027-02-01', '2027-02-28', 0, [], new Set(), positionOn(14)).opening, -10000);
+  const huge = monthlyPlans([planOnce(flows[3], '2027-01-02', 5e13)], month.month);
+  assert.match(positionOn(18, undefined, { amount: 5e13 }, huge).issue, /超出计算范围/);
+
+  const restore = fundingReview => context.normalizeImportedData({ accounts, records: {}, fundingReview });
+  for (const valid of [later, calibrated, received, late]) {
+    const copy = restore(JSON.parse(JSON.stringify(valid)));
+    assert.equal(positionOn(19, copy.fundingReview).amount, positionOn(19, valid).amount);
+    assert.equal(JSON.stringify(copy.fundingReview), JSON.stringify(valid), '收付状态与校准随备份往返');
+  }
+  for (const invalid of [null, [], {}, { ...late, month: '2027-13' }, review({ stale: 'delayed' }),
+    review({ [pay]: 'invalid' }), { ...late, needsReview: 1 }, review([], balance), review({}, null),
+    ...[0.001, null, '0', 1e14].map(amount => review({}, { ...balance, amount })),
+    review({}, { ...balance, states: { unknown: 'confirmed' } }), review({}, { ...balance, date: '2026-12-15' }),
+    review({}, { ...balance, date: '2027-01-32' }), review(late.states, { ...balance, states: received.states })]) {
+    assert.throws(() => restore(invalid), /备款/);
+  }
+  assert.equal(context.createLedger().fundingReview, undefined);
+  assert.equal(context.reconcileFunding(later, accounts.map(a => ({ ...a, active: false }))), later, '停用再启用保留标记');
+  const edited = [accounts[0], planOnce(flows[3], '2027-01-15', 39999), accounts[2]];
+  const stale = context.reconcileFunding(later, edited);
+  assert.equal(Object.keys(stale.states).length + Object.keys(stale.balance.states).length, 0);
+  assert.equal(estimate(positionOn(19, stale, opening, monthlyPlans(edited, month.month))).plan, null, '延期金额变更需核对，不能直接视为已含在余额里');
+  const repeated = [accounts[0], { ...accounts[2], additionalPlans: [accounts[2].plan] }];
+  const duplicateRows = positionOn(18, undefined, opening, monthlyPlans(repeated, month.month)).rows;
+  assert.notEqual(duplicateRows[0].key, duplicateRows[1].key);
+  assert.equal(context.reconcileFunding(review({ [duplicateRows[0].key]: 'confirmed' }), accounts).needsReview, true);
+  const loanPlan = debtId => ({ ...accounts[2].plan, debtId });
+  const loans = [{ ...accounts[2], plan: loanPlan('A'), additionalPlans: [loanPlan('B')] }];
+  const [a, b] = positionOn(18, undefined, opening, monthlyPlans(loans, month.month)).rows;
+  const onlyB = [{ ...accounts[2], plan: loanPlan('B') }];
+  const after = context.reconcileFunding(review({ [a.key]: 'confirmed' }), onlyB);
+  const pending = positionOn(18, after, opening, monthlyPlans(onlyB, month.month));
+  assert.equal(pending.remaining[0].key, b.key, '同额不同负债独立核对，删除 A 不会使 B 继承已付');
+  assert.equal(pending.rows[0].status, '');
+}
+
+// 底层区间推演仍可独立使用，未指定起点时只计算排期本身所需的资金。
 const billCycle = monthlyPlans([...bills.slice(0, 2), planOnce(flows[3], '2026-12-30', 3000)], '2026-12');
 const payday = fundingProjection('2026-12-15', billCycle.items);
 assert.deepEqual([payday.safe, payday.low, payday.lowDate, payday.end, payday.needed], [true, -2500, '2026-12-20', 500, 2500]);
@@ -513,6 +608,7 @@ const legacy = context.normalizeImportedData(base);
 assert.equal(legacy.withdrawalRate, 4);
 assert.equal(legacy.accounts[0].active, true);
 assert.equal(Object.keys(legacy).length, 9);
+assert.equal(legacy.fundingReview, undefined, '未核对的旧账本不补写备款字段');
 const extension = { nested: [1, false, null] };
 const extendedBook = context.normalizeImportedData({ ...base, extraData: extension, withdrawalRate: '5' });
 assert.equal(extendedBook.withdrawalRate, 5);
@@ -1927,4 +2023,4 @@ assert.equal(closedLabel(true, null), '已结账并保存');
   reclassify.saveAccount(context.changeAccountClassification(changed, { ...changed, category: 'fixed' }, null));
   assert.deepEqual(flaggedMonths(), ['2026-01', '2026-02', '2026-03'], '历史纠正按各月原归类逐月比较，保留已有复核');
 }
-console.log('财务回归检查通过：账本到净资产和提取金额、旧月待处理集合、资金安排区间、临时试算、分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');
+console.log('财务回归检查通过：账本到净资产和提取金额、旧月待处理集合、跨日备款与收付核对、校准与失配保护、资金安排区间、临时试算、分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-version" content="1.0.3">
+<meta name="app-version" content="1.0.4">
 <title>家庭财务</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
@@ -453,6 +453,18 @@
   .cash-balances dd { font-weight:650; font-size:clamp(17px,2vw,22px); font-variant-numeric:tabular-nums; }
   .cash-basis { padding:10px 12px; border-radius:10px; background:#f3f7f5; color:#405d52; font-size:13px; }
   .cash-basis p + p { margin-top:5px; }
+  .fund-balance { margin-top:16px; font-size:14px; }
+  .fund-balance strong { font-size:19px; font-variant-numeric:tabular-nums; }
+  .fund-review { margin-top:12px; padding-top:12px; border-top:1px solid #dce7e1; font-size:14px; }
+  .fund-review li { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:12px 0; border-bottom:1px solid #edf1ef; }
+  .fund-review select { border:1px solid #cddcd5; padding:8px; border-radius:9px; background:white; min-height:42px; }
+  .fund-review select:disabled { opacity:.65; }
+  .fund-review [data-status=delayed] { color:#8d490d; background:#fff5e3; }
+  .fund-review [data-status=confirmed] { color:#116451; background:#edf7f1; }
+  .fund-review .fund-source { align-items:flex-end; max-width:530px; }
+  .fund-review .fund-source label { flex:1; }
+  .fund-review .fund-source input { display:block; width:100%; margin-top:5px; max-width:420px; }
+  .fund-review .fund-source button { margin-top:8px; }
   @media(max-width: 760px) {
     .cash-balances { grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
@@ -1179,6 +1191,7 @@ function closingSnapshots(goals, rec, accounts, previous, preserveMonthAccounts)
 
 // 收付计划按本地自然月展开。实际账本仅在月结录入或明确确认后更新。
 const planMoney = (value) => '¥' + value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+const cashValue = value => (value < 0 ? '-' : '') + planMoney(Math.abs(value));
 const planCents = (value) => Math.round(value * 100);
 const planTotal = (items) => items.reduce((sum, item) => sum + planCents(item.amount), 0) / 100;
 const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
@@ -1357,6 +1370,72 @@ function monthOpening(accounts, records, status, meta, currentMonth) {
   return closedCash(accounts, records, status, meta, previous);
 }
 
+// 以收付本身识别本月的每一笔。调整其他计划的排序不会把已付标记转给另一笔。
+function fundingRows(items) {
+  const counts = new Map();
+  const rows = items.filter(item => item.date).map(item => {
+    const id = JSON.stringify([item.accountId, item.type, item.date, item.amount, item.debtId || '', item.extra ? item.label : null]);
+    const index = counts.get(id) || 0;
+    counts.set(id, index + 1);
+    return { item, id, index };
+  });
+  // 相同项目的笔数变化后，无法确定删掉的是哪一笔，原标记不再沿用。
+  return rows.map(({ item, id, index }) => ({ ...item, key: id + ':' + counts.get(id) + ':' + index }));
+}
+
+// 暂停账户不丢标记。真正删除或更改排期时，一并去掉不再匹配的核对状态。
+function fundingDates(accounts, month) {
+  return new Map(fundingRows(accounts.flatMap(account => planItems(account, month))).map(row => [row.key, row.date]));
+}
+
+function reconcileFunding(review, accounts) {
+  const keys = fundingDates(accounts, review.month);
+  const keep = states => Object.fromEntries(Object.entries(states).filter(([key]) => keys.has(key)));
+  const lost = [...Object.keys(review.states), ...Object.keys(review.balance?.states || {})].some(key => !keys.has(key));
+  if (!lost) return review;
+  const next = { ...review, states: keep(review.states), needsReview: true };
+  if (review.balance) next.balance = { ...review.balance, states: keep(review.balance.states) };
+  return next;
+}
+
+// 未核对项目到次日才按计划滚入。校准和当前推演须使用各自当时的状态。
+const countedInCash = (date, status, asOf) => status === 'confirmed' || (!status && date < asOf);
+
+function fundingPosition(plan, today, opening, saved) {
+  const review = saved?.month === plan.month ? saved : { month: plan.month, states: {} };
+  const balance = !review.needsReview && review.balance?.date <= today ? review.balance : null;
+  const source = balance || opening;
+  let cents = source.amount == null ? null : planCents(source.amount);
+  let assumed = 0, issue = '';
+  const remaining = plan.items.filter(item => !item.date);
+  const rows = fundingRows(plan.items);
+  for (const row of rows) {
+    row.status = review.states[row.key] || '';
+    row.included = !!balance && countedInCash(row.date, balance.states[row.key], balance.date);
+    if (row.included) continue;
+    row.counted = countedInCash(row.date, row.status, today);
+    if (row.counted) {
+      if (!row.status) assumed++;
+      if (cents !== null) {
+        cents += (row.type === 'income' ? 1 : -1) * planCents(row.amount);
+        if (!Number.isSafeInteger(cents) || planCents(cents / 100) !== cents) {
+          issue = '金额超出计算范围，请核对余额与收付。';
+          cents = null;
+        }
+      }
+    } else if (row.status !== 'delayed' || row.type === 'expense') {
+      // 延期收入在实际到账前不抵扣。逾期未付的支出今天仍要预备。
+      remaining.push(row.date < today ? { ...row, date: today, label: '逾期未付 · 原定 ' + row.date } : row);
+    }
+  }
+  remaining.sort(comparePlanItems);
+  if (review.needsReview) {
+    issue = '已核对的计划有变，请在资金页重新核对收付与余额。';
+    cents = null;
+  }
+  return { plan, today, amount: cents === null ? null : cents / 100, source, review, balance, rows, remaining, assumed, issue };
+}
+
 // 预留情景只考虑已关联的启用现金账户。手填目标金额没有明确来源，不能从账面再扣一次。
 function reservedCash(accounts, goals, rec) {
   const linked = goalAllocationState(goals, rec);
@@ -1403,7 +1482,7 @@ function fundingSchedule(months, start, end, temporary = [], done = new Set()) {
   return { rows, items, undated };
 }
 
-// 只使用区间内待发生的收付和手填现金。每次跌破此前最低值只补新增差额，曲线不计入这些假设补款。
+// 每次跌破此前最低值只补新增差额，曲线不计入这些假设补款。
 function fundingProjection(start, items, opening = 0) {
   if (!validPlanDate(start) || !Number.isFinite(opening) || planCents(opening) / 100 !== opening) return null;
   const events = [], steps = [], gaps = [];
@@ -1596,7 +1675,7 @@ function trialCents(text, allowNegative) {
   return Number.isSafeInteger(cents) && cents / 100 === amount ? cents : null;
 }
 
-// 资金安排只接受排期和本次试算的调整，日期按日历日计算，避免夏令时影响跨日。
+// 日期按日历日计算，避免夏令时影响跨日。
 const fundDateAt = (start, offset) => new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10);
 const fundMonthEnd = month => fundDateAt(nextMonth(month) + '-01', -1);
 const fundDay = date => Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(-2)) + ' 日';
@@ -1607,21 +1686,33 @@ function fundRecovery(gap) {
     + (gap.days ? '需周转 ' + gap.days + ' 天。' : '当天即可补回。');
 }
 
-function fundingEstimate(months, start, end, invalidFixed, temporary, done) {
-  const { rows, items, undated } = fundingSchedule(months, start, end, temporary, done);
-  const plan = invalidFixed || undated.length ? null : fundingProjection(start, items);
-  const issue = invalidFixed ? invalidFixed + ' 项固定金额无效，请在账户管理核对后再试算。'
+function fundingEstimate(months, start, end, invalidFixed, temporary, done, position) {
+  const schedule = position ? [{ month: months[0].month, items: position.remaining }, ...months.slice(1)] : months;
+  const { rows, items, undated } = fundingSchedule(schedule, start, end, temporary, done);
+  let opening = position?.amount ?? null;
+  let issue = position?.issue || '';
+  if (opening !== null && start > position.today) {
+    // 未来区间先衔接到开始日前一天。只带入余额，不带入此前的备款建议。
+    const prior = fundingSchedule(schedule, position.today, fundDateAt(start, -1), temporary, done);
+    const bridge = fundingProjection(position.today, prior.items, opening);
+    if (!bridge) issue = '起始日前的金额超出计算范围，请核对收付。';
+    opening = prior.undated.length ? null : bridge?.end ?? null;
+  }
+  const plan = issue || invalidFixed || undated.length ? null : fundingProjection(start, items, opening ?? 0);
+  issue = issue || (invalidFixed ? invalidFixed + ' 项固定金额无效，请在账户管理核对后再试算。'
     : undated.length ? undated.length + ' 笔固定支出待补日期。已支付的可勾选「本次排除」，其余请先在收付日历补齐日期。'
-    : !plan ? '金额超出计算范围，请检查收付金额。' : '';
-  return { rows, items, plan, issue };
+    : !plan ? '金额超出计算范围，请检查收付金额。' : '');
+  return { rows, items, plan, issue, opening, assumed: position?.assumed || 0 };
 }
 
 function fundingAdvice(estimate, today) {
-  const { items, plan, issue } = estimate;
+  const { items, plan, issue, opening } = estimate;
   if (issue) return { tone: 'muted', title: '备款需求待核对', detail: issue };
-  if (!items.length) return { tone: 'muted', title: '本月剩余时间暂无排期', detail: '可临时添加收付，或试算未来 30 天。' };
-  const detail = '今天起至月底共 ' + items.length + ' 笔收付，未扣除当前可用现金。';
+  const detail = opening == null ? '仅按计划，未扣除当前可用现金。可在资金页校准。'
+    : '预计可用 ' + cashValue(opening) + (estimate.assumed ? '，含 ' + estimate.assumed + ' 笔未确认收付' : '')
+      + '。今天起至月底还有 ' + items.length + ' 笔。';
   const first = plan.steps[0];
+  if (!first && !items.length) return { tone: 'muted', title: '本月剩余时间暂无排期', detail };
   if (!first) return { tone: 'ok', title: '按计划无需额外备款', detail };
   const when = first.date === today ? '今天' : first.date === fundDateAt(today, 1) ? '明天' : Number(first.date.slice(-2)) + ' 日前';
   return { tone: first.date <= fundDateAt(today, 1) ? 'urgent' : 'warn',
@@ -1836,7 +1927,7 @@ function getOverviewTrends(chartData) {
     monthlyChartMinWidth, assetTrend, periodGrowth, missingChartMonths, chartRangeLabel };
 }
 
-// 账本只包含可持久化的数据。未识别的顶层字段随整本账保留，不与导入前的账本合并。
+// fundingReview 仅在用户核对后随扩展字段保存，旧账本不补写。导入时整本替换。
 function createLedger({
   accounts = [], records = {}, withdrawalRate = 4, monthStatus, goals, monthMeta, goalHistory,
   lastExportAt, isDemoData, ...extensions
@@ -1900,6 +1991,29 @@ function normalizeImportedData(obj) {
       if (plan.debtId) {
         if (scheduledDebts.has(plan.debtId)) throw new Error('同一负债不能关联多份还款计划。');
         scheduledDebts.add(plan.debtId);
+      }
+    }
+  }
+
+  if (obj.fundingReview !== undefined) {
+    const review = obj.fundingReview;
+    if (!isObject(review) || !validMonth(review.month)) throw new Error('备款核对月份无效。');
+    const dates = fundingDates(accounts, review.month);
+    const validStates = states => isObject(states) && Object.entries(states).every(([key, status]) =>
+      dates.has(key) && (status === 'confirmed' || status === 'delayed'));
+    if (!validStates(review.states) || (review.needsReview !== undefined && typeof review.needsReview !== 'boolean')) {
+      throw new Error('备款核对状态与收付计划不符。');
+    }
+    const { balance } = review;
+    if (balance !== undefined && (!isObject(balance) || !validPlanDate(balance.date) || !balance.date.startsWith(review.month + '-')
+      || !Number.isFinite(balance.amount) || trialCents(String(balance.amount), true) === null || !validStates(balance.states))) {
+      throw new Error('备款校准的日期、余额或收付状态无效。');
+    }
+    if (balance && !review.needsReview) {
+      for (const [key, date] of dates) {
+        if (countedInCash(date, balance.states[key], balance.date) && review.states[key] !== balance.states[key]) {
+          throw new Error('备款核对状态与校准余额已包含的收付不符。');
+        }
       }
     }
   }
@@ -2481,10 +2595,14 @@ function useLedger() {
   const setters = useMemo(() => {
     const field = key => update => setLedger(previous => {
       const value = typeof update === 'function' ? update(previous[key]) : update;
+      if (key === 'accounts' && previous.fundingReview && value !== previous.accounts) {
+        return { ...previous, accounts: value, fundingReview: reconcileFunding(previous.fundingReview, value) };
+      }
       return Object.is(previous[key], value) ? previous : { ...previous, [key]: value };
     });
     return {
       setAccounts: field('accounts'), setRecords: field('records'), setWithdrawalRate: field('withdrawalRate'),
+      setFundingReview: field('fundingReview'),
       setMonthStatus: field('monthStatus'), setMonthMeta: field('monthMeta'), setGoalHistory: field('goalHistory'),
       setGoals: field('goals'), setLastExportAt: field('lastExportAt'), setIsDemoData: field('isDemoData'),
     };
@@ -2745,6 +2863,11 @@ function FamilyFinance({ onChangePassword }) {
   const { ledger, setAccounts, setRecords, setWithdrawalRate, setMonthStatus,
     setMonthMeta, setGoalHistory, setGoals, setIsDemoData } = book;
   const { accounts, records, withdrawalRate, monthStatus, goals, monthMeta, goalHistory, lastExportAt, isDemoData } = ledger;
+  const position = useMemo(() => {
+    const month = today.slice(0, 7);
+    return fundingPosition(planMonth(accounts, month), today,
+      monthOpening(accounts, records, monthStatus, monthMeta, month), ledger.fundingReview);
+  }, [today, accounts, records, monthStatus, monthMeta, ledger.fundingReview]);
   const {
     loadError, recoveryRaw, storageIssue, saveStatus, singlePageOnly, isDataPersisted, retrySave, reloadSavedData,
     exportData, prepareImport, preparePrevious, resetLedger, confirmImport, cancelImport, importPreview, importSaving, importUnverified,
@@ -2989,9 +3112,10 @@ function FamilyFinance({ onChangePassword }) {
           </div>
         )}
         {tab === 'cash' && <CashPage today={today} onManage={managePlan} accounts={accounts} records={records}
+          position={position} onReview={book.setFundingReview}
           monthMeta={monthMeta} monthStatus={monthStatus} goals={goals} latest={officialLatest} />}
         {tab === 'overview' && (
-          <Overview today={today} onManage={managePlan} latest={officialLatest} chartData={chartData}
+          <Overview today={today} onManage={managePlan} latest={officialLatest} chartData={chartData} position={position}
             accounts={accounts} records={records} goals={goals} setTab={setTab}
             monthMeta={monthMeta} monthStatus={monthStatus} lastExportAt={lastExportAt} onExport={() => exportData()}
             onCheckGoalSource={(id) => { setGoalSourceTarget(id); setTab('goals'); }}
@@ -3244,7 +3368,6 @@ function CashTrend({ rows, selected, onSelect }) {
 
 const cashMonth = key => Number(key.slice(5, 7)) + ' 月';
 const cashDay = key => cashMonth(key) + (key.length === 10 ? ' ' + Number(key.slice(-2)) + ' 日' : '');
-const cashValue = value => (value < 0 ? '-' : '') + planMoney(Math.abs(value));
 const cashPeriod = months => months[0].month + ' 至 ' + months[months.length - 1].month;
 
 function FundingChart({ start, end, result, hasCash }) {
@@ -3349,7 +3472,7 @@ function TemporaryPayment({ start, end, onAdd, onCancel }) {
   </form>;
 }
 
-function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
+function FundingDialog({ months, position, today, invalidFixed, onCalendar, onClose }) {
   const dialogRef = useDialogA11y(true, onClose);
   const listRef = useRef(null);
   const summaryRef = useRef(null);
@@ -3370,18 +3493,18 @@ function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
   const dateError = !validPlanDate(start) || !validPlanDate(end) ? '请填写完整的起止日期。'
     : start < today || end > limit ? '可选日期为 ' + today + ' 至 ' + limit + '。'
     : start > end ? '结束日期不能早于开始日期。' : '';
-  const estimate = useMemo(() => dateError ? null : fundingEstimate(months, start, end, invalidFixed, temporary, done),
-    [months, start, end, invalidFixed, temporary, done, dateError]);
-  const { rows, items, plan, issue } = estimate || {};
-  const planSteps = monthly && plan ? monthlyFundingSteps(plan.steps) : plan?.steps;
-  const firstStep = planSteps?.[0];
+  const estimate = useMemo(() => dateError ? null : fundingEstimate(months, start, end, invalidFixed, temporary, done, position),
+    [months, start, end, invalidFixed, temporary, done, dateError, position]);
+  const { rows, items, plan, issue, opening } = estimate || {};
+  const manual = text !== '';
+  const hasCash = manual || opening != null;
+  const trial = trialCents(text, true);
+  const result = !manual || !plan ? plan : trial === null ? null : fundingProjection(start, items, trial / 100);
+  const steps = monthly && result ? monthlyFundingSteps(result.steps) : result?.steps;
+  const firstStep = steps?.[0];
   const firstDue = firstStep && (firstStep.date === today ? '今天' : fundDay(firstStep.date) + '前');
   const adjusted = rows?.some(row => row.temporary || row.done);
-  const hasCash = text !== '';
-  const trial = trialCents(text, true);
-  const result = !plan || !hasCash ? plan : trial === null ? null : fundingProjection(start, items, trial / 100);
-  const steps = result === plan ? planSteps : monthly && result ? monthlyFundingSteps(result.steps) : result?.steps;
-  const cashError = hasCash && trial === null ? '请输入有效的可用现金，最多保留两位小数。'
+  const cashError = manual && trial === null ? '请输入有效的可用现金，最多保留两位小数。'
     : plan && !result ? '余额超出可计算范围，请检查输入金额。' : '';
   const toggle = key => setDone(previous => {
     const next = new Set(previous);
@@ -3419,14 +3542,18 @@ function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
             <span>{start} 至 {end}</span>
             <button onClick={showList}>{rows.length ? '收付明细 · ' + rows.filter(r => !r.done).length + ' 笔待处理' : '添加收付'} ↓</button>
           </div>
-          <div ref={summaryRef} tabIndex="-1" className={'fund-summary fund-' + (issue ? 'muted' : plan.needed ? 'warn' : 'ok')} aria-live="polite">
-            {issue ? <><b>备款需求待核对</b><p>{issue}</p></> : <>
+          <div ref={summaryRef} tabIndex="-1" className={'fund-summary fund-' + (!result ? 'muted' : result.needed ? 'warn' : 'ok')} aria-live="polite">
+            {!result ? <><b>备款需求待核对</b><p>{issue}</p></> : <>
               <div className="fund-line">
-                <b>{planSteps.length === 1 ? firstDue + '需备' : '区间备款需求'}</b>
-                <strong>{planMoney(plan.needed)}</strong>
+                <b>{hasCash ? (result.needed ? '还需额外准备' : '可覆盖区间内的计划收付') : '区间计划备款'}</b>
+                <strong>{planMoney(result.needed)}</strong>
               </div>
-              <p>{!items.length ? '区间内暂无待发生的收付。' : planSteps.length > 1 ?
-                firstDue + '先备 ' + planMoney(firstStep.amount) + '。' : ''}未扣除当前可用现金。</p>
+              <p>{firstStep ? firstDue + (steps.length > 1 ? '先备 ' + planMoney(firstStep.amount) : '备足') + '。'
+                : !items.length && '区间内暂无待发生的收付。'}
+                {manual ? '按本次填写的可用现金计算。' : opening != null ?
+                  (start > today ? '预计期初 ' + cashValue(opening) + '，已衔接起始日前的收付。'
+                    : '预计可用 ' + cashValue(opening) + '。' + fundingSource(position))
+                  : '未扣除当前可用现金。' + (position.amount == null ? '可在资金页校准。' : '起始日前有待补日期的支出。')}</p>
             </>}
           </div>
           <div className="fund-source">
@@ -3434,13 +3561,10 @@ function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
               <p className="fund-caption" id="fund-note">{start > today ? '选填，请核对起始日可动用金额，试算不再扣除预留'
                 : items.some(item => item.date === today) ? '选填，已收付的项目可勾选「本次排除」' : '选填，只算能动用的金额'}</p>
             </div>
-            <input id="fund-opening" inputMode="decimal" autoComplete="off" value={text} placeholder="不填按计划计算"
+            <input id="fund-opening" inputMode="decimal" autoComplete="off" value={text} placeholder={opening == null ? '不填按计划计算' : '默认 ' + cashValue(opening)}
               aria-invalid={!!cashError} aria-describedby={cashError ? 'fund-error' : 'fund-note'} onChange={e => setText(e.target.value)} />
           </div>
-          {cashError ? <p id="fund-error" role="alert" className="fund-summary fund-urgent">{cashError}</p>
-            : result && hasCash && <div role="status" className={'fund-line fund-summary fund-' + (result.needed ? 'urgent' : 'ok')}>
-              <b>{result.needed ? '还需额外准备' : '可覆盖区间内的计划收付'}</b><strong>{planMoney(result.needed)}</strong>
-            </div>}
+          {cashError && <p id="fund-error" role="alert" className="fund-summary fund-urgent">{cashError}</p>}
           {result && (items.length > 0 || result.needed > 0) && <>
             <FundingChart key={start + end} start={start} end={end} result={result} hasCash={hasCash} />
             {steps.length > 0 && <section className="fund-steps fund-section">
@@ -3467,7 +3591,7 @@ function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
                 <PlusCircle width="17" height="17" />临时添加
               </button>
             </div>
-            {rows.length > 0 && <p className="fund-caption">勾选「本次排除」只影响试算。实际收付请在月结确认，延期的可临时添加。</p>}
+            {rows.length > 0 && <p className="fund-caption">「本次排除」只影响试算。到账、支付或延期请在资金页核对，实录仍在月结确认。</p>}
             {adjusted && result && <button className="fund-result" onClick={() => {
               summaryRef.current.scrollIntoView({ block: 'center' });
               summaryRef.current.focus({ preventScroll: true });
@@ -3505,7 +3629,7 @@ function FundingDialog({ months, today, invalidFixed, onCalendar, onClose }) {
   </div>;
 }
 
-function FundingEntry({ months, advice, today, invalidFixed, onCalendar }) {
+function FundingEntry({ months, position, advice, today, invalidFixed, onCalendar }) {
   const [open, setOpen] = useState(false);
   const Icon = advice.tone === 'ok' ? Shield : advice.tone === 'muted' ? Info : AlertTriangle;
   return <>
@@ -3514,7 +3638,7 @@ function FundingEntry({ months, advice, today, invalidFixed, onCalendar }) {
       <span id="fund-message"><b>{advice.title}</b><small>{advice.detail}</small></span>
       <strong>查看资金安排 <ArrowRight width="16" height="16" /></strong>
     </button>
-    {open && <FundingDialog months={months} today={today} invalidFixed={invalidFixed}
+    {open && <FundingDialog months={months} position={position} today={today} invalidFixed={invalidFixed}
       onClose={() => setOpen(false)} onCalendar={onCalendar && (() => { setOpen(false); onCalendar(); })} />}
   </>;
 }
@@ -4062,9 +4186,89 @@ function PlanEditor({ account, accounts, debt, today, calendarItem, planIndex, o
   );
 }
 
-function CashPage({ today, onManage, accounts, records, monthMeta, monthStatus, goals, latest }) {
+function fundingSource({ source, balance, rows, assumed, issue }) {
+  if (issue) return issue;
+  if (source.amount == null) return source.note + '，请校准可用现金。';
+  const start = balance ? fundDay(balance.date) + ' 校准 ' : '月初现金（含目标预留）';
+  const income = planTotal(rows.filter(row => row.counted && row.type === 'income'));
+  const expense = planTotal(rows.filter(row => row.counted && row.type === 'expense'));
+  return start + cashValue(source.amount) + (income ? ' ＋ 收入 ' + planMoney(income) : '')
+    + (expense ? ' − 支出 ' + planMoney(expense) : '') + '。'
+    + (assumed ? '其中 ' + assumed + ' 笔尚未确认，按计划估算。' : '');
+}
+
+function FundingReview({ position, onReview }) {
+  const { today, rows, amount, review } = position;
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [undo, setUndo] = useState(false);
+  const cents = trialCents(text, true);
+  const change = (key, value) => {
+    const states = { ...review.states };
+    if (value) states[key] = value;
+    else delete states[key];
+    onReview({ ...review, states });
+  };
+  const clearBalance = () => {
+    onReview({ month: review.month, states: review.states });
+    setUndo(false);
+    setText('');
+  };
+  return <div className="fund-balance">
+    <div className="fund-line">
+      <div aria-live="polite">今天预计可用　<strong>{amount == null ? '待核对' : cashValue(amount)}</strong></div>
+      <button className="plan-open" aria-expanded={open} aria-controls="fund-review" onClick={() => {
+        setOpen(!open); setUndo(false);
+      }}>核对收付与余额 <ChevronDown width="16" aria-hidden="true" /></button>
+    </div>
+    <p className="fund-caption">{fundingSource(position)}</p>
+    {open && <div className="fund-review" id="fund-review">
+      <p>{review.needsReview ? '计划已变更，请重新核对收付，' + (review.balance ? '然后重新校准或撤销原校准。' : '然后点「确认已核对」。')
+        : '先核对本月收付，再校准余额。'}更改自动保存，只影响本月备款，不修改月结实录。</p>
+      {rows.length > 0 && <>
+        <p className="fund-caption">按计划的收付从次日计入余额。延期收入暂不计入，逾期未付的支出今天仍需备款。</p>
+        <ul>{rows.map(row => <li key={row.key}>
+          <div><b>{row.name}　<span className={row.type === 'income' ? 'fund-income' : ''}>
+            {row.type === 'income' ? '+' : '−'}{planMoney(row.amount)}</span></b>
+            <span className="fund-caption">{fundDay(row.date)} · {row.member}
+              {(row.debtName || row.label) && ' · ' + (row.debtName || row.label)}
+              {row.included ? ' · 已含在校准余额' : row.counted && !row.status && amount != null && ' · 已按计划估算'}</span>
+          </div>
+          <select aria-label={row.name + ' 收付状态'} data-status={row.status} value={row.status} disabled={row.included}
+            onChange={e => change(row.key, e.target.value)}>
+            <option value="">按计划</option>
+            <option value="confirmed">{row.type === 'income' ? '已到账' : '已支付'}</option>
+            <option value="delayed">{row.type === 'income' ? '延期未到账' : '延期未支付'}</option>
+          </select>
+        </li>)}</ul>
+      </>}
+      <form className="fund-source" onSubmit={e => {
+        e.preventDefault();
+        if (cents === null) return;
+        onReview({ month: review.month, states: review.states, balance: { date: today, amount: cents / 100, states: review.states } });
+        setUndo(false); setText('');
+      }}>
+        <label>校准可用现金（元）<input inputMode="decimal" autoComplete="off" placeholder="此刻实际可动用的金额"
+          aria-invalid={!!text && cents === null} value={text} onChange={e => setText(e.target.value)} /></label>
+        <button className="ui-button-primary" type="submit" disabled={cents === null}>确认校准</button>
+      </form>
+      {text && cents === null && <p role="alert" className="fund-negative">请填有效金额，最多两位小数。</p>}
+      <p className="fund-caption">校准会替换本月备款起点。已确认的收付，以及截至昨天未标延期的收付，都算在余额内。今天未确认的仍待收付。</p>
+      {review.balance ? <div className="fund-line mt-3">
+        <span>{review.needsReview ? '待重新校准' : '上次校准'} · {review.balance.date} · {cashValue(review.balance.amount)}</span>
+        {undo ? <div className="flex flex-wrap items-center gap-3">
+          <span>移除校准金额，保留收付状态？</span>
+          <button className="ui-button-secondary" onClick={() => setUndo(false)}>取消</button>
+          <button className="text-rose-700" onClick={clearBalance}>确认撤销</button>
+        </div> : <button className="ui-button-secondary" onClick={() => setUndo(true)}>撤销校准</button>}
+      </div> : review.needsReview && <button className="ui-button-secondary mt-3" onClick={clearBalance}>确认已核对</button>}
+    </div>}
+  </div>;
+}
+
+function CashPage({ today, onManage, accounts, records, monthMeta, monthStatus, goals, latest, position, onReview }) {
   const current = today.slice(0, 7);
-  const basis = cashBasis(accounts, records, monthStatus, monthMeta, planMonth(accounts, current));
+  const basis = cashBasis(accounts, records, monthStatus, monthMeta, position.plan);
   const sourceMonth = basis.sourceMonth || latest?.month;
   const book = closedCash(accounts, records, monthStatus, monthMeta, sourceMonth);
   const reserved = reservedCash(accountsAtMonth(accounts, sourceMonth), goals, records[sourceMonth]);
@@ -4085,36 +4289,36 @@ function CashPage({ today, onManage, accounts, records, monthMeta, monthStatus, 
       <div className="cash-basis">
         <p>下月初从 {nextMonth(current)}-01 起算。{basis.note}。{reserved == null
           ? '请核对目标来源及余额。' : '预留只计目标关联的启用现金账户，手填目标金额不另扣。'}</p>
-        <p>今天能动用多少？在「查看资金安排」中填写可用现金。留空时只按计划算备款。</p>
       </div>
+      <FundingReview key={today} position={position} onReview={onReview} />
     </section>
-    <PlanPreview key={current} accounts={accounts} today={today} onManage={onManage} basis={basis} afterReserve={afterReserve} />
+    <PlanPreview key={current} accounts={accounts} today={today} position={position} onManage={onManage} basis={basis} afterReserve={afterReserve} />
   </div>;
 }
 
-function PlanPreview({ accounts, today, onManage, compact, onFunds, basis, afterReserve, children }) {
+function PlanPreview({ accounts, today, position, onManage, compact, onFunds, basis, afterReserve, children }) {
   const [opened, setOpened] = useState('');
   const current = today.slice(0, 7);
   const months = useMemo(() => {
     let cursor = current;
-    return Array.from({ length: 13 }, () => {
-      const month = planMonth(accounts, cursor);
+    return Array.from({ length: 13 }, (_, i) => {
+      const month = i ? planMonth(accounts, cursor) : position.plan;
       cursor = nextMonth(cursor);
       return month;
     });
-  }, [accounts, current]);
+  }, [accounts, current, position.plan]);
   const [thisMonth, next] = months;
   const net = planCents(thisMonth.expense) - planCents(thisMonth.income);
   const [year, month] = current.split('-');
   const fixed = thisMonth.items.filter(i => i.type === 'expense' && !i.extra && !i.single);
   const unknown = thisMonth.items.filter(item => !item.date);
-  const highlights = planHighlights(thisMonth, next, today);
+  const highlights = planHighlights({ items: position.remaining }, next, today);
   const invalidFixed = accounts.filter(a => isActive(a) && a.type === 'expense' && a.isFixed && fixedExpenseAmount(a) == null);
   const largeAmounts = [thisMonth.expense, thisMonth.income].some(value => planMoney(value).length > 9);
   const hasPlans = accounts.some(a => isActive(a) && (a.plan || (a.type === 'expense' && a.isFixed)));
-  const estimate = fundingEstimate(months, today, fundMonthEnd(current), invalidFixed.length);
+  const estimate = fundingEstimate(months, today, fundMonthEnd(current), invalidFixed.length, [], new Set(), position);
   const advice = fundingAdvice(estimate, today);
-  const funding = <FundingEntry key={today} months={months} advice={advice} today={today}
+  const funding = <FundingEntry key={today} months={months} position={position} advice={advice} today={today}
     invalidFixed={invalidFixed.length} onCalendar={hasPlans ? () => setOpened(current) : null} />;
   return <>
     {compact && advice.tone === 'urgent' && funding}
@@ -4203,12 +4407,12 @@ function GoalProgressBar({ goal, progress, coverageMonths, coverageTarget }) {
   </div>;
 }
 
-function Overview({ today, onManage, latest, chartData, accounts, records, goals, setTab, monthMeta, monthStatus,
+function Overview({ today, position, onManage, latest, chartData, accounts, records, goals, setTab, monthMeta, monthStatus,
   lastExportAt, onExport, onOpenLatestClosing, onCheckGoalSource }) {
   const [inWan, setInWan] = useState(false);
   const amount = inWan ? fmtWan : fmtYuan;
   const signed = inWan ? wanSign : yuanSign;
-  const planProps = { accounts, today, onManage, compact: true, onFunds: () => setTab('cash') };
+  const planProps = { accounts, today, position, onManage, compact: true, onFunds: () => setTab('cash') };
   if (!latest) return (
     <div className="overview">
     {!Object.keys(records).length && <div className="panel text-center">
