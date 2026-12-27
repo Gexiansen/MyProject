@@ -13,6 +13,24 @@ const seed = {
   goals: [{ id: 'goal', name: '验收目标', targetAmount: 200000, currentAmount: 0, targetDate: '2030-12', linkedAccountIds: ['cash'], priority: 'medium', goalType: 'standard' }],
 };
 
+const investorSeed = {
+  ...seed,
+  accounts: [
+    { id: 'stock', name: '合成股票', type: 'asset', category: 'investment', investmentClass: 'stock', member: '共同' },
+    { id: 'bond', name: '合成债券', type: 'asset', category: 'investment', investmentClass: 'bond', member: '共同' },
+    ...seed.accounts.filter(account => account.type === 'expense' || account.type === 'income'),
+  ],
+  records: {
+    '2026-11': { stock: 1800450, bond: 1200000, income: 10000, expense: 10000 },
+    '2026-12': { stock: 1800000, bond: 1200000, income: 10000, expense: 10000 },
+  },
+  monthStatus: { '2026-11': 'closed', '2026-12': 'closed' },
+  monthMeta: { '2026-12': { investmentClasses: { stock: 'stock', bond: 'bond' }, investmentFlows: { stock: 0, bond: -150 } } },
+  goals: [
+    { ...seed.goals[0], name: '专项资金', targetAmount: 1000001, linkedAccountIds: ['stock'], allocations: { stock: 1000000 } },
+  ],
+};
+
 const reviewSeed = {
   accounts: [
     { id: 'review_cash', name: '验收备用现金', type: 'asset', category: 'cash', member: '共同', active: true },
@@ -93,8 +111,9 @@ export function startAcceptanceServer() {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname !== '/') { response.writeHead(404); response.end(); return; }
     let html = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-    const caseName = ['corrupt', 'shared', 'write-error', 'review', 'overview'].includes(url.searchParams.get('case')) ? url.searchParams.get('case') : 'normal';
-    const raw = caseName === 'corrupt' ? '{broken-json' : JSON.stringify(caseName === 'review' ? reviewSeed : caseName === 'overview' ? overviewSeed : seed);
+    const caseName = ['corrupt', 'shared', 'write-error', 'review', 'overview', 'investor'].includes(url.searchParams.get('case')) ? url.searchParams.get('case') : 'normal';
+    const raw = caseName === 'corrupt' ? '{broken-json' : JSON.stringify(
+      caseName === 'investor' ? investorSeed : caseName === 'review' ? reviewSeed : caseName === 'overview' ? overviewSeed : seed);
     const key = `finance-acceptance:${encodeURIComponent(url.searchParams.get('run') || 'manual')}:${caseName}`;
     const storageKey = caseName === 'shared' ? key : 'family-finance-v1';
     if (caseName === 'shared') html = html.replace("const STORAGE_KEY = 'family-finance-v1';", `const STORAGE_KEY = ${JSON.stringify(storageKey)};`);
@@ -102,6 +121,7 @@ export function startAcceptanceServer() {
       const key=${JSON.stringify(key)};
       const storageKey=${JSON.stringify(storageKey)};
       const store=${caseName === 'shared' ? 'window.localStorage' : 'sessionStorage'};
+      const preference=name=>['family-finance-away-lock','finance-display-unit'].includes(name);
       let writeError=false, failNextRead=false;
       if(store.getItem(key)===null)store.setItem(key,${JSON.stringify(raw)});
       const showStored=()=>{document.documentElement.dataset.acceptanceStored=store.getItem(key)??'';};
@@ -110,6 +130,7 @@ export function startAcceptanceServer() {
       document.documentElement.dataset.acceptanceCase=${JSON.stringify(caseName)};
       Object.defineProperty(window,'localStorage',{value:{
         getItem:(name)=>{
+          if(preference(name))return store.getItem(key+':'+name);
           if(name===storageKey+':previous:guard')return store.getItem(key+':previous:guard');
           if(name===storageKey+':previous')return store.getItem(key+':previous');
           if(name!==storageKey)return null;
@@ -117,6 +138,7 @@ export function startAcceptanceServer() {
           return store.getItem(key);
         },
         setItem:(name,value)=>{
+          if(preference(name))return store.setItem(key+':'+name,value);
           if(name===storageKey+':previous:guard'){
             if(writeError)throw new Error('验收模拟：恢复点保护写入失败');
             store.setItem(key+':previous:guard',value);return;
@@ -133,6 +155,7 @@ export function startAcceptanceServer() {
           if(state.acceptanceReadback==='armed'){failNextRead=true;state.acceptanceReadback='off';}
         },
         removeItem:(name)=>{
+          if(preference(name))return store.removeItem(key+':'+name);
           if(name===storageKey+':previous')store.removeItem(key+':previous');
           if(name===storageKey+':previous:guard')store.removeItem(key+':previous:guard');
         }

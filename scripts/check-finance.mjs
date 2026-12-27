@@ -75,6 +75,97 @@ assert.equal(context.buildMonthlySeries([], {}, {}).length, 0);
   assert.equal(context.calculateFire(onlyDecember, 4).annualExp, 0);
 }
 
+// 金额、投资结果、分类和目标预留都从合成正式账本起算。
+{
+  const format = vm.runInContext('(() => { ' + between('const fmtWan =', 'function BarValueLabel(')
+    + 'return { fmtWan, wanSign, yuanSign, pctSign, progressText }; })()', context);
+  assert.equal(format.fmtWan(1136500), '113.65万');
+  assert.equal(format.wanSign(-450), '-¥450');
+  assert.equal(format.pctSign(-450 / 100000), '-0.45%');
+  assert.equal(format.yuanSign(-0.01), '-¥0.01');
+  assert.equal(format.fmtWan(1000 / 3), '¥333.33');
+  assert.equal(format.progressText(99999 / 100000), '99.9%');
+  assert.equal(format.progressText(1), '100.0%');
+  const accounts = ['a', 'b'].map((id, i) => ({ id, name: id, member: '共同', type: 'asset',
+    category: 'investment', investmentClass: i ? 'index' : 'stock' }));
+  const records = { '2025-12': { a: 80000, b: 20000 }, '2026-01': { a: 100000, b: -450 } };
+  const monthStatus = { '2025-12': 'closed', '2026-01': 'closed' };
+  const month = '2026-01';
+  const classes = context.snapshotInvestmentClasses(accounts, month);
+  const meta = { investmentFlows: { a: 19000, b: -20000 }, investmentClasses: classes };
+  const series = (info, amounts = records, status = monthStatus, list = accounts) =>
+    context.buildOfficialSeries(list, amounts, status, { [month]: info });
+  const actual = series(meta);
+  const { investment, concentration } = actual[1];
+  assert.equal(concentration, 1, '负余额不放大最大账户占比');
+  assert.equal(investment.gain, 550);
+  assert.equal(investment.flow, -1000);
+  assert.equal(investment.rows[1].gain, -450, '转出与分红转出为负');
+  assert.equal(context.getOverviewTrends(actual).trend[1].变化金额, -450);
+  assert.equal(context.getOverviewTrends(actual).trend[1].净资产, 9.955);
+  assert.equal(series({ investmentFlows: { a: 0, b: 0 } })[1].investment.gain, -450, '明确填零才视为没有投入');
+  assert.equal(series({ investmentFlows: { a: 0 } })[1].investment.gain, null);
+  assert.equal(series({})[1].investment.rows[0].change, 20000);
+  assert.equal(series({})[1].investment.gain, null);
+  assert.equal(series(meta, { ...records, '2025-12': { a: 80000 } })[1].investment.gain, null);
+  assert.equal(series(meta, records, { ...monthStatus, '2025-12': 'draft' })[0].investment.gain, null);
+  const gap = { '2025-11': records['2025-12'], [month]: records[month] };
+  assert.equal(series(meta, gap, { ...monthStatus, '2025-11': 'closed' })[1].investment.gain, null);
+  const reclass = { ...accounts[0], classificationHistory: { [month]: { category: 'cash', member: '共同' } } };
+  assert.equal(series(meta, records, monthStatus, [reclass, accounts[1]])[1].investment.gain, null);
+  const targets = { stock: 60, index: 40 };
+  const allocation = context.investmentBreakdown(investment.rows, classes, targets);
+  assert.equal(allocation.groups[0].deviation, 0.4);
+  assert.equal(allocation.negative[0].end, -450);
+  const unknown = context.investmentBreakdown(investment.rows, undefined, targets);
+  assert.equal(unknown.groups.at(-1).amount, 100000);
+  assert.equal(unknown.groups[0].deviation, null, '缺分类不回填，不计算偏离');
+  assert.equal(context.investmentBreakdown([{ id: 'a', end: 0 }], classes, targets).groups[0].weight, null);
+  const book = { accounts, records, monthStatus, monthMeta: { [month]: meta }, investmentTargets: targets };
+  const imported = context.normalizeImportedData(JSON.parse(JSON.stringify(book)));
+  assert.deepEqual(imported.monthMeta[month].investmentFlows, meta.investmentFlows);
+  const compare = context.getImportRecordComparison(records, records, book.monthMeta, { [month]: { investmentFlows: { a: 0 } } });
+  assert.equal(compare.amountChanges.length, 2, '同月余额一致也要列出净投入变化');
+  assert.equal(compare.amountChanges[0].investmentFlow, true);
+  assert.equal(compare.amountChanges[0].delta, -19000);
+  assert.equal(compare.amountChanges[1].amountLabel, '-¥20,000 → 缺失');
+  const cleaned = context.cleanAccountMeta(book.monthMeta, 'a')[month];
+  assert.equal(cleaned.investmentClasses.a, undefined);
+  assert.equal(cleaned.investmentFlows.a, undefined);
+  assert.equal(meta.investmentFlows.a, 19000);
+  for (const invalid of [{ stock: 101, bond: -1 }, { stock: 50 }, { index: '100' }, { missing: 100 }, { bond: 0.001, stock: 99.999 }]) {
+    assert.throws(() => context.normalizeImportedData({ ...book, investmentTargets: invalid }), /目标比例/);
+  }
+  for (const invalid of [{ investmentFlows: { a: '' } }, { investmentFlows: { a: 1.001 } }, { investmentFlows: { ghost: 0 } },
+    { investmentClasses: { a: 'invalid' } }, { pendingInvestmentDrafts: { a: '-' } }]) {
+    assert.throws(() => context.normalizeImportedData({ ...book, monthMeta: { [month]: invalid } }), /投资信息|草稿/);
+  }
+  assert.throws(() => context.normalizeImportedData({ ...book, accounts: [{ ...accounts[0], investmentClass: 'invalid' }, accounts[1]] }), /投资分类/);
+  const draft = { pendingInvestmentDrafts: { a: '-' } };
+  assert.equal(context.getClosingReview(accounts, records[month], draft, false).closeBlockers[0].investmentFlow, true);
+  assert.equal(context.cleanAccountMeta({ [month]: draft }, 'a')[month].pendingInvestmentDrafts.a, undefined);
+  const source = [...accounts, { id: 'cash', type: 'asset', category: 'cash' }];
+  const months = [{ month, invest: 3000000, exp: 10000, saved: 10000 }];
+  const reserved = { linkedAccountIds: ['a'], allocations: { a: 1000000 } };
+  const scenario = goals => context.fireAfterGoals(months, 4, source, goals, { a: 3000000, cash: 20000 });
+  assert.equal(context.calculateFire(months, 4).progress, 1);
+  assert.equal(scenario([reserved, { linkedAccountIds: ['cash'] }]).progress, 2 / 3);
+  assert.equal(scenario([{ linkedAccountIds: ['a'] }]).invest, 0, '整户预留');
+  assert.equal(scenario([reserved, { linkedAccountIds: ['a'] }]), null);
+  assert.equal(scenario([{ linkedAccountIds: ['b'] }]), null, '来源缺失余额暂停情景');
+  assert.equal(months[0].invest, 3000000);
+  for (const [kind, size] of [['investor', 7], ['family', 10]]) {
+    const starter = context.normalizeImportedData(context.buildStarter(kind, 3.5));
+    assert.equal(starter.accounts.length, size);
+    assert.equal(starter.withdrawalRate, 3.5);
+    assert.equal(Object.keys(starter.records).length, 0);
+  }
+  assert.throws(() => context.buildStarter('unknown'), /模板/);
+  const sample = context.buildDemo(new Date(2027, 0, 1));
+  assert.equal(Object.keys(sample.records).at(-1), '2026-12');
+  assert.equal(Object.keys(sample.records).length, 30);
+}
+
 // 总览与月结共用待处理集合，旧版缺少 initialFlowIds 时不把重开月当新月。
 const flowReview = (meta, amount = 0, closed = false) => {
   const account = syntheticBook.accounts[3];
@@ -394,6 +485,48 @@ const fundingGaps = result => Array.from(result.gaps, gap => [gap.start, gap.rec
   const pending = positionOn(18, after, opening, monthlyPlans(onlyB, month.month));
   assert.equal(pending.remaining[0].key, b.key, '同额不同负债独立核对，删除 A 不会使 B 继承已付');
   assert.equal(pending.rows[0].status, '');
+}
+
+// 保留目标资金时，另算首次不足和余量。不能改写主备款或重复扣减校准余额。
+{
+  const today = '2027-01-18';
+  const month = monthlyPlans([cashAccount, planOnce(flows[3], '2027-01-15', 40000), planOnce(flows[2], '2027-01-20', 60000)], '2027-01');
+  const position = (reserved, review, amount = 40000) => context.fundingPosition(month, today, { amount }, review, reserved);
+  const estimate = (p, start = today, temporary = [], done = new Set()) =>
+    context.fundingEstimate([month], start, '2027-01-31', 0, temporary, done, p);
+  const result = estimate(position(35000));
+  assert.equal(result.opening, 80000);
+  assert.equal(result.assumed, 1);
+  assert.equal(result.plan.needed, 0);
+  assert.equal(result.available, 45000);
+  assert.deepEqual(fundingSteps(result.protectedPlan), [['2027-01-20', 15000]]);
+  const advice = context.fundingAdvice(result, today);
+  assert.equal(advice.tone, 'warn');
+  assert.match(advice.title, /保留目标资金.*20 日前需备 ¥15,000/);
+  assert.match(advice.detail, /60,000.*80,000.*未确认.*35,000.*45,000/);
+  const [income] = position(35000).rows;
+  const review = status => ({ month: month.month, states: { [income.key]: status } });
+  const confirmed = estimate(position(35000, review('confirmed')));
+  assert.equal(confirmed.assumed, 0);
+  assert.equal(confirmed.protectedPlan.needed, 15000);
+  const delayed = estimate(position(35000, review('delayed')));
+  assert.deepEqual([delayed.plan.needed, delayed.protectedPlan.needed], [20000, 55000]);
+  const calibrated = estimate(position(35000, { month: month.month, states: {}, balance: { date: today, amount: 45000, states: {} } }));
+  assert.equal(calibrated.plan.needed, 15000);
+  assert.equal(calibrated.protectedPlan, null);
+  assert.match(context.fundingReserveNote(calibrated), /不再扣除/);
+  assert.equal(estimate(position(0)).protectedPlan.low, result.plan.low);
+  assert.equal(estimate(position(35000, undefined, null)).protectedPlan, null);
+  for (const invalid of [null, -10, 0.001, 1e15]) {
+    const pending = estimate(position(invalid));
+    assert.equal(pending.plan.needed, 0);
+    assert.equal(pending.protectedPlan, null);
+    assert.match(context.fundingAdvice(pending, today).title, /预留待核对/);
+  }
+  const extra = [{ key: 'tmp', type: 'expense', date: '2027-01-19', amount: 0.01 }];
+  const future = estimate(position(35000), '2027-01-20', extra);
+  assert.equal(future.protectedPlan.needed, 15000.01, '先衔接临时收付，再扣预留');
+  assert.equal(estimate(position(35000), today, [], new Set([result.items[0].key])).protectedPlan.needed, 0);
 }
 
 // 底层区间推演仍可独立使用，未指定起点时只计算排期本身所需的资金。
@@ -1266,6 +1399,7 @@ let fixedPrompt, fixedError;
 accountContext.window = { confirm: message => { fixedPrompt = message; return false; } };
 const submitFixed = fixedAmount => vm.runInNewContext(between('  const submit = () => {', '  const memberChanged = pendingSave') + 'submit()', {
   fixedExpenseAmount: context.fixedExpenseAmount,
+  isInvestment: run('isInvestment'),
   account: accountContext.accounts[0], form: { ...accountContext.accounts[0], fixedAmount }, historyMonthCount: 2,
   setFixedAmountError: message => { fixedError = message; }, document: { getElementById: () => null }, onSave: accountContext.saveAccount,
 });
@@ -1324,6 +1458,7 @@ assert.equal(Object.hasOwn(planChecks[0], 'difference'), false);
 // 重开月份的原实录与当前默认额可以不同，编辑中途不应把草稿带入未来月份。
 const editMonth = '2026-09';
 const draftContext = vm.createContext({
+  snapshotInvestmentClasses: context.snapshotInvestmentClasses, trialCents: context.trialCents, useRef: current => ({ current }),
   fixedExpenseAmount: context.fixedExpenseAmount,
   sel: editMonth, months: [editMonth], monthStatus: { [editMonth]: 'draft' }, monthMeta: { [editMonth]: { reopenedAt: '2026-10-04' } },
   records: { [editMonth]: { rent: 10500 } }, accounts: [{ id: 'rent', type: 'expense', isFixed: true, fixedAmount: 12000, member: '共同', name: '租金' }],
@@ -2023,4 +2158,4 @@ assert.equal(closedLabel(true, null), '已结账并保存');
   reclassify.saveAccount(context.changeAccountClassification(changed, { ...changed, category: 'fixed' }, null));
   assert.deepEqual(flaggedMonths(), ['2026-01', '2026-02', '2026-03'], '历史纠正按各月原归类逐月比较，保留已有复核');
 }
-console.log('财务回归检查通过：账本到净资产和提取金额、旧月待处理集合、跨日备款与收付核对、校准与失配保护、资金安排区间、临时试算、分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');
+console.log('财务回归检查通过：投资损益与分类、目标权重、专项预留、金额精度与模板、账本到净资产和提取金额、旧月待处理集合、跨日备款与收付核对、校准与失配保护、资金安排区间、临时试算、分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');

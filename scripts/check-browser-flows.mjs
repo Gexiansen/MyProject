@@ -108,7 +108,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.match(lastSnapshot, /暂无可用的正式月结，长期指标待核对/);
     assert.doesNotMatch(lastSnapshot, /已覆盖目标|已达成 🎉/);
     await openMenu('月度结账');
-    if (width === 390) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
+    if (width === 390 && await p.locator('[aria-label="切换录入成员"]').count()) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
     for (const [name, value] of [['验收现金', 100000], ['验收负债', 20000], ['验收收入', 10000], ['验收支出', 5000]]) await editAmount(name, value);
     await closeMonth();
     assert.equal((await data()).monthStatus[firstMonth], 'closed');
@@ -120,7 +120,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.equal((await data()).records[firstMonth].cash, 100000);
     assert.equal((await data()).monthStatus[firstMonth], 'closed');
     const secondMonth = await createMonth();
-    if (width === 390) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
+    if (width === 390 && await p.locator('[aria-label="切换录入成员"]').count()) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
     for (const [name, value] of [['验收现金', 98000], ['验收负债', 19000], ['验收收入', 0], ['验收支出', 2000]]) await editAmount(name, value);
     await closeMonth(); await layout();
     const beforeOlderImport = await stored();
@@ -195,7 +195,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     await p.getByLabel('每月默认金额').fill('1500'); await button('保存').click(); await observe();
     assert.equal((await data()).records[secondMonth].expense, 2000, '已结账月份不能被新默认额覆盖');
     await openMenu('月度结账'); await selectMonth(secondMonth); await reopen();
-    if (width === 390) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
+    if (width === 390 && await p.locator('[aria-label="切换录入成员"]').count()) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
     const expenseField = p.locator('[data-closing-account-id="expense"]');
     await expenseField.fill('-'); await expenseField.press('Tab'); await observe();
     const beforeRename = await savedData();
@@ -227,7 +227,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     const resumeExpense = async () => {
       await tab.reload(); await unlock(); await openMenu('月度结账');
       assert.equal(await p.getByLabel('查看已有月份').evaluate(input => input.value), secondMonth);
-      if (width === 390) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
+      if (width === 390 && await p.locator('[aria-label="切换录入成员"]').count()) { await p.getByRole('button', { name: /^共同/ }).click(); await observe(); }
     };
     await openMenu('月度结账');
     await button('恢复原值').click();
@@ -518,6 +518,9 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.match(await fundText('.fund-entry'), /按计划无需额外备款/);
     await expectAvailable(10000); // 目标来源冲突、未结月份和零元固定项都不应扣减上月已核对现金。
     await button('目标').click(); await observe();
+    assert.match(lastSnapshot, /资金待分配/);
+    await button('财务自由').click(); await observe();
+    assert.match(lastSnapshot, /已暂停此情景/);
     assert.match(lastSnapshot, /66\.7%/);
     assert.doesNotMatch(lastSnapshot, /133\.3%/);
     const fundingState = async () => ({ book: await stored(),
@@ -555,8 +558,16 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.equal(await button('查看资金安排').count(), 1);
     assert.match(await fundText('.fund-entry'), /按计划无需额外备款/);
     await expectAvailable(opening);
+    await fundClick('核对本月收付');
+    const quick = p.getByLabel('验收工资 收付状态', { exact: true });
+    await quick.selectOption('confirmed'); await savedData(); await expectAvailable(opening + 20000);
+    await quick.selectOption(''); await savedData(); await expectAvailable(opening);
     await fundClick('资金');
     await expectAvailable(opening);
+    await fundClick('查看 30 天资金安排');
+    assert.equal(await button('未来 30 天').evaluate(el => el.getAttribute('aria-pressed')), 'true');
+    await fundClick('关闭资金安排');
+    await fs.writeFile(path.join(output, `funding-${width}.jpg`), await tab.screenshot({ fullPage: false }));
     await fundClick('核对收付与余额');
     assert.equal(await p.locator('.fund-review').isVisible(), true);
     const wageStatus = p.getByLabel('验收工资 收付状态', { exact: true });
@@ -756,6 +767,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
       await allocated.fill(String(amount)); await fundClick('更新目标');
       await savedData();
     }
+    await fundClick('资金分配');
     assert.match(await fundText('[aria-labelledby="goal-allocations"]'), /未分配 ¥30,000/);
     const beforeScenario = await fundingState();
     await fundClick('调整情景');
@@ -821,6 +833,8 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     await fundClick('目标');
     assert.match(lastSnapshot, /暂停比较，原快照保留供核对/);
     assert.match(lastSnapshot, /当月分配超额或重复占用账户/);
+    assert.doesNotMatch(lastSnapshot, /余额进度对比/);
+    await fundClick('财务自由');
     assert.match(lastSnapshot, /缺少有效支出数据，暂无法估算/);
     assert.doesNotMatch(lastSnapshot, /已达成 🎉|余额进度对比/);
 
@@ -928,7 +942,7 @@ export async function runAuditFlows(browser, { baseUrl, password, width }) {
     assert.equal(await review.p.getByLabel('查看已有月份').evaluate(input => input.value), '2026-02');
     const oldSnapshots = (await review.data()).goalHistory['2026-02'];
     await review.click('重新编辑'); await review.click('确认重新编辑');
-    if (width === 390) await review.click(/^共同/);
+    if (width === 390 && await review.p.locator('[aria-label="切换录入成员"]').count()) await review.click(/^共同/);
     assert.equal(await review.p.locator('[data-closing-account-id="review_inactive"]').isEnabled(), true);
     assert.equal(await review.p.evaluate(() => document.querySelector('[data-closing-account-id="review_new"]') === null), true);
     await review.fill('[data-closing-account-id="review_inactive"]', 46000);
@@ -1205,6 +1219,10 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     });
     assert.ok(Math.abs(before - position.buttonTop) < 1, '展开深度分析不得在按钮上方插入内容');
     assert.ok(position.detailsTop >= position.buttonBottom, '详情应从展开按钮下方开始');
+    assert.match(await view.observe(), /成员归属摘要/);
+    await view.click('收起深度分析');
+    assert.equal(await view.p.locator('#overview-deep-analysis').count(), 0);
+    await view.click('收支分析');
     assert.match(await view.observe(), /固定支出覆盖预估/);
   };
   try {
@@ -1221,7 +1239,7 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     assert.match(await overview.text('overview-goals-title'), /另有 1 个/);
     assert.doesNotMatch(await overview.text('overview-goals-title'), /验收暂缓旅行计划/);
     assert.equal(await overview.p.evaluate(() => document.querySelector('section[aria-labelledby="overview-check-title"] details').open), false);
-    assert.doesNotMatch(await overview.text('overview-check-title'), /尚无导出备份记录/);
+    assert.match(await overview.text('overview-check-title'), /尚未导出备份/);
     await layout(overview);
     passed.push('历史月份就近展示、跨月比较与变化解释前置', '应急保障主进度、重点目标数量和核对分层');
     const screenshot = path.join(output, `overview-${width}.jpg`);
@@ -1229,12 +1247,13 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
 
     await overview.click('目标');
     assert.equal(await overview.p.locator('#overview-withdrawal-rate').count(), 0);
+    await overview.click('财务自由');
     await overview.click('查看财务自由估算与情景');
     assert.match(await overview.text('fire-detail-title'), /估算年可提取金额/);
     await overview.click('分析');
     const explanation = await overview.text('overview-change-title');
     assert.match(explanation, /2026-02 → 2026-04/);
-    assert.match(explanation, /净资产变化.*1\.2万.*本期结余.*1\.0万.*非收支变化.*0\.2万/s);
+    assert.match(explanation, /净资产变化.*1\.20万.*本期结余.*1\.00万.*非收支变化.*¥2,000/s);
     assert.match(explanation, /记录不连续/);
     await overview.click('核对本期变化');
     assert.equal(await overview.p.getByLabel('查看已有月份').evaluate(input => input.value), '2026-04');
@@ -1242,7 +1261,7 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     await openDeep(overview);
     let cashText = await overview.text('cashflow-trend-title');
     assert.match(cashText, /最近一期 · 2026-04/);
-    for (const [label, value] of [['收入', '3.0万'], ['支出', '2.0万'], ['结余', '1.0万'], ['储蓄率', '33.3%']]) {
+    for (const [label, value] of [['收入', '3.00万'], ['支出', '2.00万'], ['结余', '1.00万'], ['储蓄率', '33.3%']]) {
       assert.ok(cashText.includes(label) && cashText.includes(value), `缺少最近一期${label}精确信息`);
     }
     assert.match(await overview.observe(), /2025-04—2026-04 · 12 条记录/);
@@ -1254,11 +1273,11 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
       await region.press('End'); await overview.observe();
       await chartLayout(overview, true);
     }
-    await overview.click('全部');
+    await overview.click('全部记录');
     assert.match(await overview.observe(), /2025-01—2026-04 · 15 条记录/);
     assert.match(lastSnapshot, /缺少月份：2026-03/);
     await chartLayout(overview, true); await layout(overview);
-    await overview.click('最近12条'); await overview.click('收起深度分析');
+    await overview.click('最近 12 条记录'); await overview.click('资产趋势');
     assert.equal(await overview.p.evaluate(() => document.querySelector('#overview-deep-analysis') === null), true);
     assert.deepEqual(JSON.parse(await overview.stored()), initialData, '查看与展开总览不能改变财务数据');
     await overview.click('首页');
@@ -1270,10 +1289,67 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     assert.deepEqual(exported.records, initialData.records, '核对区的备份入口复用完整数据导出');
     passed.push('深度分析只向下展开、最近一期金额摘要、12条与全部范围', '多月图表内部滑动与明确提示、就近备份入口');
 
+    const investor = await session('investor');
+    const initialInvestment = JSON.parse(await investor.stored());
+    assert.match(await investor.text('overview-goals-title'), /99\.9%[\s\S]*还差 ¥1/);
+    assert.match(await investor.text('monthly-cashflow-title'), /投资损益[\s\S]*-¥300/);
+    await investor.click('总览金额切换为万元');
+    assert.match(await investor.text('asset-status-title'), /-¥450/);
+    await investor.click(/^金融资产/);
+    assert.match(await investor.text('investment-result'), /净投入合计[\s\S]*-¥150[\s\S]*投资损益[\s\S]*-¥300/);
+    assert.match(await investor.text('investment-allocation'), /股票[\s\S]*60\.0%/);
+    await fs.writeFile(path.join(output, `investor-${width}.jpg`), await investor.tab.screenshot({ fullPage: true }));
+    await layout(investor);
+    await investor.p.getByLabel('核对月份').selectOption('2026-11'); await investor.observe();
+    assert.match(await investor.text('investment-result'), /缺少相邻两个月/);
+    assert.match(await investor.text('investment-allocation'), /未分类[\s\S]*100\.0%/);
+    await investor.click('资产趋势');
+    assert.match(await investor.text('trend-title'), /2026-11.*2026-11/);
+    await investor.click('查看账户明细');
+    assert.equal(await investor.p.getByLabel('查看已有月份').evaluate(input => input.value), '2026-11');
+    await investor.click('返回分析');
+    assert.equal(await investor.p.getByLabel('核对月份').evaluate(input => input.value), '2026-11');
+    await investor.click('回到最新'); await investor.click('投资表现');
+    await investor.click('设置目标比例');
+    await investor.p.getByLabel('股票目标比例').fill('50'); await investor.observe();
+    assert.match(lastSnapshot, /合计 50%，未应用/);
+    assert.deepEqual(JSON.parse(await investor.stored()), initialInvestment);
+    await investor.p.getByLabel('债券目标比例').fill('50'); await investor.observe();
+    await investor.p.locator('.saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
+    assert.deepEqual(JSON.parse(await investor.stored()).investmentTargets, { stock: 50, index: 0, bond: 50, gold: 0, other: 0 });
+    assert.match(await investor.text('investment-allocation'), /偏离 \+10\.0 个百分点/);
+    await investor.click('目标'); await investor.click('财务自由');
+    assert.match(await investor.observe(), /100\.0%[\s\S]*扣除专项资金后[\s\S]*66\.7%/);
+    assert.deepEqual(JSON.parse(await investor.stored()).records, initialInvestment.records);
+    await investor.click('查看财务自由估算与情景');
+    assert.match(await investor.text('fire-detail-title'), /自动保存/);
+    await investor.click('收起财务自由估算');
+    await layout(investor);
+    await fs.writeFile(path.join(output, `reserved-${width}.jpg`), await investor.tab.screenshot({ fullPage: false }));
+    await investor.click('首页');
+    assert.equal(await investor.button('总览金额切换为元').isVisible(), true);
+    await investor.click('月结'); await investor.click('重新编辑'); await investor.click('确认重新编辑');
+    const contribution = investor.p.locator('#closing-investment-stock');
+    await contribution.fill('1.234'); await contribution.press('Tab'); await investor.observe();
+    await investor.click('结账检查');
+    assert.match(await investor.p.getByRole('dialog').innerText(), /净投入尚未确认/);
+    assert.equal(await investor.button('确认结账').isEnabled(), false);
+    await investor.click('返回并定位');
+    assert.equal(await investor.p.evaluate(() => document.activeElement.id), 'closing-investment-stock');
+    await contribution.fill('0'); await contribution.press('Enter'); await investor.observe();
+    await investor.click('结账检查'); await investor.click('确认结账');
+    await investor.p.locator('.saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
+    const reclosed = JSON.parse(await investor.stored());
+    assert.deepEqual(reclosed.monthMeta['2026-12'].investmentClasses, initialInvestment.monthMeta['2026-12'].investmentClasses);
+    assert.equal(reclosed.monthMeta['2026-12'].investmentFlows.stock, 0);
+    assert.equal(reclosed.monthMeta['2026-12'].pendingInvestmentDrafts, undefined);
+    passed.push('净投入草稿阻断、定位、重结快照与明确零值', '小额变化、未达标与真实净投入', '历史截止月、分类快照、明细返回与目标权重校验', '全额与专项扣除进度并排、单位偏好独立于账本');
+
     const review = await session('review');
     assert.equal(await review.p.evaluate(() => (document.body.innerText.match(/历史调整后需要复核/g) || []).length), 1, '历史复核提醒不得在总览重复堆叠');
     assert.match(await review.text('overview-check-title'), /目标关联账户已不存在/);
-    assert.equal(await review.p.evaluate(() => document.querySelector('section[aria-labelledby="overview-check-title"] details').open), false);
+    assert.equal(await review.p.locator('section[aria-labelledby="overview-check-title"] details').count(), 0, '没有普通待办时不显示空折叠区');
+    assert.equal(await review.button('导出备份').isVisible(), true);
     await review.click('检查目标来源');
     assert.match(await review.observe(), /验收失效来源目标/);
     // 覆盖解锁后 150ms 内快速进入目标页时的延迟回顶。
@@ -1319,17 +1395,17 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
 
     const beforeBrowsing = await overview.stored();
     await overview.click('总览金额切换为万元');
-    assert.match(await overview.text('asset-status-title'), /35\.8万/);
+    assert.match(await overview.text('asset-status-title'), /35\.80万/);
     await overview.click('总览金额切换为元');
     assert.match(await overview.text('asset-status-title'), /358,000/);
     await overview.click('分析');
     await overview.click('负债');
     assert.equal(await overview.button('负债').evaluate(button => button.getAttribute('aria-pressed')), 'false');
-    await overview.click(/^投资/);
+    await overview.click(/^投资\s*\d/);
     assert.match(await overview.text('allocation-title'), /老公 · 验收长期投资/);
     assert.match(await overview.text('allocation-title'), /老婆 · 验收稳健投资/);
     await overview.click('返回');
-    await overview.click('年度小结');
+    await overview.click('年度复盘');
     await overview.p.getByLabel('查看汇总年份').selectOption('2025');
     assert.match(await overview.observe(), /增长拆解 · 2025年全年/);
     await layout(overview);
