@@ -85,6 +85,36 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
   };
   try {
     await viewport.set({ width, height: 900 });
+    // 先建月再增户，撤销余额时没有旧记录可恢复，净投入仍须能独立重读。
+    await tab.goto(`${baseUrl}/?run=${run}-undo-balance`);
+    await unlock();
+    await button('月结').click(); await observe();
+    const undoMonth = await createMonth();
+    await openMenu('账户管理');
+    await p.locator('.account-head .account-icon.asset ~ button').click(); await observe();
+    await p.locator('#account-name').fill('新增投资');
+    await p.locator('#account-category').selectOption('investment');
+    await button('保存').click();
+    const undoId = (await savedData()).accounts.find(account => account.name === '新增投资').id;
+    await button('月结').click(); await observe();
+    await editAmount('新增投资', 5000);
+    const undoFlow = p.locator(`#closing-investment-${undoId}`);
+    await undoFlow.fill('100'); await undoFlow.press('Tab');
+    const beforeUndo = await savedData();
+    assert.equal(beforeUndo.records[undoMonth][undoId], 5000);
+    assert.equal(beforeUndo.monthMeta[undoMonth].investmentFlows[undoId], 100);
+    await button('撤销 共同 新增投资 金额修改').click();
+    const afterUndo = await savedData();
+    assert.equal(afterUndo.records[undoMonth][undoId], '');
+    assert.equal(afterUndo.monthMeta[undoMonth].investmentFlows[undoId], 100);
+    await tab.reload(); await unlock();
+    await button('月结').click(); await observe();
+    assert.equal(await p.locator(`#closing-amount-${undoId}`).evaluate(input => input.value), '');
+    assert.equal(await undoFlow.evaluate(input => input.value), '100');
+    await undoFlow.fill('0'); await undoFlow.press('Tab');
+    assert.equal((await savedData()).monthMeta[undoMonth].investmentFlows[undoId], 0);
+    await layout();
+
     await tab.goto(`${baseUrl}/?run=${run}`);
     await unlock();
     assert.equal(Object.keys((await data()).records).length, 0);
@@ -700,8 +730,10 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     ]);
     assert.equal(await p.locator('.plan-preview .fund-entry').count(), 1, '普通入口仍在本月收付');
     await fundClick('查看资金安排');
+    await trial('10000');
     await fundClick('未来 12 个月');
     assert.equal(await p.getByLabel('期初可用现金（元）').isVisible(), true);
+    assert.equal(await p.locator('#fund-opening').evaluate(input => input.value), '', '下月期初不得沿用今天手填的余额');
     await fundClick('未来 30 天');
     assert.match(await fundText('.fund-list'), /验收还款/);
     assert.doesNotMatch(await fundText('.fund-list'), /验收收租/, '未来 30 天含今天，不含第 31 天');
@@ -718,10 +750,15 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     await fundClick('自定义'); await fundClick('未来 30 天');
     assert.match(await fundText('.fund-steps'), /¥7,500/, '切换范围后保留本次临时调整');
     await fundClick('移除临时收付 临时回款');
+    await trial('10000');
     await fundClick('自定义');
     const startDate = p.getByLabel('开始日期', { exact: true });
     const endDate = p.getByLabel('结束日期', { exact: true });
-    await endDate.fill(dateAfter(30)); await startDate.fill(dateAfter(0)); await observe();
+    await endDate.fill(dateAfter(30)); await observe();
+    assert.equal(await fundInput.evaluate(input => input.value), '10000', '起始日相同，切换区间或修改结束日均保留余额');
+    await startDate.fill(dateAfter(1)); await observe();
+    assert.equal(await p.locator('#fund-opening').evaluate(input => input.value), '', '修改自定义起始日应清除手填余额');
+    await startDate.fill(dateAfter(0)); await observe();
     assert.match(await fundText('.fund-list'), /验收收租/);
     assert.match(await fundText('.fund-dialog'), /恢复.*1 天|1 天.*恢复/);
     await startDate.fill(dateAfter(31)); await observe();
@@ -870,7 +907,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.equal(errors.length, 0, JSON.stringify(errors));
     const screenshot = path.join(output, `finance-${width}.jpg`);
     await fs.writeFile(screenshot, await tab.screenshot({ fullPage: false }));
-    return { width, passed: ['录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新',
+    return { width, passed: ['新增投资账户撤销余额后重读、净投入保留与明确零值', '录入结账与刷新恢复', '零支出不判断财务自由达成', '历史复核与目标快照', '旧备份差异预览与短视口确认', '导出导入与取消保护', '非法导入保护', '损坏原文保留与备份恢复', '目标日期校验与刷新',
       '删除目标与重结保留快照', '固定支出更名保留重开月金额和草稿', '固定支出默认金额留空拒绝保存', '逐位删空、刷新与恢复不改默认金额', '有效草稿刷新阻断、确认结账与重开恢复',
       '旧账本普通月与重开月的待处理数量一致', '扩展字段保存导出与重置隔离',
       '周期收租、额外还本、日期顺序和日历', '计划核对、实录差异、删除与备份恢复', '月内缺口、试算校验与逐月选择', '还款集中月份、收付明细跳转与账本不变',
@@ -1154,7 +1191,7 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
   const tabs = [];
   const passed = [];
   let lastSnapshot = '';
-  const session = async (kind) => {
+  const session = async (kind, suffix = '') => {
     const tab = await browser.tabs.new(); tabs.push(tab);
     await viewport.set({ width, height: 900 });
     const p = tab.playwright;
@@ -1166,7 +1203,7 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     const button = name => p.getByRole('button', { name, exact: true });
     const click = async name => { await button(name).click(); await observe(); };
     const text = id => p.locator(`section[aria-labelledby="${id}"]`).evaluate(element => element.innerText);
-    await tab.goto(`${baseUrl}/?run=${run}&case=${kind}`);
+    await tab.goto(`${baseUrl}/?run=${run}${suffix}&case=${kind}`);
     const deadline = Date.now() + 60000;
     while (!(await tab.ax.get()).includes('6位数字密码')) {
       assert.ok(Date.now() < deadline, '应用未在一分钟内显示解锁界面');
@@ -1289,15 +1326,40 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     assert.deepEqual(exported.records, initialData.records, '核对区的备份入口复用完整数据导出');
     passed.push('深度分析只向下展开、最近一期金额摘要、12条与全部范围', '多月图表内部滑动与明确提示、就近备份入口');
 
+    const resumed = await session('investor', '-resume');
+    await resumed.click('月结');
+    const resumeMonth = resumed.p.getByLabel('查看已有月份');
+    await resumeMonth.selectOption('2026-11'); await resumed.observe();
+    await resumed.click('重新编辑'); await resumed.click('确认重新编辑');
+    const resumeFlow = resumed.p.locator('#closing-investment-stock');
+    await resumeFlow.fill('300'); await resumeFlow.press('Tab'); await resumed.observe();
+    await resumed.p.locator('.saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
+    const resumeBook = JSON.parse(await resumed.stored());
+    assert.equal(resumeBook.monthStatus['2026-11'], 'draft');
+    assert.equal(resumeBook.monthStatus['2026-12'], 'closed');
+    await resumed.click('首页'); await resumed.click('月结');
+    assert.equal(await resumeMonth.evaluate(input => input.value), '2026-11', '月结应优先继续尚未重结的历史月份');
+    assert.equal(await resumeFlow.evaluate(input => input.value), '300');
+    await layout(resumed);
+    passed.push('重开历史月并修改净投入后，从首页返回月结优先续编');
+
     const investor = await session('investor');
     const initialInvestment = JSON.parse(await investor.stored());
     assert.match(await investor.text('overview-goals-title'), /99\.9%[\s\S]*还差 ¥1/);
-    assert.match(await investor.text('monthly-cashflow-title'), /投资损益[\s\S]*-¥300/);
+    assert.match(await investor.text('home-invest-title'), /投资余额[\s\S]*3,000,000[\s\S]*投资损益[\s\S]*-¥300/);
     await investor.click('总览金额切换为万元');
     assert.match(await investor.text('asset-status-title'), /-¥450/);
     await investor.click(/^金融资产/);
     assert.match(await investor.text('investment-result'), /净投入合计[\s\S]*-¥150[\s\S]*投资损益[\s\S]*-¥300/);
     assert.match(await investor.text('investment-allocation'), /股票[\s\S]*60\.0%/);
+    assert.match(await investor.text('investment-contribution'), /合成股票[\s\S]*-¥450[\s\S]*合成债券[\s\S]*\+¥150/);
+    assert.match(await investor.text('investment-result'), /可算 1\/12 月/);
+    assert.equal(await investor.p.locator('[aria-labelledby="investment-result"] details').evaluate(el => el.open), false);
+    await investor.click('净投入');
+    assert.match(await investor.text('portfolio-history'), /2026-12 · 净投入[\s\S]*-¥150/);
+    await investor.click('2026-11 净投入 资料不足');
+    assert.match(await investor.text('portfolio-history'), /2026-11 · 净投入[\s\S]*资料不足/);
+    await investor.click('投资损益');
     await fs.writeFile(path.join(output, `investor-${width}.jpg`), await investor.tab.screenshot({ fullPage: true }));
     await layout(investor);
     await investor.p.getByLabel('核对月份').selectOption('2026-11'); await investor.observe();
@@ -1313,16 +1375,28 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     await investor.click('设置目标比例');
     await investor.p.getByLabel('股票目标比例').fill('50'); await investor.observe();
     assert.match(lastSnapshot, /合计 50%，未应用/);
+    assert.match(await investor.p.locator('.save-label').innerText(), /比例未应用/);
     assert.deepEqual(JSON.parse(await investor.stored()), initialInvestment);
     await investor.p.getByLabel('债券目标比例').fill('50'); await investor.observe();
     await investor.p.locator('.saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
     assert.deepEqual(JSON.parse(await investor.stored()).investmentTargets, { stock: 50, index: 0, bond: 50, gold: 0, other: 0 });
     assert.match(await investor.text('investment-allocation'), /偏离 \+10\.0 个百分点/);
+    await investor.click('配置偏离');
+    assert.match(await investor.text('portfolio-history'), /股票配置偏离[\s\S]*\+10\.0 个百分点/);
     await investor.click('目标'); await investor.click('财务自由');
     assert.match(await investor.observe(), /100\.0%[\s\S]*扣除专项资金后[\s\S]*66\.7%/);
     assert.deepEqual(JSON.parse(await investor.stored()).records, initialInvestment.records);
     await investor.click('查看财务自由估算与情景');
     assert.match(await investor.text('fire-detail-title'), /自动保存/);
+    assert.match(await investor.text('fire-detail-title'), /已达成/);
+    const fireWrites = () => investor.p.evaluate(() => document.documentElement.dataset.acceptanceWrites);
+    const beforeBasisChange = await fireWrites();
+    await investor.click('扣除专项资金后');
+    assert.match(await investor.p.locator('main').innerText(), /财务自由进度\s*66\.7%/);
+    const reservedDetail = await investor.text('fire-detail-title');
+    assert.match(reservedDetail, /情景推演[\s\S]*扣除专项资金后 ¥2,000,000/);
+    assert.doesNotMatch(reservedDetail, /已达成|已覆盖目标/);
+    assert.equal(await fireWrites(), beforeBasisChange, '切换推演本金不应写入账本');
     await investor.click('收起财务自由估算');
     await layout(investor);
     await fs.writeFile(path.join(output, `reserved-${width}.jpg`), await investor.tab.screenshot({ fullPage: false }));
@@ -1343,6 +1417,17 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     assert.deepEqual(reclosed.monthMeta['2026-12'].investmentClasses, initialInvestment.monthMeta['2026-12'].investmentClasses);
     assert.equal(reclosed.monthMeta['2026-12'].investmentFlows.stock, 0);
     assert.equal(reclosed.monthMeta['2026-12'].pendingInvestmentDrafts, undefined);
+    await investor.click('分析');
+    await investor.p.getByLabel('核对月份').selectOption('2026-11'); await investor.observe();
+    await investor.p.getByLabel('选择补录投资账户').selectOption('bond');
+    await investor.click('补录净投入');
+    assert.match(await investor.p.getByRole('dialog').innerText(), /合成债券/);
+    await investor.click('取消');
+    assert.deepEqual(JSON.parse(await investor.stored()), reclosed, '取消补录不重开历史月份');
+    await investor.click('返回分析'); await investor.p.getByLabel('选择补录投资账户').selectOption('bond');
+    await investor.click('补录净投入'); await investor.click('确认重新编辑');
+    assert.equal(await investor.p.evaluate(() => document.activeElement.id), 'closing-investment-bond');
+    passed.push('投资趋势与贡献、明细折叠、缺项补录定位和取消保护');
     passed.push('净投入草稿阻断、定位、重结快照与明确零值', '小额变化、未达标与真实净投入', '历史截止月、分类快照、明细返回与目标权重校验', '全额与专项扣除进度并排、单位偏好独立于账本');
 
     const review = await session('review');
