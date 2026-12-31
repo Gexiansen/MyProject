@@ -156,6 +156,7 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     const beforeOlderImport = await stored();
     await upload(firstBackup);
     assert.match(await observe(), /导入文件缺少当前的 1 个月度记录/);
+    assert.match(await observe(), /退出正式统计 1 个/);
     assert.ok(lastSnapshot.includes(`当前页面记录截至：`) && lastSnapshot.includes(secondMonth) && lastSnapshot.includes(firstMonth));
     await viewport.set({ width, height: 400 });
     const confirmRect = await button('确认覆盖并导入').evaluate(element => {
@@ -181,6 +182,8 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
 
     const backup = await download(() => openMenu('导出数据'));
     const exported = JSON.parse(await fs.readFile(backup, 'utf8'));
+    assert.deepEqual(exported.familyFinanceBackup, { format: 'family-finance/backup', version: 1 });
+    assert.equal((await data()).familyFinanceBackup, undefined, '备份标记不写入本机账本');
     assert.deepEqual(exported.records, (await data()).records);
     assert.deepEqual(exported.goalHistory, (await data()).goalHistory);
     assert.equal(exported.monthStatus[secondMonth], 'closed');
@@ -316,7 +319,10 @@ export async function runFinanceFlows(browser, { baseUrl, password, width }) {
     assert.equal(await stored(), '{broken-json');
     const raw = await download(() => button('下载原始数据').click());
     assert.equal(await fs.readFile(raw, 'utf8'), '{broken-json');
-    await upload(backup, true); await button('取消').click({ timeoutMs: 10000 }); await observe();
+    await upload(backup, true);
+    assert.match(await observe(), /备份中的收付计划共/);
+    assert.doesNotMatch(await observe(), /收付计划将从/, '主账本无法读取时不能拿演示计划对比');
+    await button('取消').click({ timeoutMs: 10000 }); await observe();
     assert.equal(await stored(), '{broken-json');
     await upload(invalid, true);
     assert.ok((await observe()).includes('导入失败'));
@@ -979,16 +985,19 @@ export async function runAuditFlows(browser, { baseUrl, password, width }) {
     const click = async (name) => { await observe(); await button(name).click(); await observe(); };
     const fill = async (selector, value) => { await observe(); await p.locator(selector).fill(String(value)); await observe(); };
     const menu = async (name) => { await click('更多'); await p.getByRole('menuitem', { name, exact: true }).click(); await observe(); };
+    const unlock = async () => {
+      const deadline = Date.now() + 60000;
+      while (!(await tab.ax.get()).includes('6位数字密码')) {
+        assert.ok(Date.now() < deadline, '应用未在一分钟内显示解锁界面');
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      await stored(); await observe();
+      await p.getByRole('textbox', { name: '6位数字密码', exact: true }).fill(password);
+      await click('打开');
+    };
     await tab.goto(`${baseUrl}/?run=${run}&case=${kind}`);
-    const deadline = Date.now() + 60000;
-    while (!(await tab.ax.get()).includes('6位数字密码')) {
-      assert.ok(Date.now() < deadline, '应用未在一分钟内显示解锁界面');
-      await new Promise(resolve => setTimeout(resolve, 250));
-    }
-    await stored(); await observe();
-    await p.getByRole('textbox', { name: '6位数字密码', exact: true }).fill(password);
-    await click('打开');
-    return { tab, p, observe, stored, data, button, click, fill, menu };
+    await unlock();
+    return { tab, p, observe, stored, data, button, click, fill, menu, unlock };
   };
   const checkLayout = async (view) => {
     const size = await view.p.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
@@ -1224,6 +1233,34 @@ export async function runAuditFlows(browser, { baseUrl, password, width }) {
     assert.equal(await writeCount(), beforeReadback + 1, '只核对写入结果，不重复覆盖');
     assert.deepEqual((await failure.data()).records, JSON.parse(await fs.readFile(backup, 'utf8')).records);
     passed.push('导入写后读回故障、保留原页与仅核对不重复写入');
+
+    const guard = await session('guard-error');
+    const warning = guard.p.getByRole('heading', { name: '恢复点保护记录异常', exact: true });
+    const release = '已保存，解除异常保护';
+    await warning.waitFor({ state: 'visible', timeoutMs: 10000 });
+    await guard.click('目标');
+    await editGoalAmount(guard, 250000);
+    await guard.p.locator('.save-label .saved-text').waitFor({ state: 'attached', timeoutMs: 10000 });
+    const edited = await guard.data();
+    assert.equal(edited.goals[0].targetAmount, 250000, '损坏的保护记录不能阻断主账本保存');
+    assert.ok(await warning.isVisible(), '普通保存不能静默移除异常保护');
+    assert.equal(await guard.button(release).isVisible(), false, '下载保护记录前不能解除');
+    await guard.click('下载保护记录');
+    await guard.p.locator('#acceptance-download').waitFor({ state: 'visible', timeoutMs: 10000 });
+    assert.equal(await guard.p.evaluate(() => document.documentElement.dataset.acceptanceDownload), '{');
+    assert.ok(await warning.isVisible(), '下载后仍需明确确认解除');
+    await checkLayout(guard);
+    await guard.click(release);
+    await warning.waitFor({ state: 'hidden', timeoutMs: 10000 });
+    await guard.tab.reload(); await guard.unlock();
+    assert.equal(await warning.isVisible(), false, '刷新后保护记录异常不应再现');
+    assert.deepEqual(await guard.data(), edited, '解除异常保护不得替换主账本');
+    await guard.menu('恢复上一版本');
+    assert.ok(await guard.button('确认覆盖并恢复').isVisible());
+    assert.match(await guard.observe(), /2026-11 至 2026-12/, '原恢复点应保留两个投资月份');
+    await guard.click('取消');
+    assert.deepEqual(await guard.data(), edited, '取消恢复应保留主账本');
+    passed.push('恢复点保护记录损坏不阻断保存、下载并确认解除、刷新及原恢复点预览');
 
     const first = await session('shared');
     const second = await session('shared');

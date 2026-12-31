@@ -111,7 +111,7 @@ export function startAcceptanceServer() {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname !== '/') { response.writeHead(404); response.end(); return; }
     let html = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-    const caseName = ['corrupt', 'shared', 'write-error', 'review', 'overview', 'investor'].includes(url.searchParams.get('case')) ? url.searchParams.get('case') : 'normal';
+    const caseName = ['corrupt', 'shared', 'write-error', 'guard-error', 'review', 'overview', 'investor'].includes(url.searchParams.get('case')) ? url.searchParams.get('case') : 'normal';
     const raw = caseName === 'corrupt' ? '{broken-json' : JSON.stringify(
       caseName === 'investor' ? investorSeed : caseName === 'review' ? reviewSeed : caseName === 'overview' ? overviewSeed : seed);
     const key = `finance-acceptance:${encodeURIComponent(url.searchParams.get('run') || 'manual')}:${caseName}`;
@@ -123,7 +123,13 @@ export function startAcceptanceServer() {
       const store=${caseName === 'shared' ? 'window.localStorage' : 'sessionStorage'};
       const preference=name=>['family-finance-away-lock','finance-display-unit'].includes(name);
       let writeError=false, failNextRead=false;
-      if(store.getItem(key)===null)store.setItem(key,${JSON.stringify(raw)});
+      if(store.getItem(key)===null){
+        store.setItem(key,${JSON.stringify(raw)});
+        ${caseName === 'guard-error' ? `
+          store.setItem(key+':previous',${JSON.stringify(JSON.stringify(investorSeed))});
+          store.setItem(key+':previous:guard','{');
+        ` : ''}
+      }
       const showStored=()=>{document.documentElement.dataset.acceptanceStored=store.getItem(key)??'';};
       showStored();
       document.documentElement.dataset.acceptancePage='synthetic-only';

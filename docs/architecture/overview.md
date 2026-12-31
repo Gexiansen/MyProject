@@ -2,6 +2,8 @@
 
 [应用源码](../index.html)是唯一部署文件。定位实现时在文件内搜索下表中的符号。用户可见的计算口径见[使用说明](../../README.md)，操作与确认规则见 [UX 交互文档](../product/UX_INTERACTION.md)。
 
+[架构总图与 21 张流程分图（v1.0.7）](family-finance-architecture-v1.0.7.html)可在本地用浏览器打开。通过顶部菜单切换视图，展开图下方的「源码与处理规则」可查看节点的函数、行号及异常分支。此快照对应提交 `d0e388b`，行号不随后续版本更新。
+
 ## 从界面找到实现
 
 单文件内有四个可执行脚本区，末尾另有两个 JSON 数据块。`appLoader` 管理启动依赖，`financeCore` 集中计算和校验，`financeStorage` 负责浏览器存储读写，`appScript` 包含 React 状态和界面。计算和存储脚本使用普通 JavaScript，Node 可在合成环境中直接执行。
@@ -12,7 +14,9 @@
 
 应用版本只在 HTML 的 `<meta name="app-version">` 中声明。解锁页、顶栏和标签页标题共用 `APP_VERSION`，不读写账本或备份。仓库使用 [版本脚本](../../scripts/app-version.mjs) 在提交时更新这一行，在推送前校验提交中的版本。启用和验证步骤见[回归验证约定](../../scripts/README.md)。
 
-`FamilyFinance` 负责页面切换、弹窗和各页装配。`useLedger` 持有一个账本对象，字段更新函数始终读取上次更新后的账本。`useLedgerStorage` 协调读写、备份、冲突及重试。`useFinanceSummary` 缓存计算结果，供各页面使用。导航入口在 `primaryTabs`，页面标题和全局月份提示在 `PageHeading`。
+`FamilyFinance` 负责页面装配，`useMoreMenu` 管理菜单键盘与焦点，`LedgerNotices` 呈现保存结果与恢复警示，`ImportDialog` 负责替换确认。`useLedgerStorage` 协调读写、备份、冲突及重试。`useFinanceSummary` 缓存计算结果，供各页面使用。导航入口在 `primaryTabs`，页面标题和全局月份提示在 `PageHeading`。
+
+`useLedger` 持有账本。组件用 `transact(operation, ...args)` 提交操作，`applyLedgerChange` 把最新账本传给纯函数。业务操作返回变更字段，拒绝时返回空结果，原账本引用不变。变更账户时在同一次更新内比较新旧收付排期。普通字段更新走 `updateLedgerField`。整本导入、恢复和重置由存储层先写入并读回，再切换界面。
 
 | 修改对象 | 界面入口 | 关联代码 |
 | --- | --- | --- |
@@ -20,14 +24,14 @@
 | 核对、财务自由与固定支出覆盖 | `OverviewReview`、`OverviewAnalysis`、`FirePlan` | `calculateFire`、`fireAfterGoals`、`projectFireScenario`、`estimateCashflow` |
 | 投资损益与配置 | `InvestmentFlowInput`、`InvestmentPanel`、`InvestmentTargets`、`PortfolioTrend` | `investmentAttribution`、`investmentTotal`、`investmentHistory`、`snapshotInvestmentClasses`、`investmentBreakdown`、`validInvestmentTargets` |
 | 年度汇总、增长拆解 | `Annual`、`GrowthLabel`、`GrowthTooltip` | `buildAnnualSummary`、`growthGapStart` |
-| 账户资料、停用与删除 | `Accounts`、`AccountModal`、`ConfirmModal` | `save`、`remove`、`cleanAccountMeta` |
-| 收付计划与日历 | `CashPage`、`PlanEditor`、`PlanPreview`、`PlanCalendar` | `accountPlans`、`withPlans`、`planError`、`applyPlan`、`planItems`、`planMonth` |
-| 资金安排 | `FundingReview`、`FundingEntry`、`FundingDialog`、`FundingChart` | `fundingPosition`、`fundingSchedule`、`fundingProjection`、`fundingEstimate`、`fundingAdvice` |
-| 现金流预测与还款 | `ForecastEntry`、`CashOutlook`、`RepaymentView` | `closedCash`、`monthOpening`、`cashBasis`、`cashForecast`、`repaymentEnds` |
-| 月度录入与结账 | `Closing`、`PlanReconciliation`、`InvestmentClosingCheck` | `useClosingAmounts`、`getClosingReview`、`getClosingPlanRows`、`confirmZeroFlows`、`closeMonth` |
-| 简报、行动与历史 | `MonthlyReview`、`ClosingHistory` | `monthlyBrief`、`updateActions`、`chooseMonth` |
-| 家庭目标与历史快照 | `Goals`、`GoalProgressBar` | `resolveGoalCurrentAmount`、`getGoalProgress`、`buildGoalSnapshots` |
-| 资金分配与情景 | `GoalSourceChoice`、`GoalAllocationSummary`、`GoalScenario`、`GoalCashGap` | `goalAllocationState`、`reservedCash`、`goalScenarioBase`、`projectGoalScenario` |
+| 账户资料、停用与删除 | `Accounts`、`ActiveAccountSections`、`InactiveAccountList`、`AccountModal`、`ConfirmModal` | `saveAccount`、`removeAccount`、`cleanAccountMeta` |
+| 收付计划与日历 | `CashPage`、`PlanEditor`、`PlanPreview`、`PlanCalendar` | `accountPlans`、`withPlans`、`planError`、`applyPlan`、`changePaymentPlan`、`planItems`、`planMonth` |
+| 资金安排 | `FundingReview`、`FundingEntry`、`FundingDialog`、`FundingChart` | `changeFundingReview`、`reconcileFunding`、`fundingPosition`、`fundingSchedule`、`fundingProjection`、`fundingEstimate`、`fundingAdvice` |
+| 现金流预测与还款 | `ForecastEntry`、`CashOutlook`、`RepaymentView` | `closedCash`、`monthOpening`、`cashBasis`、`runCashPeriod`、`cashForecast`、`repaymentEnds` |
+| 月度录入与结账 | `Closing`、`ClosingMonthControls`、`ClosingSaveStatus`、`ClosingChanges`、`ClosingCheckDialog` | `useClosingAmounts`、`getClosingReview`、`getClosingPlanRows`、`confirmZeroFlows`、`closeLedgerMonth` |
+| 简报、行动与历史 | `MonthlyReview`、`ClosingHistory` | `monthlyBrief`、`updateActions`、`chooseMonth`、`createMonth`、`removeMonth`、`reopenLedgerMonth`、`backfillMonth` |
+| 家庭目标与历史快照 | `Goals`、`GoalCard`、`GoalProgressBar`、`GoalProgressHistory` | `saveLedgerGoal`、`deleteLedgerGoal`、`resolveGoalCurrentAmount`、`historicalGoalBalance`、`getGoalProgress`、`buildGoalSnapshots` |
+| 资金分配与情景 | `GoalSourcePicker`、`GoalSourceChoice`、`GoalAllocationSummary`、`GoalScenario`、`GoalCashGap` | `goalAllocationState`、`reservedCash`、`goalScenarioBase`、`projectGoalScenario` |
 
 首页将异常目标 ID 通过 `goalSourceTarget` 传给 `Goals`，切页时聚焦对应卡片。目标编辑器用 `initialDraft` 判断切换目标前是否需要确认。未提交的目标表单只在 `FamilyFinance` 的 `goalForm` 留存，切换页面可继续编辑。刷新或更换账本后清除。首页和目标页共用 `GoalProgressBar`，应急目标使用保障月数，其他目标使用金额完成比例。
 
@@ -64,18 +68,22 @@
 | 打开 | `loadSaved` 读取原文，经 `normalizeImportedData` 校验。没有账本时使用 `buildDemo`。读取或校验失败时进入恢复页，`loadError` 阻止自动保存。 |
 | 自动保存 | 状态变化生成 `payload`。`persistPayload` 跳过排队期间已过时的版本，调用 `saveFinancialData` 比对 `savedRawRef` 记录的原文。写入前先用 `normalizeImportedData` 检查待保存内容能否重读，写后再次核对原文。成功后才更新已保存标记。 |
 | 冲突与错误 | `storage` 事件或写前比对发现其他页面修改时，`writeBlockedRef` 阻止覆盖。冲突时可导出本页副本并重新加载，普通写入错误可重试。 |
-| 导出 | `exportData` 从当前页面状态构造备份。发起下载后，正常导出需保存成功才会更新本机导出时间。浏览器生成文件内容与系统下载落盘需分别确认。 |
-| 导入 | `prepareImport` 解析文件并复用读取校验，`getImportRecordComparison` 逐月比较缺失项、同月实录和投资净投入，`compareImportAmounts` 对齐十进制精度，按两份账本的当月归属显示差额。用户确认后，`confirmImport` 先保存并读回，成功才替换页面状态。失败保留原页和预览。 |
+| 导出 | `exportData` 调用 `createLedgerBackup` 在文件副本标注格式版本。发起下载后，正常导出需保存成功才会更新本机导出时间。浏览器生成文件内容与系统下载落盘需分别确认。 |
+| 导入 | `prepareImport` 解析文件，`normalizeBackupData` 校验版本后复用账本校验。`getImportComparison` 比较正式统计范围、账户、计划、目标分配、快照和设置。`ImportImpactSummary` 展开详情。`getImportRecordComparison` 逐月比较缺失项、同月实录和投资净投入，`compareImportAmounts` 对齐十进制精度，按两份账本的当月归属显示差额。用户确认后，`confirmImport` 先保存并读回，成功才替换页面状态。失败保留原页和预览。 |
 
 **版本恢复。** `preparePrevious` 读取 `STORAGE_KEY + ':previous'`，复用导入预览。`replaceFinancialData` 在锁内核对当前原文、恢复来源是否仍匹配，再写并读回覆盖前的可读版本，最后复核并写主账本。替换旧恢复点前暂存 `:previous:guard`，主账本未变而恢复点读回持续失败时，`previousRaw` 仍能找回之前的副本。`finishReplacement` 在主账确认后收尾，遇到中断则在后续写入前核对。空间不足停止覆盖。正常自动保存与导出不轮换恢复点，损坏原文要先单独下载。
+
+**备份格式。** 新 JSON 保持平铺结构，使用 `familyFinanceBackup` 标注 `format: "family-finance/backup"` 和 `version: 1`。同名自定义字段保留，标记顺延数字后缀。无标记文件按旧格式读取，重复、非法或未来版本标记在预览前拦截。识别出的标记不进入恢复后的本机账本。未识别的顶层字段继续透传，应用版本与备份版本独立。
+
+**恢复点异常。** `readRecoveryGuard` 区分缺失、可解析与损坏的保护记录。格式损坏时，主账本仍可校验和自动保存，恢复与覆盖暂停。用户下载损坏原文并确认后，`RecoveryWarning` 在可用的写锁内调用 `releaseDamagedGuard`，比对主账本与异常原文，仅读回核实保护记录的移除结果，不改主账本及上一版本。存储权限故障仍走保存失败流程。
 
 **多个页面同时操作。** 自动保存、导入和更新导出时间共用以 `STORAGE_KEY` 命名的 Web Locks 独占锁。版本比对、写入、读回在锁内执行。请求锁失败时提示重试。没有锁接口时沿用原文比对和跨页监听，提示仅用一页编辑。旧版本页面不参与锁协调。
 
 **写后无法读取。** `pendingWriteRef` 暂存待确认的版本和操作类型，`verifyFinancialWrite` 区分目标版本、原有版本和第三个版本。重试时先核对，已写入的内容无需重写。导入结果不明时保留原页，禁用直接取消，提供重新核对、重新加载和原页可读时的副本导出。
 
-**读入校验。** 同一目标或同一快照内的来源 ID 不得重复。已结账的月份不接受显式空金额或未完成的金额草稿，不要求后来新增的账户出现在旧月份。校验失败保留本机原文或拒绝导入。
+**读入校验。** 同一目标或同一快照内的来源 ID 不得重复。已结账的月份不接受显式空金额或未完成的金额草稿，不要求后来新增的账户出现在旧月份。校验失败保留本机原文或拒绝导入。 `normalizeImportedData` 在校验账户时建立 ID 索引，跨月校验净投入与投资分类时重复使用。
 
-**增改字段时**，在 `createLedger` 核对默认值，在 `normalizeImportedData` 补充输入校验，需编辑的字段在 `useLedger` 提供更新入口。`payload` 直接序列化整本账，导出仅更新副本的 `lastExportAt`，导入读回成功后调用 `setLedger` 整本替换。未识别的顶层 JSON 字段随账本保留，不参与计算。临时试算、页面锁和界面状态始终放在账本之外。
+**增改字段时**，在 `createLedger` 核对默认值，在 `normalizeImportedData` 补充输入校验，需编辑的字段在 `useLedger` 提供更新入口。`payload` 直接序列化整本账，正常导出仅将 `lastExportAt` 回写本机，导入读回成功后调用 `setLedger` 整本替换。未识别的顶层 JSON 字段随账本保留，不参与计算。临时试算、页面锁和界面状态始终放在账本之外。
 
 `resetLedger` 复用覆盖与读回流程。`buildDemo` 按本机日期生成截至上月的 30 个月样本，净投入与模拟转账同步。`buildStarter` 仅从演示入口创建空记录个人或家庭模板，沿用当前提取率。恢复演示时提取率恢复为 4%，清空时只保留当前提取率。两个入口都清除旧提示与扩展字段。需要用旧版缺字段、非法引用、扩展字段往返和重置隔离四类合成数据检查兼容性。
 
@@ -83,18 +91,18 @@
 
 `accounts[].classificationHistory` 以生效月份为键，保存生效前的成员和资产大类。顶层字段保留最后一次调整的值。按月读取使用 `accountAtMonth`，找到晚于查询月份的最近边界就用该边界前的值。没有历史字段的账户继续使用顶层归属。`changeAccountClassification` 只改选定范围和字段，`classificationImpact` 比较每月实际变化，列出受影响的目标快照、净投入和草稿。转出投资大类前须处理未确认的净投入草稿。转回投资时清除对应月份的排除标记，重新计入原净投入。
 
-1. **建月。** 月份控件、`addMonth` 和读取校验共用 `validMonth`。此前最近一条记录必须已结账。新月份带入启用账户的资产和负债余额，预填普通固定支出，其余收支从零开始。收付计划需核对后才记入实录。
+1. **建月。** 月份控件与 `createMonth` 共用 `monthCreation`，与读取校验共用 `validMonth`。此前最近一条记录必须已结账。新月份带入启用账户的资产和负债余额，预填普通固定支出，其余收支从零开始。收付计划需核对后才记入实录。
 2. **录入。** `setAmountValue` 把文本及原值存入 `monthMeta` 的 `pendingAmountDrafts` 和 `pendingAmountOriginals`。最新月份同步更新实录预览，历史月份只保存草稿。`finishAmountEdit` 核对有效金额后调用 `commitAmount` 更新实录，再同步适用的固定默认值。顶栏按 `Closing` 回传的当前月份判断是否仍有草稿。普通固定支出默认金额须为非负数且精确到分，零元不生成付款，负数和超出分位精度的实录只记当月。账户页改默认值时拒绝无效输入，覆盖已有实录或草稿前要求确认。
-3. **结账。** 余额、收支、变化和结账四步定位对应区域。计划核对按待处理状态与金额差异排序，月报核对前期行动、主要变化和保存结果，跨月缺口单列。 `useClosingAmounts` 直接读取 `monthMeta` 的草稿和原值，组件只保存输入错误提示。`getClosingReview` 为全局提示和月结进度提供相同的待处理账户集合。`getInitialFlowIds` 对缺少初始收支清单的旧账本，只在有余额初始化信息且未重开的草稿月推断收支。未确认草稿即使是有效数字也会阻止结账。`closeMonth` 调用 `finalizeMonthMeta` 清理草稿、原值和复核标记，保存适用的计划金额，并通过 `closingSnapshots` 处理目标快照。保存状态另行显示，读回失败显示待确认。
-4. **重开。** `preserveMonthAccounts` 覆盖历史、已结账和重开的月份。`getClosingAccounts` 保留当月已有账户。补录选择和金额暂存于组件，先预告影响月份，确认后 `addHistoricalAccount` 才写入实录并标记后续复核。取消不写账。重结沿用计划核对金额和原目标集合，仅重算原关联账户余额，缺失快照不按当前设置补写。
+3. **结账。** 余额、收支、变化和结账四步定位对应区域。计划核对按待处理状态与金额差异排序，月报核对前期行动、主要变化和保存结果，跨月缺口单列。 `useClosingAmounts` 直接读取 `monthMeta` 的草稿和原值，组件只保存输入错误提示。`getClosingReview` 为全局提示和月结进度提供相同的待处理账户集合。`getInitialFlowIds` 对缺少初始收支清单的旧账本，只在有余额初始化信息且未重开的草稿月推断收支。未确认草稿即使是有效数字也会阻止结账。`closeMonth` 提交 `closeLedgerMonth`，从当前账本重新核对阻塞项后调用 `finalizeMonthMeta` 清理草稿、原值和复核标记，保存适用的计划金额，并通过 `closingSnapshots` 处理目标快照。保存状态另行显示，读回失败显示待确认。
+4. **重开。** `preserveMonthAccounts` 覆盖历史、已结账和重开的月份。`getClosingAccounts` 保留当月已有账户及只有未确认金额草稿的账户。补录选择和金额暂存于组件，先预告影响月份，确认后 `addHistoricalAccount` 才调用 `backfillMonth` 写入实录并标记后续复核。取消不写账。重结沿用计划核对金额和原目标集合，仅重算原关联账户余额，缺失快照不按当前设置补写。
 5. **复核。** `commitAmount` 按数值比较历史实录、编辑前原值与确认金额。三者相等时不新增复核，兼容实录已包含预览值的旧草稿。历史金额改变、插入或删除旧月份时，`markLaterMonthsForReview` 标记后续已结账月份，保留已有复核原因，金额保持锁定。删除账户还会清理关联元数据，并从最早受影响的已结账记录开始复核。
-6. **目标。** 删除当前目标保留 `goalHistory`。仍关联目标的账户锁定类型，导入的失效来源可解除。`isGoalSource` 统一判定来源资格。资产大类变化时，仅标记原来源资格改变且涉及非零余额的已结账快照所在月份，重结后刷新。
+6. **目标。** 删除当前目标保留 `goalHistory`。仍关联目标的账户锁定类型，导入的失效来源可解除。`isGoalSource` 统一判定来源资格。资产大类变化时，仅标记原来源资格改变且涉及非零余额的已结账快照所在月份，重结时由 `historicalGoalBalance` 核对全部原来源。缺失、失效或冲突时保留该目标的整份快照并暂停比较。
 
 快速盘点仅过滤可见录入行，汇总和结账检查仍用完整账户集合。投资连续录入按余额、同户净投入、下一可见账户移动焦点。`ClosingNumber` 仅在失焦时叠加千分位显示。`InvestmentClosingCheck` 提示选填缺项，未填不阻断结账。勾选后须明确确认，`confirmZeroFlows` 仅为已有余额且无已填净投入或草稿的选中账户写 0。
 
 ## 容易混淆的计算边界
 
-- **记录月份与自然月。** `series` 供月结预览。首页、分析、目标及长期指标取 `buildOfficialSeries`，先排除未结账、重开和待复核月份，再重算比较基线。`chartData` 的最近 12 条正式记录允许跨月。`fire` 使用最近至多 12 条记录，显示结论前还需核对有效正支出。
+- **记录月份与自然月。** `series` 供月结预览。首页、分析、目标及长期指标取 `buildOfficialSeries`，由 `monthStanding` 与 `isOfficialMonth` 先排除未结账、重开和待复核月份，再重算比较基线。`chartData` 的最近 12 条正式记录允许跨月。`fire` 使用最近至多 12 条记录，显示结论前还需核对有效正支出。
 - **月结续编。** 显式跳转月份优先，其次为最早重开的月份、待复核月、最新月。分析传入的 `requestedFlow` 仅用于预选确认框和定位净投入。确认重开后按当月成员定位。首次撤销投资余额保留空值和账户键，避免孤立的净投入或草稿引用。重开后不复用上一次撤销记录。
 - **投资损益。** `buildOfficialSeries` 过滤后才按相邻自然月计算。期末减期初再减本月净投入，转出和分红转出为负。不跨月补值，缺流量或两期投资范围不一致时保留可计算的分户结果，暂停损益合计。净投入独立求和，部分已填金额只用于提示，不进入累计统计。
 - **改类净投入。** `investmentAttribution` 将非投资账户的原净投入保留为 `previousFlow`，复核前暂停当月净投入合计。`InvestmentPanel` 的 `reviewScope` 可按月确认排除或撤销。若该账户仍有投资期初余额，排除该笔净投入也不能恢复当月合计损益。
@@ -102,24 +110,25 @@
 - **配置。** 最大投资账户占比、投资分类权重使用正余额分母，负余额仍进入投资合计。当期快照缺失时列为未分类，未分类正余额或无正余额时暂停偏离判断。最近正式月允许临时预览当前分类。`investmentBreakdown` 列出百分点偏离。各类目标金额由正余额合计乘当前目标比例后分别四舍五入到分，差额为实际金额减目标金额。月度投资本金、正余额、专项扣减和导入比较共用 `alignAmounts` 按原有小数位对齐计算，避免逐户舍入和误判负本金。
 - **专项投资情景。** `fireAfterGoals` 按现有目标分配与最近正式月的投资账户余额扣减，整户扣正余额，不扣现金或手填金额。来源冲突或投资余额缺失时返回空。对替换最后一期投资本金的副本调用 `calculateFire`，保留原本金精度。达成状态统一按目标本金判断。`FirePlan` 切换本金仅影响本页。所选本金为负时保留实际余额与有效的本金缺口，暂停覆盖月数、达成时间和三种长期推演。零本金沿用原公式。
 - **增长。** 月度和年度的增长拆解都排除整本账中 `netChange` 为空的首月，首月收支仍计入汇总。比较期净资产非正时只列变化金额。`buildMonthlySeries` 在截取区间前保留 `previousMonth`。`growthGapStart` 识别跨年或区间首条记录之前的缺月，增长图用 `gapStart` 标明真实基线。年度 `gapChange` 单列其中跨期未拆分的差额，不重复计入总增长。
-- **目标分配。** 按账户 ID 汇总各目标占用，金额按分计算。没有金额的旧关联占用整户。冲突或超额时保留原分配，相关目标暂停达成判断，不将重复资金写进新快照。应急目标只接受现金类资产。
-- **情景试算。** 按截至当前自然月最多 12 条正式记录的平均结余，依各项月需占比分配正结余，不计收益和完成后的再分配。未来 12 个月已登记收付单独推演，月初加一次临时收支净变化。`projectGoalScenario` 用 `cashForecast` 找出扣预留后的最低值及首次不足月份，再用 `fundingProjection` 计算该月首次缺口 `firstGap` 的日期与当日需备金额。目标预留冲突、现金起点或日期缺失时暂停缺口判断。临时参数只存在弹窗中。
-- **目标历史。** `reviewGoalHistory` 按快照原分配及当月正式记录复查，未结、待复核、超额或快照余额不一致时暂停比较。`compareGoalSnapshots` 按快照间隔推算计划增加额，以之前的缺口为上限。跨过到期月又缺该月快照时，不推断是否按期完成。
-- **固定支出与计划。** 普通固定支出默认值与适用的最新未结账月份双向同步。转计划后由 `applyPlan` 取消固定默认值，保留当月实录和草稿。月结按账户汇总所有计划，仅对应一条实录和一个计划金额快照。每笔负债最多关联一份还款计划。移除第一份计划时下一份顺延。月结的 `planRows` 区分当前排期与已保存的计划金额，`usePlannedAmount` 仅填入允许确认的待处理项。
+- **金额精度。** `monthTotals`、`sumAmounts` 和 `alignAmounts` 按原值的十进制位数对齐后汇总。余额、投资损益、整户预留及本金比较保留原精度，避免逐户舍入或抵消尾差。手填分配、净投入和收付仍按分校验。
+- **目标分配。** 按账户 ID 汇总各目标占用，手填分配按分汇总。没有金额的旧关联占用整户。冲突或超额时保留原分配，相关目标暂停达成判断，不将重复资金写进新快照。应急目标只接受现金类资产。
+- **情景试算。** 按截至当前自然月最多 12 条正式记录的平均结余，依各项月需占比分配正结余，不计收益和完成后的再分配。未来 12 个月已登记收付单独推演，月初加一次临时收支净变化。`projectGoalScenario` 用 `cashForecast` 找出扣预留后的最低值及首次不足月份，再用 `fundingProjection` 计算该月首次缺口 `firstGap` 的日期与当日需备金额。目标预留冲突、现金起点或日期缺失时暂停缺口判断。临时参数只存在弹窗中。 预计完成月份、状态与汇总按同一未舍入缺口和剩余期限判断。
+- **目标历史。** `reviewGoalHistory` 按快照原分配及当月正式记录复查，未结、待复核、超额或快照余额不一致时暂停比较。仅当 `matchesLegacyGoalSum` 能按原算法重现浮点尾差时，使用精确合计参与比较，不改原快照。`compareGoalSnapshots` 以之前的缺口为上限，到期前以交叉相乘比较实际与计划进度。跨过到期月又缺该月快照时，不推断是否按期完成。
+- **固定支出与计划。** 普通固定支出默认值与适用的最新未结账月份双向同步。转计划后由 `applyPlan` 提交 `changePaymentPlan` 取消固定默认值，保留当月实录和草稿。月结按账户汇总所有计划，仅对应一条实录和一个计划金额快照。每笔负债最多关联一份还款计划。移除第一份计划时下一份顺延。月结的 `planRows` 区分当前排期与已保存的计划金额，`usePlannedAmount` 仅填入允许确认的待处理项。
 - **本月收付。** `PlanPreview` 按设备本地日期展开本月和未来 12 个月的计划。资金页合计与日历默认取 `months[0]` 的全月计划。`planHighlights` 只从今天起选取近期明细，跨月提醒单独列出。`PlanPreview` 根据 `fundingAdvice` 将唯一的备款入口放在净资产卡前或本月收付内。
 - **单期调整。** `PlanCalendar` 将选中月份和明细通过含 `planIndex` 的 `planTarget.calendarItem` 传给 `PlanEditor`。从账户页进入时沿用本月。快捷调整使用 `plan.changes` 的 `once`，不改后续常规金额或已结账快照。`describeReplacement` 对比原计划和草稿，按实际生效金额展示变化。
 - **备款起点。** `FamilyFinance` 按设备日期生成 `fundingPosition`，首页和资金页共用。自动起点取 `monthOpening` 的紧邻上月结账现金，含目标预留，不读取本月草稿。已过日期的计划和已确认的收付各计一次，后续只推演待收付。延期收入不抵扣，逾期未付的支出挪至今天待付。缺少余额时只算剩余排期，并提示校准。
 - **预留对照。** `fundingPosition` 取月初现金同一来源月的预留。自动起点在 `fundingEstimate` 另算 `protectedPlan`。保留预留时更早出现缺口，`fundingAdvice` 通过 `protect` 指定弹窗初始口径。切换口径时摘要、曲线与分次安排共用同一结果。手动校准或手填试算不重复扣减。缺少现金起点时只提示计划付款与待核对，`requestCalibration` 导向校准输入框，不直接写账。
 - **备款核对。** `FundingReview` 通过 `setFundingReview` 保存本月确认或延期状态。校准时在 `balance` 保存日期、金额及当时的状态快照。按 `countedInCash` 锁定已含的项目，防止提前到账、延后付款或同日收付重复加减。进入新月份不沿用旧校准和状态，不回填历史。
-- **排期变化。** `fundingRows` 根据账户、方向、日期、金额、关联负债、额外收付说明、重复笔数及序号区分每笔。停用保留标记。账户或计划变更时，`reconcileFunding` 清除失配标记，要求重新核对后再计算。导入校验月份、项目引用、状态和校准快照，旧账本无此字段仍可直接使用。
+- **排期变化。** `fundingRows` 根据账户、方向、日期、金额、关联负债、额外收付说明、重复笔数及序号区分每笔。停用保留标记。账户或计划变更时，`reconcileFunding` 比较校准日已包含的启用收付集合，包含未手动标记但按日期计入的项目。集合改变或显式状态失配时保留原校准金额、移除失配标记并设 `needsReview`，核对后再估算。旧校准首次变更前按原计划推算集合。导入校验月份、项目引用、状态和校准快照，旧账本无此字段仍可直接使用。
 - **资金安排的范围。** `fundingSchedule(months, start, end, temporary, done)` 读取日历的排期并合并临时收付，按起止日期筛选。默认从今天至月底。勾选「本次排除」的项目保留在列表但不再推演。`fundingEstimate` 供首页、资金和弹窗共用，区间涉及的月份有未排除且缺日期的固定支出或无效固定金额时，暂停精确估算。
 - **资金安排的计算。** `fundingProjection(start, items, opening = 0)` 从区间起点按分逐笔推演，同日先付后收。默认从预计可用现金起算。起始日晚于今天时，先计入截至起始日前一天的待收付，包括临时收付和排除操作。仅在缺少可靠起点时用零估算纯排期需求。弹窗内手填金额直接覆盖区间起点。仅追加超出此前最大缺口的部分，同日合并。从负数恢复到非负时结束一段缺口，周转天数取日期差。曲线不计入建议补款。
 - **临时调整。** `FundingDialog` 只在起始日不变时沿用手填现金。更换起始日清空金额并重新衔接此前收付。临时收付及排除标记跨区间保留，关闭、跨日或刷新后丢弃。试算不回写计划，不进入 `useLedgerStorage` 的 `payload` 或导出备份。
 - **近期缺口。** 首页把距今天不超过 7 天的首次缺口前置。本月没有缺口且提醒期跨月时，另查未来 30 天的排期并打开对应试算。`PlanPreview` 在资金页共用同一份排期展示 `FundingReview`、30 天摘要和本月收付。摘要与试算按 `fundingAdvice` 选择初始口径，保留预留后的缺口更早时先提示，同日优先显示账面缺口。资金页比较本月核对后的预计期末与 `cashBasis` 的下月期初，显示差额和延期、校准或结账依据，两条推演仍独立计算。
 - **固定支出覆盖。** `cashflow` 使用最近至多 3 条收入记录估算下月固定支出覆盖，和日历共用 `fixedExpenseAmount` 排除无效固定金额。
 - **未来预测的期初。** `closedCash` 读取指定结账月已核对的启用现金账户，保留零值和负数，不自动扣除目标预留款。`cashBasis` 优先取本月结账现金。只有本月未结账时，才通过 `monthOpening` 取紧邻上月的结账现金，加上本月完整计划净额。已结账但待复核时缺少可靠期初，不沿用上月余额或当作零。
-- **未来备款与试算。** `cashForecast` 从下月起按分累计，缺日期时缺口只给下限。还款按支出全额计一次，负债余额另录。分次备款建议不回填曲线，未来 12 个月试算只保存在 `CashOutlook` 内，与「资金安排」相互独立。
+- **未来备款与试算。** `cashForecast` 从下月起按分累计，缺日期时缺口只给下限。还款按支出全额计一次，负债余额另录。分次备款建议不回填曲线，未来 12 个月试算只保存在 `CashOutlook` 内，与「资金安排」相互独立。 `fundingProjection` 和 `cashForecast` 共用 `runCashPeriod` 处理逐笔收付、最低余额与缺口，两者仍分别确定期初余额和区间。
 
 ## 验证入口
 
-参照[回归验证约定](../../scripts/README.md)选择合成场景。核心脚本按 ID 完整加载，部分组件内的事件处理仍由 `between` 定位。修改存储键或 HTML 注入位置时，复查验收服务的替换逻辑及双标签页隔离。页面文案、控件角色或可访问名称变化时，对照浏览器脚本中的定位与断言。
+参照[回归验证约定](../../scripts/README.md)选择合成场景。核心脚本按 ID 完整加载，`appDeclarations` 用内嵌 Babel 编译时建立的声明索引定位事件处理函数。修改存储键或 HTML 注入位置时，复查验收服务的替换逻辑及双标签页隔离。页面文案、控件角色或可访问名称变化时，对照浏览器脚本中的定位与断言。

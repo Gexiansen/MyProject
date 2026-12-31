@@ -1,0 +1,3177 @@
+<!doctype html>
+<html lang="zh-CN" data-visualize-standalone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>家庭财务 · 架构总图与业务流程 · v1.0.7 · d0e388b</title>
+<style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
+
+</head>
+<body>
+<iframe id="codex-visualization" sandbox="allow-scripts" referrerpolicy="no-referrer" title="家庭财务 · 架构总图与业务流程 · v1.0.7 · d0e388b" data-srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;zh-CN&quot; data-visualize-standalone&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27;; style-src &#x27;unsafe-inline&#x27;; img-src data:; frame-src &#x27;self&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;&quot;&gt;
+&lt;title&gt;家庭财务 · 架构总图与业务流程 · v1.0.7 · d0e388b&lt;/title&gt;
+&lt;style&gt;:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(0 0 0 / 60%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 16px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: light-dark(rgb(51 156 255), rgb(131 195 255));
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  /* Keep explicit Plot ranges and sibling HTML keys on the page palette. */
+  --viz-page-series-1: var(--viz-series-1);
+  --viz-page-series-2: var(--viz-series-2);
+  --viz-page-series-3: var(--viz-series-3);
+  --viz-page-series-4: var(--viz-series-4);
+  --viz-page-series-5: var(--viz-series-5);
+  --viz-page-series-6: var(--viz-series-6);
+  --font-sans:
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, &quot;Segoe UI&quot;,
+    Helvetica, &quot;Apple Color Emoji&quot;, Arial, sans-serif, &quot;Segoe UI Emoji&quot;,
+    &quot;Segoe UI Symbol&quot;;
+  --font-mono:
+    ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;,
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --icon-size: 16px;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --corner-shape: round;
+  --radius: var(--border-radius-lg, 8px);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url(&quot;data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 17 17&#x27;%3E%3Cpath d=&#x27;M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z&#x27;/%3E%3C/svg%3E&quot;);
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme=&quot;light&quot;] {
+  color-scheme: light;
+}
+
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Keep the floating Page header&#x27;s clearance inside the scrolling document. */
+html[data-visualize-page-header] {
+  padding-block-start: var(--page-header-clearance);
+  scroll-padding-block-start: var(--page-header-clearance);
+}
+
+html[data-visualize-page-inline-inset] &gt; body {
+  padding-inline: var(--page-content-inline-inset);
+}
+
+html &gt; body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: var(--visualize-paint-gutter, 0px);
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-weight: var(--font-weight-normal);
+}
+
+.cursor-interaction {
+  cursor: var(--cursor-interaction, pointer);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+  text-underline-offset: 2px;
+  font-weight: inherit;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+li,
+.table {
+  font-family: var(--font-sans);
+}
+
+h1 {
+  font-size: calc(var(--font-size-base) * 1.5);
+  line-height: 1.3333333333;
+}
+
+h2 {
+  font-size: calc(var(--font-size-base) * 1.25);
+  line-height: 1.4;
+}
+h3 {
+  font-size: calc(var(--font-size-base) * 1.125);
+  line-height: 1.5555555556;
+}
+h4 {
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+h5,
+h6 {
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+b,
+strong,
+th {
+  font-weight: 600;
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: var(--corner-shape);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+pre,
+pre code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(var(--font-size-base) * 0.875);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-family: var(--font-sans);
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.table :is(th, td):not(:last-child) {
+  padding-inline-end: calc(var(--font-size-base) * 1.5);
+}
+
+.table-responsive &gt; .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead :is(th, td) {
+  border-bottom-color: var(--border-strong, var(--input));
+  padding-block: calc(var(--font-size-base) / 2);
+  line-height: var(--font-size-base);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.table tbody :is(th, td) {
+  padding-block: calc(var(--font-size-base) * 0.625);
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 8px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align=&quot;right&quot;]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align=&quot;center&quot;]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: var(--corner-shape);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+.widget {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  box-shadow: 0 0 0 0.5px var(--border-strong, var(--border));
+  color: var(--foreground);
+  background: var(--background);
+}
+
+#widget &gt; :not(.card, .widget, .progress) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-codex-dashboard-review-surface]:popover-open {
+  all: initial;
+  position: fixed;
+  inset: 0;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+}
+
+/* Also hide previews opened by focus, or still closing as review starts. */
+[data-codex-dashboard-commenting]
+  :is([role=&quot;tooltip&quot;], [data-visualize-tooltip-root]) {
+  display: none !important;
+}
+
+@supports not (top: anchor(top)) {
+  [data-codex-dashboard-annotation-hover] {
+    outline: 2px dashed var(--blue) !important;
+    outline-offset: -2px;
+  }
+}
+
+[data-codex-dashboard-review-overlay]:popover-open,
+[data-codex-dashboard-note-marker] {
+  all: initial;
+}
+
+[data-dashboard-inspection=&quot;available&quot;]:not(:focus-visible) {
+  outline: none;
+}
+
+[data-dashboard-inspection=&quot;current&quot;],
+[data-codex-dashboard-review-overlay]:popover-open {
+  outline: 2px solid var(--blue);
+  outline-offset: min(
+    3px,
+    calc(var(--dashboard-gap, 16px) / 4),
+    calc(var(--visualize-paint-gutter, 5px) - 2px)
+  );
+}
+
+[data-codex-dashboard-review-overlay]:popover-open {
+  position: fixed;
+  position-anchor: auto;
+  left: anchor(left);
+  top: anchor(top);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  position-visibility: anchors-visible;
+  pointer-events: none;
+  /* Annotation targets range from individual table cells to whole blocks. */
+  border-radius: min(var(--radius-2xl), 20%);
+  outline-style: dashed;
+}
+
+[data-codex-dashboard-note-marker] {
+  position: absolute;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+  left: 100%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 3px;
+  background: var(--color-background-info-solid, var(--blue));
+  box-shadow:
+    0 0 0 1px white,
+    0 4px 8px -2px rgb(0 0 0 / 16%);
+}
+
+[data-codex-dashboard-note-marker]:enabled {
+  pointer-events: auto;
+}
+
+[data-codex-dashboard-note-marker]:enabled:is(:hover, :focus-visible) {
+  scale: 1.08;
+  transform-origin: bottom left;
+}
+
+[data-dashboard-direct-editing]
+  &gt; :is(experimental-dash-block, dash-block)::part(header) {
+  touch-action: auto;
+  user-select: auto;
+}
+
+/* Outside the dot, contrast against the canvas and mask passing gridlines. */
+.viz-point-label {
+  fill: currentColor;
+  stroke: var(--color-background-primary, var(--background));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Plot can use the dot&#x27;s outline color as the hover fill, hiding the dot. */
+.viz-scatter-trend &gt; g &gt; [data-plot-highlight=&quot;guide&quot;] + circle[data-plot-highlight=&quot;point&quot;]:last-child,
+.viz-scatter-trend:not(:focus-visible) &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  display: none;
+}
+
+.viz-scatter-trend:focus-visible &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  fill: none;
+  stroke: currentColor;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+  --tooltip-ink: var(--foreground);
+}
+
+/* Plot scopes --foreground to the chart. Use the host color for its tooltip. */
+.tooltip.viz-readout {
+  --tooltip-ink: var(--color-text-primary);
+}
+
+/* Outrank pinned Plot styles for appearance only. Plot owns placement and overflow. */
+.tooltip,
+body .tooltip.viz-readout {
+  border: 1px solid var(--border);
+  corner-shape: var(--corner-shape);
+  font-family: var(--font-sans);
+  padding: 5px 12px;
+  border-color: color-mix(
+    in oklab,
+    light-dark(var(--primary-foreground), var(--tooltip-ink)) 5%,
+    transparent
+  );
+  border-radius: var(--radius-2xl);
+  color: light-dark(var(--primary-foreground), var(--tooltip-ink));
+  background: light-dark(var(--tooltip-ink), var(--popover));
+  box-shadow: none;
+  letter-spacing: -0.15px;
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+body .tooltip.viz-readout &gt; strong:only-child {
+  font-weight: inherit;
+}
+
+/* Keep values legible on the inverted surface without dimming series swatches. */
+:root .tooltip.viz-readout &gt; span:has(&gt; b),
+:root .tooltip.viz-readout &gt; span:has(&gt; b) &gt; b,
+:root .tooltip.viz-readout .viz-tooltip-detail {
+  color: inherit;
+}
+
+body .tooltip.viz-readout[data-reading=&quot;single&quot;] &gt; span &gt; .viz-tooltip-label + b,
+body .tooltip.viz-readout :is(.viz-tooltip-label, .viz-tooltip-detail) {
+  opacity: 0.75;
+  font-weight: var(--font-weight-normal);
+}
+
+body .tooltip.viz-readout &gt; span &gt; i {
+  top: 0.5lh;
+  translate: 0 -50%;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+hr {
+  width: 100%;
+  height: 1px;
+  margin-block: 6px;
+  border: 0;
+  background: var(--border);
+}
+
+.nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress {
+  display: flex;
+  height: 8px;
+  margin-block: calc((var(--line-height-normal, 1.5em) - 8px) / 2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
+.progress-bar:only-child {
+  border-radius: var(--radius-full);
+}
+
+.progress-bar {
+  height: 100%;
+  flex-shrink: 0;
+  border: 0;
+  background: var(--viz-series-1);
+}
+
+.viz-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: color-mix(in srgb, var(--foreground) 40%, var(--muted-foreground));
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-family: var(--font-sans);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1;
+}
+
+small,
+.text-small {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls &gt; .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls &gt; .form-label &gt; :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.nav-link,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+/* Match inline alignment without overriding a containing flex or grid layout. */
+.btn,
+.nav-link,
+.form-control,
+.form-select,
+.form-range,
+.form-check {
+  vertical-align: middle;
+}
+
+.btn,
+.nav-link {
+  --btn-size: calc(12px + 2 * var(--control-spacing, 12px));
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: inherit;
+  font-family: var(--font-sans);
+  height: fit-content;
+  min-height: var(--btn-size);
+  padding-inline: var(--control-spacing, 12px);
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.btn {
+  border-color: var(--border);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+}
+
+/* Codex Button size=&quot;compact&quot;; appearance stays with the button variant. */
+.btn-sm {
+  --btn-size: 24px;
+  padding-inline: 8px;
+  font-size: calc(var(--font-size-base) * 12 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 12 / 16), 1px);
+  line-height: 16px;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-link:not(:disabled):not([aria-disabled=&quot;true&quot;]):hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.btn-primary {
+  border-color: var(--border);
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: border-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: border-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--muted-foreground);
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-pills .nav-link {
+  min-width: 0;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.nav-justified .nav-link {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.nav-pills .nav-link.active {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+/* Shared preview chrome; product styles stay inside each variant. */
+.viz-dotted-background {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 14%, transparent) 0.8px,
+    transparent 0.8px
+  );
+  background-position: center;
+  background-size: 16px 16px;
+}
+
+.viz-carousel {
+  position: relative;
+  min-width: 0;
+}
+
+.viz-carousel:has(&gt; .viz-carousel-controls) {
+  min-height: calc(60px + var(--viz-carousel-picker-height, 0px));
+  padding-bottom: 60px;
+}
+
+.viz-carousel &gt; [data-variant][hidden] {
+  display: none !important;
+}
+
+.viz-carousel &gt; [data-variant] {
+  isolation: isolate;
+}
+
+.viz-carousel-controls {
+  --viz-carousel-hover: light-dark(
+    color-mix(in srgb, var(--foreground) 5.4%, transparent),
+    color-mix(in srgb, var(--foreground) 7.8%, transparent)
+  );
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  /* Leave room for the host&#x27;s design-controls launcher at the trailing edge. */
+  max-width: calc(100% - 96px);
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-sans);
+  /* Match the settings dropdown chrome independently of the content font size. */
+  font-size: 13px;
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+/* Keep authored mockup button styles out of the shared carousel chrome. */
+.viz-carousel-controls button,
+.viz-carousel-picker &gt; summary {
+  display: flex !important;
+  height: auto !important;
+  min-height: 30px;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px;
+  padding: 0 6px !important;
+  -webkit-app-region: no-drag;
+  border: 0 !important;
+  border-radius: 14px !important;
+  color: inherit !important;
+  background: transparent !important;
+  font: inherit !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.viz-carousel-controls &gt; button,
+.viz-carousel-picker &gt; summary {
+  position: relative;
+  isolation: isolate;
+}
+
+.viz-carousel-controls &gt; button {
+  --icon-size: 16px;
+  width: 30px !important;
+  padding: 0 !important;
+}
+
+.viz-carousel-picker &gt; summary {
+  padding-inline: 12px !important;
+}
+
+.viz-carousel-controls .viz-carousel-caret {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+  color: inherit;
+  transform: rotate(180deg);
+}
+
+.viz-carousel-controls &gt; button &gt; svg,
+.viz-carousel-controls .viz-carousel-caret,
+.viz-carousel-count {
+  opacity: 0.5;
+}
+
+.viz-carousel-controls &gt; button::before,
+.viz-carousel-picker &gt; summary::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px;
+  border-radius: 12px;
+  content: &quot;&quot;;
+  pointer-events: none;
+}
+
+.viz-carousel-controls &gt; button:hover::before,
+.viz-carousel-picker &gt; summary:hover::before {
+  background: var(--viz-carousel-hover);
+}
+
+.viz-carousel-controls &gt; button,
+.viz-carousel-controls [data-lucide],
+.viz-carousel-controls .lucide {
+  flex-shrink: 0;
+}
+
+.viz-carousel-picker {
+  min-width: 0;
+}
+
+.viz-carousel-picker &gt; summary {
+  min-width: 0;
+  list-style: none;
+}
+
+.viz-carousel-picker &gt; summary::-webkit-details-marker {
+  display: none;
+}
+
+.viz-carousel-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.viz-carousel-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-carousel-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  max-height: 240px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 25%));
+}
+
+.viz-carousel-options &gt; button {
+  border-radius: max(0px, calc(var(--radius-lg) - 5px)) !important;
+  width: 100% !important;
+  min-height: 28px;
+  justify-content: flex-start !important;
+  padding: 4px 8px !important;
+  font-size: var(--font-size-small) !important;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.viz-carousel-options &gt; [aria-current=&quot;true&quot;],
+.viz-carousel-options &gt; button:hover {
+  background: var(--viz-carousel-hover) !important;
+}
+
+.btn:disabled,
+.nav-link:disabled,
+.nav-link[aria-disabled=&quot;true&quot;] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding-inline: calc(4px + var(--control-spacing, 12px) / 2);
+  border-color: var(--input);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--popover) 96%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.4285714286;
+}
+.form-control:is(
+  [type=&quot;file&quot;],
+  [type=&quot;date&quot;],
+  [type=&quot;datetime-local&quot;],
+  [type=&quot;month&quot;],
+  [type=&quot;week&quot;],
+  [type=&quot;color&quot;]
+) {
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  line-height: 18px;
+}
+.form-control:is(
+  [type=&quot;date&quot;],
+  [type=&quot;datetime-local&quot;],
+  [type=&quot;month&quot;],
+  [type=&quot;week&quot;]
+) {
+  padding-inline: var(--control-spacing, 12px);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type=&quot;file&quot;] {
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+  padding: 0;
+}
+
+.form-control[type=&quot;file&quot;]::file-selector-button {
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+  min-height: calc(10px + 2 * var(--control-spacing, 12px));
+  padding-inline: var(--control-spacing, 12px);
+  margin-inline-end: var(--control-spacing, 12px);
+}
+
+.form-control[type=&quot;file&quot;]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type=&quot;color&quot;] {
+  width: 40px;
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: var(--corner-shape);
+}
+
+textarea.form-control {
+  height: auto;
+  resize: vertical;
+  min-height: 96px;
+  padding: 8px 10px;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: none;
+}
+.form-control:disabled {
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  opacity: 1;
+}
+.form-control[aria-invalid=&quot;true&quot;] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 20%, transparent);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: fit-content;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  margin: 0;
+  /* The secondary icon role is 14px at compact density and 16px at web density. */
+  --icon-size: calc(10px + var(--control-spacing, 12px) / 2);
+  /* Settings dropdowns retain a 12px inset and a 4px text-to-chevron gap. */
+  padding: 0 calc(16px + var(--icon-size)) 0 12px;
+  outline: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    );
+  background-position:
+    calc(100% - 12px - var(--icon-size) / 2) 50%,
+    calc(100% - 12px - var(--icon-size) * 0.18) 50%;
+  background-repeat: no-repeat;
+  background-size: calc(var(--icon-size) * 0.32) calc(var(--icon-size) * 0.32);
+  cursor: var(--cursor-interaction, default);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.form-select :is(option, optgroup) {
+  color: var(--popover-foreground);
+  background-color: var(--popover);
+}
+
+.form-select :is(option, optgroup):disabled {
+  color: var(--muted-foreground);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.form-select:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.form-select:disabled {
+  opacity: 0.4;
+}
+
+.form-check {
+  display: flex;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+  corner-shape: round;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  width: calc(10px + var(--control-spacing, 12px) / 2);
+  height: calc(10px + var(--control-spacing, 12px) / 2);
+  border-color: var(--border-strong, var(--input));
+  border-radius: calc(var(--radius-sm) / 2);
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:is(:checked, :indeterminate) {
+  border-color: var(--border-strong, var(--input));
+  background-color: color-mix(in srgb, var(--popover) 96%, transparent);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: &quot;&quot;;
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+  background-color: var(--foreground);
+}
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:indeterminate::before {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 65%;
+  height: 6.65%;
+  margin: auto;
+  border-radius: var(--radius-full);
+  background: var(--foreground);
+  mask: none;
+  content: &quot;&quot;;
+}
+
+.form-check-input[type=&quot;radio&quot;] {
+  border-radius: var(--radius-full);
+  width: 16px;
+  height: 16px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.form-check-input[type=&quot;radio&quot;]:checked {
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--primary-foreground) 0 3px,
+    var(--foreground) 3px
+  );
+  box-shadow: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;]:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+.form-check:not(.form-switch) .form-check-input[type=&quot;radio&quot;]:disabled,
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;radio&quot;]:disabled
+  + .form-check-label {
+  opacity: 0.5;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  content: &quot;&quot;;
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+  border-color: #fff;
+  background: #fff;
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--blue);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+  outline: none;
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--primary);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  outline: none;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: transparent;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  margin-top: -9px;
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Outline the native track and thumb, preserving the larger input hit area. */
+.form-range:focus-visible::-webkit-slider-runnable-track {
+  outline: 2px auto Highlight;
+  outline-color: -webkit-focus-ring-color;
+}
+
+.form-range::-moz-range-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.form-range:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+  [aria-pressed=&quot;true&quot;],
+  [aria-selected=&quot;true&quot;],
+  .is-selected
+) {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--blue);
+}
+
+.btn.viz-tile:is([aria-pressed=&quot;true&quot;], [aria-selected=&quot;true&quot;], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible {
+  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.viz-carousel-controls :is(button, summary):focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+}
+
+/* Web recipes are the default, including on renderers without inline style queries. */
+@supports (border-radius: if(style(--corner-shape: round): 1px; else: 2px)) {
+  /* Match the host&#x27;s proportional text-sm scale at every text preference. */
+  .tooltip,
+  body .tooltip.viz-readout,
+  .viz-badge,
+  .btn,
+  .nav-link,
+  .form-control,
+  .form-select {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 14 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 13 / 14), 1px)
+    );
+  }
+
+  .btn-sm {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 12 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 12 / 14), 1px)
+    );
+  }
+
+  .btn,
+  .nav-link,
+  .form-select {
+    border-radius: if(
+      style(--corner-shape: round): var(--radius-full); else: var(--radius-lg)
+    );
+  }
+
+  .form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+    border-radius: if(
+      style(--corner-shape: round): calc(var(--radius-sm) / 2);
+        else: calc(var(--radius-lg) * 0.4)
+    );
+  }
+
+  .tooltip,
+  body .tooltip.viz-readout {
+    font-weight: if(
+      style(--corner-shape: round): 600; else: var(--font-weight-normal)
+    );
+  }
+}
+
+@media (pointer: coarse) {
+  .viz-carousel:has(&gt; .viz-carousel-controls) {
+    min-height: calc(76px + var(--viz-carousel-picker-height, 0px));
+    padding-bottom: 76px;
+  }
+
+  .btn,
+  .nav-link,
+  .viz-carousel-controls button,
+  .viz-carousel-picker &gt; summary,
+  .form-control,
+  .form-select {
+    --btn-size: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Keep small-screen WebKit from zooming when a text field receives focus. */
+  .form-control,
+  .form-select {
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+  .form-control:is(
+    [type=&quot;file&quot;],
+    [type=&quot;date&quot;],
+    [type=&quot;datetime-local&quot;],
+    [type=&quot;month&quot;],
+    [type=&quot;week&quot;],
+    [type=&quot;time&quot;],
+    [type=&quot;color&quot;]
+  ) {
+    height: 44px;
+    min-height: 44px;
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+
+  .form-control[type=&quot;file&quot;]::file-selector-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .form-control-color[type=&quot;color&quot;] {
+    width: 44px;
+    height: 44px;
+  }
+
+  .form-control:is(
+    [type=&quot;date&quot;],
+    [type=&quot;datetime-local&quot;],
+    [type=&quot;month&quot;],
+    [type=&quot;time&quot;],
+    [type=&quot;week&quot;]
+  ) {
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 8px;
+  }
+
+  .form-check {
+    min-height: 44px;
+    padding-inline: 15px;
+  }
+
+  .form-check-input {
+    position: relative;
+  }
+
+  .form-check-input::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: &quot;&quot;;
+    transform: translate(-50%, -50%);
+  }
+
+  .form-check-label {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .form-range {
+    height: 44px;
+    touch-action: pan-y;
+  }
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+svg:where([viewBox], :not([height$=&quot;%&quot;])) {
+  height: auto;
+}
+
+#widget &gt; svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: var(--icon-size) !important;
+  height: var(--icon-size) !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html:where([data-visualize-live]) &gt; body {
+  line-height: var(--font-line-height-base);
+}
+
+:where(html[data-visualize-live]) table,
+:where(html[data-visualize-live]) .table {
+  font: inherit;
+}
+
+:where(html[data-visualize-live]) small,
+:where(html[data-visualize-live]) .text-small {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:where(html[data-visualize-live]) .table thead :is(th, td) {
+  line-height: inherit;
+}
+
+html&gt;body{padding:0}&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;script type=&quot;application/json&quot; id=&quot;codex-visualization-widget-state&quot;&gt;__CODEX_VISUALIZATION_WIDGET_STATE__&lt;/script&gt;
+&lt;script&gt;(() =&gt; {
+  const root = document.documentElement;
+  const mediaQuery = globalThis.matchMedia(&quot;(prefers-color-scheme: dark)&quot;);
+  const apply = Reflect.apply;
+  const isArray = Array.isArray;
+  const hasOwn = Object.hasOwn;
+  const parentWindow = globalThis.parent;
+  const stringify = JSON.stringify;
+  const parse = JSON.parse;
+  const encode = TextEncoder.prototype.encode.bind(new TextEncoder());
+  const initialStateElement = document.getElementById(
+    &quot;codex-visualization-widget-state&quot;,
+  );
+  const initialGlobals = parse(initialStateElement?.textContent ?? &quot;{}&quot;);
+  initialStateElement?.remove();
+  /** @type {Record&lt;string, unknown&gt; | null} */
+  let state = initialGlobals.widgetState ?? null;
+  const statePersistence = initialGlobals.statePersistence ?? &quot;none&quot;;
+  let nextStateRequestId = 0;
+  /** @type {Map&lt;number, { resolve: () =&gt; void; reject: (error: Error) =&gt; void; timeout: ReturnType&lt;typeof globalThis.setTimeout&gt;; serializedState: string }&gt;} */
+  const pendingStateWrites = new Map();
+  const persistenceError = () =&gt;
+    Object.assign(
+      new Error(&quot;The host could not persist the widget state update&quot;),
+      {
+        code: -32000,
+        data: { code: &quot;widget_state_persistence_failed&quot;, retryable: false },
+      },
+    );
+  /**
+   * @param {object} prototype
+   * @param {string} property
+   */
+  const getPrototypeGetter = (prototype, property) =&gt; {
+    // oxlint-disable-next-line typescript/unbound-method -- invoked through captured Reflect.apply
+    const getter = Object.getOwnPropertyDescriptor(prototype, property)?.get;
+    if (getter == null) {
+      throw new Error(`Missing ${property} getter`);
+    }
+    return getter;
+  };
+  const getMessageData = getPrototypeGetter(MessageEvent.prototype, &quot;data&quot;);
+  const getMessagePorts = getPrototypeGetter(MessageEvent.prototype, &quot;ports&quot;);
+  const getMessageSource = getPrototypeGetter(MessageEvent.prototype, &quot;source&quot;);
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const addHostMessageListener = MessagePort.prototype.addEventListener;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const postHostMessage = MessagePort.prototype.postMessage;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const startHostPort = MessagePort.prototype.start;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const stopMessagePropagation = Event.prototype.stopImmediatePropagation;
+  /** @type {MessagePort | null} */
+  let hostPort = null;
+  const postToHost = (type, payload) =&gt; {
+    if (hostPort != null) {
+      apply(postHostMessage, hostPort, [{ type, ...payload }]);
+    }
+  };
+  // The preview shell owns image writes. Match the Page host&#x27;s one trusted
+  // menu click, then pass only that PNG over a single-use reply port. Capture
+  // the browser methods before the authored fragment can replace them.
+  if (initialGlobals.copyCapability) {
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const path = Event.prototype.composedPath;
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const matches = Element.prototype.matches;
+    const label = getPrototypeGetter(Node.prototype, &quot;textContent&quot;);
+    const phase = getPrototypeGetter(Event.prototype, &quot;eventPhase&quot;);
+    const now = performance.now.bind(performance);
+    const send = parentWindow.postMessage.bind(parentWindow);
+    const Channel = MessageChannel;
+    let click;
+    globalThis.addEventListener(
+      &quot;click&quot;,
+      (event) =&gt; {
+        if (!event.isTrusted) return;
+        click = undefined;
+        const nodes = apply(path, event, []);
+        for (let i = 0; i &lt; nodes.length; i++) {
+          const node = nodes[i];
+          if (
+            node instanceof Element &amp;&amp;
+            apply(matches, node, [
+              &#x27;[role=&quot;menu&quot;]:popover-open &gt; button[role=&quot;menuitem&quot;][data-dashboard-action=&quot;copyImage&quot;]:enabled:not([aria-disabled=&quot;true&quot;])&#x27;,
+            ]) &amp;&amp;
+            apply(label, node, []) === &quot;Copy as image&quot;
+          ) {
+            click = { event, used: false, expires: now() + 5000 };
+            return;
+          }
+        }
+      },
+      true,
+    );
+    globalThis.addEventListener(
+      &quot;visualization-copy-image&quot;,
+      (event) =&gt; {
+        const current = click;
+        if (
+          !current ||
+          current.used ||
+          !current.event.isTrusted ||
+          !apply(phase, current.event, [])
+        )
+          return;
+        current.used = true;
+        const { port1, port2 } = new Channel();
+        const receipt = new Promise((resolve, reject) =&gt; {
+          const timer = globalThis.setTimeout(() =&gt; {
+            port1.close();
+            resolve(false);
+          }, 5500);
+          port1.onmessage = ({ data }) =&gt; {
+            globalThis.clearTimeout(timer);
+            port1.close();
+            if (data !== true &amp;&amp; current !== click)
+              reject(new Error(&quot;Copy superseded&quot;));
+            else resolve(data === true ? undefined : false);
+          };
+        });
+        // In WebKit only a window message sent during the click, before PNG
+        // encoding or a MessagePort hop, carries the browser&#x27;s user gesture.
+        send(
+          {
+            type: &quot;dashboard-copy-image&quot;,
+            capability: initialGlobals.copyCapability,
+          },
+          &quot;*&quot;,
+          [port2],
+        );
+        event.detail.respondWith(receipt);
+        Promise.resolve(event.detail.png).then(
+          (png) =&gt;
+            port1.postMessage(
+              current === click &amp;&amp; now() &lt;= current.expires ? png : null,
+            ),
+          () =&gt; port1.postMessage(null),
+        );
+      },
+      true,
+    );
+  }
+  const openExternal = ({ href }) =&gt; {
+    if (globalThis.navigator.userActivation?.isActive === true) {
+      postToHost(&quot;open-external&quot;, { href });
+    }
+  };
+  const sendFollowUpMessage = ({ context, prompt, title }) =&gt; {
+    if (globalThis.navigator.userActivation?.isActive === true) {
+      postToHost(&quot;follow-up&quot;, { context, prompt, title });
+    }
+    return Promise.resolve();
+  };
+  /**
+   * @param {Record&lt;string, unknown&gt; | ((previous: Record&lt;string, unknown&gt; | null) =&gt; Record&lt;string, unknown&gt;)} next
+   * @returns {Promise&lt;void&gt;}
+   */
+  const setWidgetState = async (next) =&gt; {
+    const nextState = typeof next === &quot;function&quot; ? next(state) : next;
+    if (
+      nextState == null ||
+      typeof nextState !== &quot;object&quot; ||
+      isArray(nextState)
+    ) {
+      throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+    }
+    const inputState = stringify(
+      nextState,
+      (_key, /** @type {unknown} */ value) =&gt; {
+        if (
+          typeof value === &quot;undefined&quot; ||
+          typeof value === &quot;function&quot; ||
+          typeof value === &quot;symbol&quot; ||
+          (typeof value === &quot;number&quot; &amp;&amp; !Number.isFinite(value))
+        ) {
+          throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+        }
+        return value;
+      },
+    );
+    const parsedState = parse(inputState);
+    if (
+      parsedState == null ||
+      typeof parsedState !== &quot;object&quot; ||
+      isArray(parsedState)
+    ) {
+      throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+    }
+    const storedState = {
+      modelContent: null,
+      privateContent: null,
+      ...parsedState,
+    };
+    const serializedState = stringify(storedState);
+    if (encode(serializedState).length &gt; 16 * 1024) {
+      throw new TypeError(
+        &quot;Widget state must be a JSON object of at most 16 KiB&quot;,
+      );
+    }
+    if (
+      hasOwn(storedState, &quot;imageIds&quot;) &amp;&amp;
+      (!isArray(storedState.imageIds) ||
+        storedState.imageIds.some(
+          (/** @type {unknown} */ id) =&gt; typeof id !== &quot;string&quot;,
+        ))
+    ) {
+      throw new TypeError(&quot;Widget state imageIds must be an array of strings&quot;);
+    }
+    if (storedState.imageIds?.length &gt; 0) {
+      throw Object.assign(
+        new TypeError(&quot;Visualization state does not support image attachments&quot;),
+        { code: -32602, data: { code: &quot;images_unsupported&quot; } },
+      );
+    }
+    state = storedState;
+    globalThis.openai.widgetState = state;
+    globalThis.dispatchEvent(
+      new CustomEvent(&quot;openai:set_globals&quot;, {
+        detail: { globals: { widgetState: state } },
+      }),
+    );
+    if (statePersistence === &quot;none&quot;) {
+      throw persistenceError();
+    }
+    const id = ++nextStateRequestId;
+    return new Promise((resolve, reject) =&gt; {
+      const timeout = globalThis.setTimeout(() =&gt; {
+        pendingStateWrites.delete(id);
+        reject(persistenceError());
+      }, 30_000);
+      pendingStateWrites.set(id, { resolve, reject, timeout, serializedState });
+      postToHost(&quot;widget-state-write&quot;, { id, state: serializedState });
+    });
+  };
+  const bindingElement = document.getElementById(&quot;codex-visualization-bindings&quot;);
+  const mockElement = document.getElementById(&quot;codex-connector-mocks&quot;);
+  const fileElement = document.getElementById(&quot;codex-preview-files&quot;);
+  const connectorGlobals = {};
+  if (bindingElement != null || mockElement != null || fileElement != null) {
+    const bindings = parse(bindingElement?.textContent ?? &quot;{}&quot;);
+    bindingElement?.remove();
+    const values = new Map();
+    for (const [name, binding] of Object.entries(bindings)) {
+      if (binding.type === &quot;json&quot;) values.set(name, structuredClone(binding.value));
+    }
+    const pending = [bindings];
+    while (pending.length) {
+      const object = pending.pop();
+      Object.freeze(object);
+      for (const child of Object.values(object)) {
+        if (child !== null &amp;&amp; typeof child === &quot;object&quot;) pending.push(child);
+      }
+    }
+    const updates = [];
+    if (mockElement != null) {
+      const mocks = Object.entries(parse(mockElement.textContent));
+      mockElement.remove();
+      for (const [name, value] of mocks) {
+        values.set(name, value);
+        updates.push({ name, revision: 1, state: &quot;ready&quot;, value: { type: &quot;json&quot;, value } });
+      }
+    }
+    if (fileElement != null) {
+      const files = parse(fileElement.textContent);
+      fileElement.remove();
+      const blobs = new Map();
+      const urls = [];
+      for (const [name, binding] of Object.entries(bindings)) {
+        if (binding.type !== &quot;file&quot; || !hasOwn(files, binding.path)) continue;
+        const file = files[binding.path];
+        let blob = blobs.get(binding.path);
+        if (blob == null) {
+          const bytes = Uint8Array.fromBase64?.(file.base64) ??
+            Uint8Array.from(atob(file.base64), (char) =&gt; char.charCodeAt(0));
+          blob = new Blob([bytes], { type: file.mimeType });
+          blobs.set(binding.path, blob);
+        }
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
+        values.set(name, { name: file.name, blob, url });
+        updates.push({ name, revision: 1, state: &quot;ready&quot;, value: { type: &quot;file&quot;, ...file } });
+      }
+      globalThis.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+        // A persisted pagehide can restore this same document and its subscriptions.
+        if (event.persisted) return;
+        for (const url of urls) URL.revokeObjectURL(url);
+        urls.length = 0;
+      });
+    }
+    if (mockElement != null || fileElement != null) connectorGlobals.visualizationData = { updates };
+    connectorGlobals.visualization = {
+      get bindings() {
+        return bindings;
+      },
+      /** @param {string} name @param {(value: unknown) =&gt; void} callback */
+      onData(name, callback) {
+        if (typeof callback !== &quot;function&quot;) {
+          throw new TypeError(&quot;onData requires a callback&quot;);
+        }
+        try {
+          callback(values.get(name));
+        } catch (error) {
+          // oxlint-disable-next-line no-console -- Keep authored callback failures local.
+          console.error(&quot;Live visualization data callback failed&quot;, error);
+        }
+        // A static preview delivers the current value once per subscription.
+        return () =&gt; {};
+      },
+    };
+  }
+  const syncTheme = () =&gt; {
+    const theme = mediaQuery.matches ? &quot;dark&quot; : &quot;light&quot;;
+    root.dataset.theme = theme;
+    globalThis.openai = {
+      ...globalThis.openai,
+      ...connectorGlobals,
+      openExternal,
+      sendFollowUpMessage,
+      setWidgetState,
+      theme,
+      visualizationStyleVariables: {},
+      visualizationTheme: theme,
+      widgetState: state,
+      statePersistence,
+      stateModelContext: &quot;none&quot;,
+    };
+    globalThis.dispatchEvent(
+      new CustomEvent(&quot;openai:set_globals&quot;, {
+        detail: { globals: globalThis.openai },
+      }),
+    );
+  };
+  const sendHeight = () =&gt; {
+    postToHost(&quot;height&quot;, {
+      height: Math.ceil(
+        Math.max(
+          document.body.scrollHeight,
+          document.body.getBoundingClientRect().height,
+        ),
+      ),
+    });
+  };
+
+  globalThis.addEventListener(
+    &quot;message&quot;,
+    (event) =&gt; {
+      const data = apply(getMessageData, event, []);
+      const ports = apply(getMessagePorts, event, []);
+      const source = apply(getMessageSource, event, []);
+      if (
+        hostPort != null ||
+        source !== parentWindow ||
+        typeof data !== &quot;object&quot; ||
+        data?.type !== &quot;codex-visualization-initialize&quot; ||
+        !isArray(ports) ||
+        ports.length !== 1
+      ) {
+        return;
+      }
+      apply(stopMessagePropagation, event, []);
+      const nextHostPort = ports[0];
+      try {
+        apply(addHostMessageListener, nextHostPort, [
+          &quot;message&quot;,
+          (event) =&gt; {
+            const data = apply(getMessageData, event, []);
+            if (typeof data === &quot;object&quot; &amp;&amp; data?.type === &quot;measure&quot;) {
+              sendHeight();
+            } else if (
+              typeof data === &quot;object&quot; &amp;&amp;
+              data?.type === &quot;widget-state-result&quot;
+            ) {
+              /** @type {unknown} */
+              const id = data.id;
+              if (typeof id !== &quot;number&quot;) {
+                return;
+              }
+              const pending = pendingStateWrites.get(id);
+              if (pending != null) {
+                pendingStateWrites.delete(id);
+                globalThis.clearTimeout(pending.timeout);
+                if (data.ok === true) {
+                  pending.resolve();
+                } else {
+                  pending.reject(persistenceError());
+                }
+              }
+            }
+          },
+        ]);
+        apply(startHostPort, nextHostPort, []);
+      } catch {
+        return;
+      }
+      hostPort = nextHostPort;
+      for (const [id, { serializedState }] of pendingStateWrites) {
+        postToHost(&quot;widget-state-write&quot;, { id, state: serializedState });
+      }
+      sendHeight();
+    },
+    { capture: true },
+  );
+  document.currentScript?.remove();
+  mediaQuery.addEventListener(&quot;change&quot;, syncTheme);
+  globalThis.addEventListener(&quot;click&quot;, (event) =&gt; {
+    if (event.defaultPrevented) {
+      return;
+    }
+    let element = null;
+    if (event.target instanceof globalThis.Element) {
+      element = event.target;
+    } else if (event.target instanceof globalThis.Node) {
+      element = event.target.parentElement;
+    }
+    const link = element?.closest(&quot;a[href]&quot;);
+    const href = link?.getAttribute(&quot;href&quot;);
+    if (href == null) {
+      return;
+    }
+    if (href.startsWith(&quot;#&quot;)) {
+      let id;
+      try {
+        id = decodeURIComponent(href.slice(1));
+      } catch {
+        return;
+      }
+      const target = id.length === 0 ? root : document.getElementById(id);
+      if (
+        target == null ||
+        globalThis.navigator.userActivation?.isActive !== true
+      ) {
+        return;
+      }
+      event.preventDefault();
+      postToHost(&quot;scroll-to&quot;, {
+        top: target.getBoundingClientRect().top + globalThis.scrollY,
+      });
+      return;
+    }
+    event.preventDefault();
+    openExternal({ href });
+  });
+  new ResizeObserver(sendHeight).observe(document.body);
+  syncTheme();
+})();
+&lt;/script&gt;
+&lt;div id=&quot;hank-finance-map&quot;&gt;
+&lt;style&gt;
+#hank-finance-map{--ink:var(--foreground);--paper:var(--background);--edge:color-mix(in srgb,var(--ink) 44%,var(--paper));--faint:color-mix(in srgb,var(--ink) 15%,var(--paper));--side:color-mix(in srgb,var(--ink) 7%,var(--paper));--hint:color-mix(in srgb,var(--ink) 72%,var(--paper));--path:color-mix(in srgb,var(--ink) 60%,var(--paper));color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.5}
+#hank-finance-map .fm-head{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;padding-right:90px;margin-bottom:12px}
+#hank-finance-map .fm-head span{color:var(--hint);font:12px ui-monospace,monospace}
+#hank-finance-map .fm-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#hank-finance-map .fm-nav&gt;div:first-child{min-width:0;max-width:100%;flex:1 1 248px}
+#hank-finance-map .fm-key{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;color:var(--hint);font-size:12px}
+#hank-finance-map .fm-key span{display:inline-flex;align-items:center;gap:5px}
+#hank-finance-map .fm-key i{width:19px;border-top:1.5px solid var(--path)}
+#hank-finance-map .fm-key span+span i{border-top-style:dashed}
+#hank-finance-map .fm-sheet{margin:14px auto 8px;max-width:820px;min-width:0}
+#hank-finance-map .fm-sheet svg{display:block;width:100%;font-family:inherit;overflow:visible}
+#hank-finance-map .fm-refs{border-top:1px solid var(--faint);margin-top:6px}
+#hank-finance-map summary{padding:12px 0;font-weight:500}
+#hank-finance-map .fm-mono{font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--hint);overflow-wrap:anywhere}
+#hank-finance-map .fm-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:4px 18px;align-items:center;padding:10px 0;border-top:1px solid var(--faint);font-size:13px;overflow-wrap:anywhere}
+#hank-finance-map .fm-row b{font-weight:500}
+#hank-finance-map .fm-row div+div{color:color-mix(in srgb,var(--ink) 89%,var(--paper))}
+#hank-finance-map .fm-refs .fm-file{margin-bottom:9px}
+#hank-finance-map .fm-refs-list{container-type:inline-size}
+@container (max-width:485px){#hank-finance-map .fm-row{grid-template-columns:minmax(0,1fr)}}
+&lt;/style&gt;
+&lt;div class=&quot;fm-head&quot;&gt;&lt;h2&gt;家庭财务 · 系统架构&lt;/h2&gt;&lt;span&gt;v1.0.7 · d0e388b&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;fm-nav&quot;&gt;
+&lt;div&gt;&lt;label class=&quot;form-label&quot; for=&quot;hfm-view&quot;&gt;&lt;span class=&quot;sr-only&quot;&gt;架构视图&lt;/span&gt;&lt;select class=&quot;form-select&quot; id=&quot;hfm-view&quot;&gt;&lt;/select&gt;&lt;/label&gt;&lt;/div&gt;
+&lt;div class=&quot;fm-key&quot; aria-label=&quot;图例&quot;&gt;&lt;span&gt;&lt;i&gt;&lt;/i&gt;主要流向&lt;/span&gt;&lt;span&gt;&lt;i&gt;&lt;/i&gt;条件或例外&lt;/span&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;fm-sheet&quot; id=&quot;hfm-sheet&quot; aria-live=&quot;polite&quot;&gt;&lt;/div&gt;
+&lt;details class=&quot;fm-refs&quot; id=&quot;hfm-refs&quot;&gt;
+&lt;summary class=&quot;cursor-interaction&quot; id=&quot;hfm-toggle&quot;&gt;源码与处理规则&lt;/summary&gt;
+&lt;div class=&quot;fm-refs-list&quot; id=&quot;hfm-index&quot;&gt;&lt;/div&gt;
+&lt;/details&gt;
+&lt;/div&gt;
+&lt;script&gt;
+(()=&gt;{
+&#x27;use strict&#x27;;
+const root=document.getElementById(&#x27;hank-finance-map&#x27;);
+const get=id=&gt;root.querySelector(&#x27;#hfm-&#x27;+id);
+const pages=[];
+function flow(group,title,...rows){
+ const matrix=rows.map(row=&gt;row.map(line=&gt;{
+   const [from,art,name,cue,lineNo,symbol,rule]=line.split(&#x27;|&#x27;);
+   return {from,art,name,cue,lineNo,symbol,rule};
+ }));
+ pages.push({group,title,rows:matrix});
+}
+flow(&#x27;系统全貌&#x27;,&#x27;总图 · 单文件里的数据流&#x27;,
+[&#x27;|page|浏览器打开|docs/index.html|9|app-version|唯一应用交付文件。样式、脚本、内嵌依赖与许可同页，版本来自 meta。&#x27;,
+ &#x27;&gt;|box|加载与编译|appLoader|726|appLoader|先试内嵌依赖，必要时转 CDN。Babel 在浏览器端编译 React 界面。&#x27;,
+ &#x27;&gt;|lock|页面解锁|PasswordGate|8905|PasswordGate|本机页面锁。首次解锁后挂载应用，重新锁定保留内存状态。&#x27;],
+[&#x27;3|app|装配应用与导航|FamilyFinance|3270|FamilyFinance|appScript 里的 React 根业务组件，连接账本、保存、汇总、弹窗和页面。&#x27;],
+[&#x27;1|db|读取或初始化|loadSaved|2622|loadSaved|financeStorage 读取本机 JSON，financeCore 负责校验。没有本机记录时进入演示。&#x27;,
+ &#x27;1|edit|业务操作|5 个主页面|3462|primaryTabs|首页、分析、资金、目标、月结与单独的账户管理页共用同一本账。导航、未提交的目标表单和临时试算留在界面层。&#x27;,
+ &#x27;?1|file|导入与恢复|confirmImport|3179|confirmImport|整本替换需先确认并成功写入、读回，随后切换页面账本。&#x27;],
+[&#x27;123|book|共享账本状态|useLedger|2981|useLedger|ledger 持有账户、月度记录、目标、配置及元数据。React 更新会触发派生计算与保存检查。&#x27;],
+[&#x27;1|write|自动保存|useLedgerStorage|3003|useLedgerStorage|序列化整本账。独占锁或单页降级，原文比对后写入，读回再确认。&#x27;,
+ &#x27;1|core|月度与正式汇总|useFinanceSummary|3232|useFinanceSummary|调用 financeCore 分别构造全量预览和正式序列，后者用于长期指标。&#x27;,
+ &#x27;1|calendar|按日展开计划|planMonth|1410|planMonth|按设备自然月展开排期。本月现金核对与未来 12 个月预测独立计算。&#x27;],
+[&#x27;1|db|本机持久化|financeStorage|2618|financeStorage|localStorage 保存主账本与覆盖前恢复点。无应用后端或账本云同步。&#x27;,
+ &#x27;2|trend|正式结果与预览|financeCore|873|financeCore|首页、分析和目标使用已复核的正式数据。月结允许查看录入预览。&#x27;,
+ &#x27;3|cash|备款与预测|CashPage|4882|CashPage|首页和资金页复用今天的现金位置。试算不改计划、不写入账本。&#x27;]);
+flow(&#x27;系统全貌&#x27;,&#x27;启动 · 依赖装载与离线回退&#x27;,
+[&#x27;|page|解析单文件|HTML 与内联样式|726|appLoader|加载区先注册启动器。普通脚本 financeCore、financeStorage 直接执行，appScript 等待 Babel。&#x27;],
+[&#x27;1|box|内嵌依赖|appVendors|9139|appVendors|六个 gzip 压缩包，以 Base64 内嵌。appVendorNotices 记录版本、来源、许可及 SHA-256，校验在回归脚本完成。&#x27;,
+ &#x27;?1|network|无流式解压|预载首选 CDN|853|canUnpack|缺少 DecompressionStream 或 Blob.stream 时，预加载尚未就绪的首选地址。&#x27;],
+[&#x27;12|branch|DOM 就绪后顺序装载|loadAll|819|loadAll|Tailwind 3.4.17 → React 18.3.1 → ReactDOM 18.3.1 → PropTypes 15.8.1 → Recharts 2.12.7 → Babel 7.24.7。已就绪项跳过。&#x27;],
+[&#x27;1|box|内嵌可用|解压并执行|776|unpack|atob → Uint8Array → Blob 流 → gzip 解压 → 脚本插入页面。执行后探测全局对象或样式。&#x27;,
+ &#x27;?1|network|缺包或失败|按源重试|782|loadOne|每个来源限时 12 秒。按配置逐个尝试，Recharts 最后一个备用源为 2.10.4。&#x27;],
+[&#x27;12|check|依赖全部就绪|start|836|start|设置 Tailwind 主题，移除探针，执行 Babel.transformScriptTags。&#x27;,
+ &#x27;?2|alert|全部来源失败|停止启动|732|showError|展示依赖失败原因，React 应用尚未挂载，不触发账本写入。&#x27;],
+[&#x27;1|page|编译 React 脚本|appScript|2738|appScript|页面内 text/babel 脚本，使用 React 预设。无需本地构建或包安装。&#x27;,
+ &#x27;?1|alert|编译异常|显示错误|848|showError|Babel 启动异常走错误提示分支。&#x27;],
+[&#x27;1|app|挂载 React 根节点|PasswordGate|9134|ReactDOM.createRoot|rootEl.render 挂载页面锁。应用只在首次解锁后初始化账本。&#x27;]);
+flow(&#x27;系统全貌&#x27;,&#x27;访问 · 解锁、遮挡与首次建账&#x27;,
+[&#x27;|lock|本机页面锁|PasswordGate|8905|PasswordGate|刷新回到锁屏。默认密码提示受本机初次使用状态约束，页面锁不加密账本。&#x27;],
+[&#x27;?1|alert|锁读取失败|停止解锁|8998|unlock|存储不可读时提示检查权限。密码不匹配时保留锁屏并重新定位输入。&#x27;,
+ &#x27;1|app|首次验证通过|挂载应用|9034|FamilyFinance|首次解锁挂载 FamilyFinance。再次解锁还原已挂载的页面和草稿。&#x27;,
+ &#x27;?1|shield|运行中临时隐藏|遮挡或重新锁定|8927|conceal|遮挡可直接恢复。锁定需再次解锁。可选后台连续 5 分钟后锁定，隐藏时隔离焦点。&#x27;],
+[&#x27;2|db|读主账本|loadSaved|2622|loadSaved|本机原文解析和导入走同一校验函数，读取结果包含原始字符串和错误信息。&#x27;],
+[&#x27;?1|alert|读取或校验错误|恢复页|3553|recoveryRaw|loadError 阻止自动保存。原文可读时可下载留存，再尝试导入或恢复。&#x27;,
+ &#x27;1|check|已有有效数据|规范化账本|2271|normalizeImportedData|检查账户、月份、金额、计划、目标来源和元数据的关联，兼容旧字段。&#x27;,
+ &#x27;?1|book|没有本机记录|30 个月演示数据|2542|buildDemo|生成截至上月的演示账本。继续体验只收起提示，保留演示身份。&#x27;],
+[&#x27;2|book|正常使用|账本与当前视图|2981|useLedger|有效记录初始化 React state。正式账本无模板覆盖入口。&#x27;,
+ &#x27;?3|grid|预览账户模板|个人 7 户或家庭 10 户|2519|buildStarter|演示入口可选。保留原提取率，不带入演示金额。可先导出或取消。&#x27;,
+ &#x27;?3|write|重置入口|清空或恢复演示|3205|resetLedger|更多菜单也可重置。清空仅沿用提取率，恢复演示恢复默认提取率。确认后走整本替换。&#x27;],
+[&#x27;23|shield|确认覆盖并读回|confirmImport|3179|confirmImport|模板与清空成功后进入账户管理。替换失败时原界面内容仍保留。&#x27;]);
+flow(&#x27;系统全貌&#x27;,&#x27;交互 · 页面装配与跨页定位&#x27;,
+[&#x27;|app|应用状态与页面选择|FamilyFinance|3270|FamilyFinance|tab 控制当前页面，primaryTabs 定义桌面顶栏和手机底栏。账户管理通过更多菜单或相关页面进入。&#x27;],
+[&#x27;1|screen|首页|Overview|5051|Overview|最近正式月、近期备款、投资概况、收支、待处理、目标和备份。PageHeading 另列最新录入状态。&#x27;,
+ &#x27;1|trend|分析|Analysis|5476|Analysis|资产趋势、投资表现、收支分析共用截止月。年度复盘独立选年。&#x27;,
+ &#x27;1|cash|资金|CashPage|4882|CashPage|现金核对、30 天摘要、全月日历、12 个月预测。管理计划可转账户管理。&#x27;],
+[&#x27;1|goal|目标|Goals|8299|Goals|首页异常来源经 goalSourceTarget 定位目标。目标进度、资金分配与财务自由由 goalView 切换。&#x27;,
+ &#x27;12|calendar|月结|Closing|7242|Closing|首页指定月份或分析页 openDetail 进入。显式月份优先，其次是最早重开月、待复核月、最新记录。&#x27;,
+ &#x27;3|grid|账户管理|Accounts|6315|Accounts|支持账户、成员、分类、停用、删除和多份收付计划。首页也有入口。&#x27;],
+[&#x27;1|edit|保留目标表单|goalForm|3275|goalForm|未提交的目标草稿在切页时保留。刷新或替换账本清除。保存目标才进入 ledger。&#x27;,
+ &#x27;2|compare|定位补录与返回|analysisReturn|3290|openDetail|从分析进入月结，保留滚动位置、截止月和趋势选择。requestedFlow 只用于预选补录，确认重开后再定位。&#x27;,
+ &#x27;3|edit|编辑计划|PlanEditor|4499|PlanEditor|planTarget 保存账户 ID、计划索引与日历明细。取消保留原计划，应用后更新账户。&#x27;],
+[&#x27;?1|write|确认目标|saveGoal|8375|saveGoal|检查目标日期、来源和分配金额，写入 goals。已有历史快照独立保留。&#x27;,
+ &#x27;?2|write|确认录入|useClosingAmounts|6801|useClosingAmounts|金额草稿与原值进入 monthMeta。实际录入修改 records，月结另写状态与快照。&#x27;,
+ &#x27;?3|write|应用计划|applyPlan|3443|applyPlan|通过 setAccounts 更新计划，并校验原备款核对标记是否仍能匹配。&#x27;],
+[&#x27;123|book|账本更新与界面重算|useLedger|2981|useLedger|写账路径汇聚到字段更新器。纯浏览、切换分析月份或临时试算不写入账本。&#x27;]);
+flow(&#x27;账本与可靠性&#x27;,&#x27;数据结构 · 字段、主键与关联&#x27;,
+[&#x27;|book|账本根对象|createLedger|2260|createLedger|金额以元存储，月份键 YYYY-MM。accounts 与 records 为读取必需字段。未知顶层扩展在正常往返中保留。&#x27;],
+[&#x27;1|grid|账户表|accounts|2271|normalizeImportedData|id 唯一。type 区分资产、负债、收入、支出。member 与 name 分开。未指定 active 时视为启用。&#x27;,
+ &#x27;1|calendar|月度金额|records|2355|records|月份 → 账户 ID → 金额。资产负债取月末余额，收入支出取当月发生额。明确零与空值不同。&#x27;,
+ &#x27;1|goal|当前目标|goals|974|goalAllocationState|目标 ID 标识计划，linkedAccountIds 关联资产，allocations 按账户 ID 记录分配额。&#x27;],
+[&#x27;1|time|归属与收付|classificationHistory|881|accountAtMonth|生效月 → 调整前的成员和资产大类。plan 与 additionalPlans 保存排期，debtId 引用负债账户。&#x27;,
+ &#x27;2|check|月结状态与元数据|monthStatus · monthMeta|1197|getClosingReview|每月状态 draft 或 closed。元数据包含核对清单、原值、草稿、变化原因、行动、重开和复核标记。&#x27;,
+ &#x27;23|copy|月末目标快照|goalHistory|1071|buildGoalSnapshots|月份 → 目标 ID → 当期计划、来源、分配与已准备金额。与当前 goals 分开保存。&#x27;],
+[&#x27;1|cash|本月收付核对|fundingReview|1500|fundingPosition|账本顶层可选字段。month、逐笔 states、校准时 balance 及 needsReview。跨月不沿用。&#x27;,
+ &#x27;2|grid|按户记录与快照|investmentFlows|2404|investmentFlows|monthMeta 内记录净投入、投资输入草稿、改类排除 ID、投资分类及按户计划合计。&#x27;,
+ &#x27;|bars|全局参数输入|investmentTargets|1886|validInvestmentTargets|目标百分比非负、总和 100%。withdrawalRate 为 3 至 6，缺省 4。另有 lastExportAt 与 isDemoData。&#x27;],
+[&#x27;123|shield|关联与兼容性检查|normalizeImportedData|2271|normalizeImportedData|检查引用、金额、分配、校准与快照。已结账记录不允许未完成金额草稿，不强求旧月份拥有后来新增的账户。&#x27;]);
+flow(&#x27;账本与可靠性&#x27;,&#x27;自动保存 · 版本比对、冲突与重试&#x27;,
+[&#x27;|edit|字段变更|useLedger|2981|useLedger|函数式 setter 基于上一次更新结果。账户变动时还会重核 fundingReview。&#x27;,
+ &#x27;&gt;|book|整本序列化|payload|3023|payload|JSON.stringify 后由 effect 触发保存。loadError 时禁止自动写入。&#x27;,
+ &#x27;&gt;|write|进入保存队列|persistPayload|3038|persistPayload|自动保存、正常导出时间更新和导入替换共用一个写入协调入口。&#x27;],
+[&#x27;3|lock|独占写入|Web Locks|3067|navigator.locks|按 STORAGE_KEY 申请独占锁，覆盖读取、比对、写入及读回。锁请求出错时提示重试。&#x27;,
+ &#x27;?3|alert|没有锁接口|单页编辑提示|3069|setSinglePageOnly|保留原文比对与跨页监听，不能保证多页写入串行。&#x27;],
+[&#x27;12|branch|检查当前请求|stale|3040|stale|跳过过期负载及导入期间的旧请求。遇 pendingWriteRef 先核对前次结果，已确认的同版不重复写。&#x27;],
+[&#x27;1|compare|比对本机原文|saveFinancialData|2663|saveFinancialData|期望值来自 savedRawRef。自动保存先校验能否重读，有中断的恢复点时先整理。&#x27;],
+[&#x27;?1|alert|版本冲突|conflict|3089|handleStorage|写前比对或 storage 事件发现其他版本，writeBlockedRef 阻断覆盖。可导出当前页面副本再重新加载。&#x27;,
+ &#x27;1|db|写入主键并核验|verifyFinancialWrite|2633|verifyFinancialWrite|原文与预期相同，且有变更时，向 localStorage 的 family-finance-v1 写入整本 JSON。读回第三方版本按冲突处理。&#x27;,
+ &#x27;?1|check|与目标相同|跳过写入|2670|currentRaw|原文已经等于准备写入的新版本，直接返回保存成功。&#x27;],
+[&#x27;?2|alert|写入失败|error|2663|saveFinancialData|读回仍是旧版或写入出错时，保留内存并提示重试。保存状态与月结状态独立，未保存时提供离页保护。&#x27;,
+ &#x27;2|check|读回目标版本|saved|3026|recordWriteResult|更新 savedRawRef 和 persistedPayload，清除异常。账本与已读回版本一致才算保存完成。&#x27;,
+ &#x27;?2|time|写后暂时不可读|unverified|3045|pendingWriteRef|保留待确认负载与操作类型。重试先读回区分目标、原文与其他版本，避免重复覆盖。&#x27;]);
+flow(&#x27;账本与可靠性&#x27;,&#x27;备份 · 导入、覆盖与恢复点&#x27;,
+[&#x27;|file|用户选择 JSON|prepareImport|3144|prepareImport|读取文件后解析与校验。失败不替换原账本。原账本损坏时可先下载可读原文。&#x27;,
+ &#x27;|copy|本机上一版本|preparePrevious|3168|preparePrevious|previousLedgerPreview 只读取得有效恢复点，预览时保留源文本供最终比对。&#x27;,
+ &#x27;|grid|模板与重置|resetLedger|3205|resetLedger|模板需预览，清空和重置演示经重置确认。重置不沿用未知扩展字段。&#x27;],
+[&#x27;123|compare|生成候选账本|ledgerPreview|2510|ledgerPreview|显示账户、月份、目标规模。文件导入和恢复还会比较被删除月份、实录、净投入及改类排除状态。&#x27;],
+[&#x27;1|shield|确认覆盖|confirmImport|3179|confirmImport|确认后进入 persistPayload 的 import 分支。锁内重新校验主账本及恢复来源。&#x27;,
+ &#x27;?1|file|先导出当前数据|exportData|3127|exportData|导出另走 Blob 下载路径。正常导出且元数据写入成功才更新 lastExportAt。异常副本不改本机，导出不轮换恢复点。&#x27;],
+[&#x27;1|compare|核对来源与保护旧副本|replaceFinancialData|2703|replaceFinancialData|必要时先写 :previous:guard 并读回。当前页面为损坏占位时，不把占位内容存成上一版本。&#x27;],
+[&#x27;1|copy|保留覆盖前版本|:previous|2722|PREVIOUS_KEY|保存并读回覆盖前可用的页面账本。可恢复一个版本，空间不足或读回失败则中止。&#x27;,
+ &#x27;?1|alert|前次覆盖中断|previousRaw|2647|previousRaw|利用主账本与 guard 内的期望值判断哪个恢复点有效。预览只读，后续写入前整理。&#x27;],
+[&#x27;1|db|复查主键并写入|saveFinancialData|2731|saveFinancialData|再次比对主账本原文，执行整本写入和精确读回。&#x27;],
+[&#x27;1|check|成功后换账|setLedger|3196|setLedger|finishReplacement 收尾，替换内存账本，清理旧页面视图与草稿。&#x27;,
+ &#x27;?1|shield|确定失败|finishReplacement|2685|finishReplacement|原页面保留。仅当主账本与新恢复点都未再改变时尝试还原旧恢复点。&#x27;,
+ &#x27;?1|time|未确认或冲突|暂停切换|3047|verifyFinancialWrite|未确认时保留原页，重新核对而不重复写入。冲突时阻止覆盖，保护本页副本。&#x27;]);
+flow(&#x27;账户与月结&#x27;,&#x27;账户 · 历史归属与联动影响&#x27;,
+[&#x27;|grid|账户管理|Accounts|6315|Accounts|检索名称与成员。新建、编辑、启停、删除和计划管理分开处理。&#x27;],
+[&#x27;1|edit|编辑资料|AccountModal|6580|AccountModal|成员独立保存。有历史或关联关系时限制改类型。投资可选二级分类。&#x27;,
+ &#x27;?1|time|启用或停用|active|878|isActive|停用不抹去旧实录，新月份与未来排期按启用状态筛选。&#x27;,
+ &#x27;?1|alert|确认删除|ConfirmModal|6515|ConfirmModal|展示影响范围，执行删除前检查原有记录与关联。&#x27;],
+[&#x27;1|calendar|选择生效范围|changeAccountClassification|889|changeAccountClassification|只改变选定时期和字段。classificationHistory 的键为生效月，值是切换之前的归属。&#x27;,
+ &#x27;2|book|保留原月账户|preserveRecordedAccounts|1096|preserveRecordedAccounts|历史、已结账及重开月份按原实录的账户集合显示。&#x27;,
+ &#x27;3|write|清理引用|remove|6326|remove|删除账户及相关实录与元数据，解除还款计划的负债引用，从最早受影响月份起标记已结账月份待复核。&#x27;],
+[&#x27;1|compare|逐月核对改动|classificationImpact|913|classificationImpact|按 accountAtMonth 取查询月份之后最近边界的旧归属。未过边界时不套用未来归类。&#x27;],
+[&#x27;?1|goal|目标来源改变|reviewRequired|6372|classificationImpact|影响已结账月原目标来源资格且涉及非零余额时，标记该月待复核。&#x27;,
+ &#x27;?1|bars|转出投资类|previousFlow|1903|investmentAttribution|未确认净投入草稿须先处理。保留原净投入，归属未核对前暂停完整净投入合计。&#x27;,
+ &#x27;?1|check|转回投资类|清除排除标记|6375|restored|按月移除对应 excludedInvestmentFlowIds，恢复原净投入参与判断。&#x27;],
+[&#x27;123|book|更新账户与相关元数据|useLedger|2981|useLedger|账户变化还会触发 reconcileFunding。当前与历史成员都仅有共同归属时，PersonalLedger 精简重复标识。&#x27;]);
+flow(&#x27;账户与月结&#x27;,&#x27;录入 · 月份、草稿与计划核对&#x27;,
+[&#x27;|calendar|选择或新增月份|Closing|7242|Closing|选择已有月份，或从首页、分析和历史记录传入目标月份。未建月仅预选，确认新建后才写账。&#x27;],
+[&#x27;1|book|新建月份|addMonth|7388|addMonth|月份有效、未重复，最近前序记录若存在须已结账。资产负债沿用上次余额，普通固定支出按默认值，其他收支从零开始。&#x27;,
+ &#x27;?1|copy|历史或重开|保留原账户|1099|getClosingAccounts|保留当月已有记录的账户。补录旧月账户须先预览金额和后续影响，再确认写入。&#x27;],
+[&#x27;12|grid|完整录入清单|draft|7462|investments|快速盘点只筛选可见行。汇总和检查仍遍历该月完整账户。连续录入可在同户余额和净投入之间切换。&#x27;],
+[&#x27;1|edit|余额及收支|setAmountValue|6861|setAmountValue|将文本、原值写入 pendingAmountDrafts 和 pendingAmountOriginals。最新月份同步预览有效值，历史月只记草稿。&#x27;,
+ &#x27;1|bars|投资净投入|setInvestmentDraft|6912|setInvestmentDraft|原始输入暂存 pendingInvestmentDrafts。转入为正，转出或分红转出为负，未知留空。&#x27;,
+ &#x27;1|compare|计划对实录|getClosingPlanRows|1243|getClosingPlanRows|同一账户多份计划先合计，再与一条实录核对。历史只取保存的计划金额。&#x27;],
+[&#x27;1|check|提交有效金额|finishAmountEdit|6886|finishAmountEdit|确认后由 commitAmount 改实录，历史金额改变触发后续月份复核。适用的新月固定支出同步默认值。&#x27;,
+ &#x27;2|check|确认净投入|finishInvestmentEdit|6921|finishInvestmentEdit|校验到分，清空可撤回该笔净投入。只修改净投入不连带标记后续余额复核。&#x27;,
+ &#x27;?3|write|采用计划金额|usePlannedAmount|7490|usePlannedAmount|仅限允许采用的待处理项。明确操作后才填入实录，仍须经过结账检查。&#x27;],
+[&#x27;123|branch|汇合核对状态|getClosingReview|1197|getClosingReview|合并待核对余额、初始收支和输入草稿。全局提示、月结进度和定位复用同一套检查。&#x27;],
+[&#x27;?1|alert|必填未完成|closeBlockers|1213|closeBlockers|空金额、无效输入和未确认草稿阻止结账。余额无效时不再重复列入可填零名单。&#x27;,
+ &#x27;?1|edit|选填净投入缺失|确认所选为零|7465|confirmZeroFlows|允许缺项结账。只有余额有效、无净投入及草稿、明确勾选的账户会批量写入 0。&#x27;,
+ &#x27;1|check|允许确认结账|closeMonth|7516|closeMonth|沿用的余额和初始收支可在确认时一起核对。零值或大幅变化给出提示。&#x27;]);
+flow(&#x27;账户与月结&#x27;,&#x27;结账 · 快照、重开与历史复核&#x27;,
+[&#x27;|edit|录入中|draft|7388|addMonth|新建月保存初始值、继承余额和待核对的收支账户。草稿不进入正式指标。&#x27;,
+ &#x27;&gt;|branch|结账检查|getClosingReview|1197|getClosingReview|阻断项必须先解决。可选净投入遗漏不阻止结账，但会影响投资损益汇总。&#x27;,
+ &#x27;&gt;|check|确认结账|closeMonth|7516|closeMonth|检查未锁定且没有阻断项。首次结账与重结采用不同的快照策略。&#x27;],
+[&#x27;3|grid|计划与核对标记|finalizeMonthMeta|1266|finalizeMonthMeta|新月份保存 planAmounts。清理草稿、原值、reopenedAt 和复核标记，更新已核对账户。&#x27;,
+ &#x27;3|bars|投资分类|investmentClasses|1881|snapshotInvestmentClasses|非保留模式按月保存投资分类。重开、历史补录和重结不使用现分类补造快照。&#x27;,
+ &#x27;3|goal|目标资金|goalHistory|1284|closingSnapshots|新月保存有效目标。重结仅依原快照的目标、来源和分配重核关联余额，缺失快照不回填。&#x27;],
+[&#x27;123|book|已结账|closed|7524|setMonthStatus|月结状态先在内存生效。持久化及读回结果由 useLedgerStorage 独立确认。&#x27;],
+[&#x27;1|report|月报与行动|MonthlyReview|6947|MonthlyReview|显示保存状态、主要变动与原因，复核前期行动结果，记录下期行动。复制简报读取月报文本。&#x27;,
+ &#x27;?1|edit|确认重新编辑|reopenMonth|7528|reopenMonth|状态回到 draft，另写 reopenedAt。退出正式序列，保留当时账户和快照。&#x27;,
+ &#x27;?1|calendar|更早月份变化|历史记录改动|1164|markLaterMonthsForReview|历史实录金额改变、插入月份、删除月份或确认补户会标记其后的已结账记录。原复核原因保留。&#x27;],
+[&#x27;2|write|编辑后重新结账|沿用历史范围|1096|preserveRecordedAccounts|原月只按旧记录集合核对。新增历史账户由 addHistoricalAccount 单独确认。&#x27;,
+ &#x27;3|alert|已结账但待复核|reviewRequired|1164|markLaterMonthsForReview|保持金额锁定，暂时退出正式统计。导航优先最早重开月，再处理待复核月。&#x27;],
+[&#x27;12|check|重结通过并重算|buildOfficialSeries|2054|buildOfficialSeries|待复核月份须经重新编辑和结账。清除对应状态后，重新按正式记录构造比较基线。&#x27;]);
+flow(&#x27;收付与预测&#x27;,&#x27;排期 · 账户计划、日历与月结&#x27;,
+[&#x27;|grid|收入或支出账户|accountPlans|1375|accountPlans|主计划 plan 和附加计划 additionalPlans 统一展开。删除首份计划时下一份顺延。&#x27;,
+ &#x27;|calendar|日历内调整|PlanCalendar|4396|PlanCalendar|将选中年月、明细和 planIndex 交给计划编辑器。默认本月，也可查看下月与未来区间。&#x27;,
+ &#x27;|cash|负债还款|debtId|3438|selectedDebt|还款通过支出账户关联负债。同一负债最多绑定一份还款计划，余额单独录入。&#x27;],
+[&#x27;123|edit|编辑并校验|PlanEditor|4499|PlanEditor|planError 校验日期、金额、周期、调整、额外收付和负债引用。可只改一期或从该期起调整。&#x27;],
+[&#x27;1|write|写回账户计划|applyPlan|3443|applyPlan|withPlans 重排主、附计划。普通固定支出转为计划后取消固定默认值，保留已有实录和草稿。&#x27;],
+[&#x27;1|time|常规与调额|regularPayment|1353|regularPayment|planDueDate 按起止日与周期判断。遇短月截到月末，取生效的最近调整，零元不生成收付。&#x27;,
+ &#x27;1|calendar|额外或固定项|planItems|1388|planItems|按月展开 extras。没有计划的普通固定支出以未定日计入。无效固定金额待核对。&#x27;,
+ &#x27;?1|shield|重新匹配核对|reconcileFunding|1487|reconcileFunding|账户或计划变化后核对逐笔标识。失配时清理不再匹配的标记，暂停备款并要求复核。&#x27;],
+[&#x27;12|calendar|生成自然月明细|planMonth|1410|planMonth|启用账户按日期排序，同日先付后收。未定日排最后，此时不显示精确峰值。&#x27;],
+[&#x27;1|screen|日历和近期提醒|PlanPreview|4906|PlanPreview|生成本月和后续 12 个月排期。全月合计保留过去的项目，近期提示选取今天起的收付。&#x27;,
+ &#x27;1|cash|备款和未来预测|fundingPosition|1500|fundingPosition|近期备款按核对后的待收付推演。未来预测另用 cashBasis 和下月起的排期。&#x27;,
+ &#x27;1|compare|核对实录|PlanReconciliation|6764|PlanReconciliation|同一账户多笔收付按月合计后只核对一次。排期本身不直接改变月结实录。&#x27;]);
+flow(&#x27;收付与预测&#x27;,&#x27;备款 · 今天可用现金从哪里来&#x27;,
+[&#x27;|calendar|设备自然日|useLocalDay|3804|useLocalDay|本月由本地日期决定，跨日更新。不随用户选择的历史分析截止月改变。&#x27;,
+ &#x27;|db|上月正式现金|monthOpening|1464|monthOpening|只查紧邻自然上月。closedCash 核对启用现金账户、余额完整性和月结状态，零值与负数有效。&#x27;,
+ &#x27;|edit|本月校准与核对|FundingReview|4809|FundingReview|fundingReview 保存逐笔收付状态，以及校准日、余额和当时已包含项目的状态快照。&#x27;],
+[&#x27;123|branch|选择有效起点|fundingPosition|1500|fundingPosition|优先使用当月已生效的校准，否则取上月正式现金。旧月核对不沿用，计划失配暂停估算。&#x27;],
+[&#x27;1|check|校准已含|不再加减|1498|countedInCash|按校准当天的状态快照判断。已含项目在状态列表中锁定，避免收入或付款重复计算。&#x27;,
+ &#x27;1|write|已确认或已过日|更新可用额|1510|countedInCash|显式确认立即计入。未标状态且早于今天的有日期项目按计划计入，另列尚未确认笔数。&#x27;,
+ &#x27;1|time|未完成的收付|remaining|1524|remaining|今天和未来未收付保留。延期收入不抵扣，逾期未付移至今天。未定日项目等待处理。&#x27;],
+[&#x27;123|cash|当天现金与待收付|position|3301|position|FamilyFinance 组合计划、起点、核对和目标预留，首页与资金页复用同一份结果。&#x27;],
+[&#x27;?1|alert|起点缺失|缺口待核对|1835|fundingAdvice|仅提示计划支付额。立即校准现金跳到资金页输入框，不会自动写账。&#x27;,
+ &#x27;1|cash|已知可用现金|fundingEstimate|1800|fundingEstimate|已过收入不会随日期推进丢失。上月现金包含目标预留，校准值已是实际可动用金额。&#x27;,
+ &#x27;?1|shield|计划已变|needsReview|1487|reconcileFunding|重新核对状态。原有校准须重新校准或撤销，核对完成后才恢复估算。&#x27;],
+[&#x27;2|screen|本月与未来 30 天|FundingEntry|4186|FundingEntry|今天至月底为默认入口。7 天内缺口在首页前置，月底检查下月初。资金页另列含今天的 30 天摘要。&#x27;]);
+flow(&#x27;收付与预测&#x27;,&#x27;试算 · 逐笔缺口与目标预留&#x27;,
+[&#x27;|calendar|选择试算区间|FundingDialog|4002|FundingDialog|本月剩余、未来 30 天、下月起 12 个月或自定义区间。更换开始日清空手填金额。&#x27;,
+ &#x27;|cash|系统或手填起点|fundingEstimate|1800|fundingEstimate|未来起始日先衔接到前一天。手填覆盖该区间起点。校准和手填均不再扣目标预留。&#x27;,
+ &#x27;|edit|临时收付与排除|TemporaryPayment|3957|TemporaryPayment|本次排除不删除计划。临时调整只在弹窗有效，关闭、刷新或跨日时清除。&#x27;],
+[&#x27;123|grid|合并区间排期|fundingSchedule|1568|fundingSchedule|用本月 remaining 替换原全月收付，合并后续月份、临时收付与排除标识，按日期过滤。&#x27;],
+[&#x27;?1|alert|金额或日期不可靠|暂停精确估算|1800|fundingEstimate|有未排除的无日期固定项、无效固定金额、计划失配或金额越界时提示核对。&#x27;,
+ &#x27;1|core|逐笔更新余额|fundingProjection|1589|fundingProjection|以分运算，同日先支付后收入。记录逐笔余额、最低值、恢复日。纯排期从零起算时不代表真实缺口。&#x27;],
+[&#x27;2|cash|全部现金口径|plan|1812|plan|按估算起点或手填金额运行。已有校准时沿用可动用余额。&#x27;,
+ &#x27;?2|shield|保留目标资金|protectedPlan|1819|protectedPlan|仅自动起点有可靠预留时比较。按同一来源月份计算可动用余额，预留不会被重复扣减。&#x27;],
+[&#x27;12|branch|判定优先提示|fundingAdvice|1835|fundingAdvice|保留预留后更早短缺则优先提示该情景。同日优先列账面缺口，说明另一个口径。&#x27;],
+[&#x27;1|trend|余额曲线|FundingChart|3893|FundingChart|显示实际推演余额与缺口恢复区间。建议补款不作为收入写回曲线。&#x27;,
+ &#x27;1|calendar|分次备款|monthlyFundingSteps|1633|monthlyFundingSteps|只追加超过此前最大缺口的差额。同日合并，也可按月汇总为首次缺口日一次备足。&#x27;]);
+flow(&#x27;收付与预测&#x27;,&#x27;预测 · 下月期初与未来 12 个月&#x27;,
+[&#x27;|calendar|检查本月状态|cashBasis|1557|cashBasis|以自然月为边界。预测从下月 1 日起算，独立于今天的核对余额和未结月草稿。&#x27;],
+[&#x27;1|db|本月结账有效|closedCash|1445|closedCash|直接用当月启用现金账户的可靠结账余额，包含预留。&#x27;,
+ &#x27;?1|book|本月未结账|上月余额与本月全计划|1464|monthOpening|上月正式现金衔接本月全部计划净收付。不因延期状态或校准修改原计划。&#x27;,
+ &#x27;?1|alert|已结但待复核|没有可靠期初|1445|closedCash|暂停真实现金判断，不回退上月或按零充当本月现金。&#x27;],
+[&#x27;12|cash|预计下月初现金|CashPage|4882|CashPage|比较近期核对后的预计月末与预测期初，提示校准、延期收入或结账造成的差异。&#x27;],
+[&#x27;1|shield|预留对照|cashAfterReserve|1536|cashAfterReserve|使用来源月目标占用。冲突或资料不足时暂停扣预留口径，保留账面口径。&#x27;,
+ &#x27;1|edit|独立预测参数|CashOutlook|4282|CashOutlook|试改期初现金与每月开支，状态只在预测组件内，不进入近期试算或账本。&#x27;],
+[&#x27;12|core|逐月滚动现金|cashForecast|1644|cashForecast|月初应用当月调整，再依次处理收付。保存起止余额、月内最低值、还款合计和首次突破既有缺口的日期。&#x27;],
+[&#x27;1|bars|首次与最大缺口|ForecastEntry|4374|ForecastEntry|首个不足月与最低余额月份可能不同。缺少付款日期时只能确定缺口下限。&#x27;,
+ &#x27;1|trend|月度现金曲线|CashTrend|3816|CashTrend|点月份查看该月明细，再进入收付日历。备款建议不抬高预测余额。&#x27;,
+ &#x27;1|calendar|还款集中度|RepaymentView|4227|RepaymentView|repaymentEnds 结合关联计划与到期信息。还款按支出只扣一次，负债余额独立录入。&#x27;]);
+flow(&#x27;汇总与投资&#x27;,&#x27;汇总 · 预览序列与正式序列&#x27;,
+[&#x27;|book|账本与当前日期|useFinanceSummary|3232|useFinanceSummary|从账本读取 accounts、records、monthStatus、monthMeta 和 withdrawalRate，按依赖缓存派生结果。&#x27;],
+[&#x27;1|edit|全部实录|series|2000|buildMonthlySeries|按月份排序，应用当月有效的账户归属，区分资产、负债、收入和支出，计算净资产与变动。&#x27;,
+ &#x27;1|shield|筛出正式月份|buildOfficialSeries|2054|buildOfficialSeries|只保留 closed 且无 reviewRequired、reopenedAt 的月份，过滤发生在计算之前。&#x27;],
+[&#x27;1|time|最新录入进度|latestInputSummary|3241|latestInputSummary|按最新实录统计待处理项、最早重开月和复核队列，允许预览草稿。&#x27;,
+ &#x27;2|core|重建比较基线|buildMonthlySeries|2000|buildMonthlySeries|重新计算期末、上次正式月、结余、非收支变化和账户驱动。保留 previousMonth，另挂逐月投资归因。&#x27;],
+[&#x27;1|screen|页首与月结|PageHeading|3780|PageHeading|最新记录月份可以晚于最近正式月。首页给出继续处理入口，月结按全量记录录入。&#x27;,
+ &#x27;2|bars|长期指标|official|3251|chartData|正式数据生成图表、财务自由、年度汇总与固定支出覆盖，首页与目标读最近正式月。&#x27;,
+ &#x27;2|trend|历史分析|Analysis|5476|Analysis|资产、投资、收支共同截到指定正式月，年度独立选年。所选月份失效时回退最新。&#x27;],
+[&#x27;2|cash|固定支出覆盖|estimateCashflow|2114|estimateCashflow|用最近至多 3 条正式收入估算，核对下月有效固定支出和月付计划。独立于现金余额预测。&#x27;,
+ &#x27;3|calendar|趋势绘图|getOverviewTrends|2212|getOverviewTrends|范围为最近 12 条正式记录或全部。monthlyPlotRows 对缺月插断点，不向原账本补零。&#x27;]);
+flow(&#x27;汇总与投资&#x27;,&#x27;投资 · 净投入、损益与账户贡献&#x27;,
+[&#x27;|book|相邻的正式记录|buildOfficialSeries|2054|buildOfficialSeries|按已筛选序列逐月计算，保留真实月份，不能把上一条记录直接当成相邻上月。&#x27;,
+ &#x27;|grid|当期与前期归属|accountAtMonth|881|accountAtMonth|分别按两期资产大类与账户 ID 查投资余额。缺少任一端时不能用零代替。&#x27;,
+ &#x27;|edit|本月净投入|investmentFlows|6921|finishInvestmentEdit|转入为正，转出和转出分红为负。明确零表示无净投入，空白表示未知。&#x27;],
+[&#x27;123|core|逐户匹配|investmentAttribution|1903|investmentAttribution|构造每户期初、期末、净投入、余额变化和损益。比较两条正式记录是否相隔一个自然月。&#x27;],
+[&#x27;1|bars|资料完整|分户投资损益|1917|gain|同一投资账户两期余额齐全、自然月连续且净投入明确时，从余额变动中减去净投入。&#x27;,
+ &#x27;?1|alert|缺月或缺项|保留可用结果|1916|change|缺期初或期末不猜测余额。两端有效但跨月时仍可说明余额变化，不推断损益。&#x27;,
+ &#x27;?1|compare|账户转出投资类|previousFlow|1913|reclassified|旧净投入保留。归属未核对前不显示完整净投入合计。可按月确认排除或撤销。&#x27;],
+[&#x27;12|bars|分列汇总|investmentTotal|1897|investmentTotal|损益和净投入各自检查完整性。新增、退出、改类等导致投资范围不齐时，仍保留可算账户的结果。&#x27;,
+ &#x27;3|write|记录复核选择|reviewScope|5339|reviewScope|只更新当月 excludedInvestmentFlowIds，原金额保留。若仍有期初投资余额，排除不恢复损益合计。&#x27;],
+[&#x27;12|trend|截止月汇总与账户贡献|InvestmentPanel|5313|InvestmentPanel|顶部按截止月显示余额、变化、净投入和损益。贡献按所选月绝对损益排序，默认前三户，资料不足的账户不排名。&#x27;],
+[&#x27;1|calendar|年内与近 12 个月|investmentHistory|1976|investmentHistory|按自然月列年内和滚动窗口。逐列完整才显示累计金额，资料不全只显示可计算月数。&#x27;,
+ &#x27;1|edit|定位缺项|PortfolioTrend|5238|PortfolioTrend|点击趋势月份联动贡献。缺月预选补建，缺净投入可确认重开并定位。取消不改账，返回保留分析截止月。&#x27;]);
+flow(&#x27;汇总与投资&#x27;,&#x27;配置 · 正余额、快照与目标偏离&#x27;,
+[&#x27;|grid|月末投资余额|investmentAttribution|1903|investmentAttribution|配置只取各户期末值，负余额仍进入投资本金，单独列示。&#x27;,
+ &#x27;|copy|结账分类快照|investmentClasses|1881|snapshotInvestmentClasses|以当月首次适用的结账分类为准。缺失归未分类，不拿当前分类补齐历史。&#x27;,
+ &#x27;|goal|当前目标比例|InvestmentTargets|5191|InvestmentTargets|最新正式月可调整。各项非负、最多两位小数且合计 100% 才生效，未应用草稿不改原比例。&#x27;],
+[&#x27;1|core|原精度对齐|alignAmounts|1931|alignAmounts|按原小数位对齐为整数单位，避免正负抵消产生浮点尾差。正余额不逐户取整。&#x27;,
+ &#x27;2|grid|分组口径|类别或未分类|1945|investmentBreakdown|股票、指数基金、债券、黄金、其他及未分类。仅最新月可自选当前账户分类预览，历史趋势不跟随。&#x27;,
+ &#x27;3|check|比例校验|validInvestmentTargets|1886|validInvestmentTargets|校验允许的类别与万分比总和。目标比例保存为账本级 investmentTargets。&#x27;],
+[&#x27;123|branch|汇总正余额并计算权重|investmentBreakdown|1945|investmentBreakdown|各分类正余额占全体正余额的比例。负数不进入权重。目标按当前设置，比较各个历史月的实际分类。&#x27;],
+[&#x27;?1|alert|暂不判断|缺分类或分母|1962|comparable|存在未分类正余额、没有正余额或未设置目标时，不生成偏离判断。即使未分类金额不足半分也要保留。&#x27;,
+ &#x27;1|bars|目标金额与差额|targetAmount|1968|targetAmount|正余额合计按目标比例折算，最后才四舍五入到分。金额差为实际减目标，权重差以百分点表达。&#x27;],
+[&#x27;2|screen|首页最大偏离|largestDeviation|5186|largestDeviation|取绝对偏离最大的有效类别，保留原方向。与余额、损益、净投入分列。&#x27;,
+ &#x27;2|trend|历史偏离趋势|investmentHistory|1976|investmentHistory|选定截止月倒排 12 个自然月。当月无快照或无可用数据时留空，禁止回填。&#x27;]);
+flow(&#x27;汇总与投资&#x27;,&#x27;复盘 · 缺月、增长来源与年度&#x27;,
+[&#x27;|book|完整正式序列|buildMonthlySeries|2000|buildMonthlySeries|上一条正式记录的月份保存在 previousMonth。每户对资产与负债变化的贡献来自两期实录。&#x27;],
+[&#x27;1|compare|检测自然月间隔|growthGapStart|2135|growthGapStart|即使在截取最近 12 条后，也能识别区间首条记录之前或跨年的缺月。&#x27;],
+[&#x27;?1|time|首条记录|没有可比较期初|2140|buildAnnualSummary|收入、支出和结余仍进入汇总，不把无期初的首条记录加入增长拆解。&#x27;,
+ &#x27;1|check|自然月相邻|非收支变化|5640|OverviewReview|净资产变化分为本月结余与非收支变化。损益可核算时再列出投资影响。&#x27;,
+ &#x27;?1|alert|记录中断|跨期未拆分|6115|growth-trend-title|只扣本条记录当月结余。其余差额可能含缺月收支，不归为当月投资收益。&#x27;],
+[&#x27;123|book|逐月数据与比较基线|official|3234|official|月度分析和年度复盘都基于正式记录，结合前一条记录的月份进行比较。&#x27;],
+[&#x27;1|trend|月度趋势|NetWorthTrendPanel|5538|NetWorthTrendPanel|月度图直接使用正式序列派生值，跨月处断开。与年度图共用月度事实，不从年度合计反推。&#x27;,
+ &#x27;1|core|按记录月份汇总|buildAnnualSummary|2140|buildAnnualSummary|年度保留首末值、可比较的增长、收支与跨期差额。gapChange 是差额中的一部分，不重复加到总增长。&#x27;,
+ &#x27;1|bars|收支与变化来源|OverviewAnalysis|6007|OverviewAnalysis|按范围展示现金流和增长拆解，跨期柱与提示单列。资产视图另含行动、成员及结构变化。&#x27;],
+[&#x27;2|report|年度复盘|Annual|8690|Annual|独立切年，标记不完整年度、实际记录月数与缺失月份。期初净资产非正时不显示增长率。&#x27;]);
+flow(&#x27;目标与推演&#x27;,&#x27;目标 · 来源分配与快照历史&#x27;,
+[&#x27;|edit|编辑目标|Goals|8299|Goals|保存名称、金额、日期、优先级与目标类型。应急资金另有保障月数。跨页未提交表单保留在内存。&#x27;,
+ &#x27;&gt;|grid|来源选择|GoalSourceChoice|8216|GoalSourceChoice|普通目标可选现金和投资，应急目标只接受现金。未关联时使用手填金额。&#x27;,
+ &#x27;&gt;|check|确认目标|saveGoal|8375|saveGoal|校验日期、来源和分配上限，保存到 goals。删除当前目标时保留历史快照。&#x27;],
+[&#x27;3|compare|按账户聚合占用|goalAllocationState|974|goalAllocationState|按 ID 累加所有目标分配金额。旧数据没有分配额时按整户占用。检查重复整户、分配超额和无效值。&#x27;],
+[&#x27;?1|alert|资金来源冲突|暂停相关判断|997|goalSourceConflicts|不把冲突金额重复分给目标。相应进度、情景或新快照暂停，保留原分配等待核对。&#x27;,
+ &#x27;1|cash|可用目标金额|resolveGoalCurrentAmount|1037|resolveGoalCurrentAmount|使用当月实录和有效资产来源。整户读取余额，部分分配按金额计入，手填金额不额外占用现金。&#x27;],
+[&#x27;2|goal|当前进度与月需|getGoalProgress|1102|getGoalProgress|按目标金额、当前准备额、目标年月计算差额和月需。应急保障另按近期正式支出核对。&#x27;,
+ &#x27;2|copy|结账留档|buildGoalSnapshots|1071|buildGoalSnapshots|保存可核算目标的计划、来源、分配与准备金额。重结不带入后来修改的目标。&#x27;,
+ &#x27;2|shield|预留对照|reservedCash|1543|reservedCash|启用现金来源影响现金预留，投资来源由 fireAfterGoals 单独扣减，不把手填目标重复扣除。&#x27;],
+[&#x27;2|compare|复查原快照|reviewGoalHistory|1116|reviewGoalHistory|核对正式月份、原资金来源与快照余额，不一致或仍待复核则暂停比较。&#x27;],
+[&#x27;1|report|按快照间隔比较|compareGoalSnapshots|1144|compareGoalSnapshots|预计增加额不超过原缺口。跨过目标到期月且缺到期快照时，不推断是否按期完成。&#x27;]);
+flow(&#x27;目标与推演&#x27;,&#x27;情景 · 目标进度和首笔现金缺口&#x27;,
+[&#x27;|book|历史结余|正式月均值|1687|goalScenarioBase|截至当前自然月取最近至多 12 条正式记录。使用当前计划和最新可用实录来核对目标。&#x27;,
+ &#x27;|goal|待推进目标|资金来源与月需|1695|active|排除低优先级，核对已准备额、日期、目标缺口和资金占用。缺失或冲突保留待核对提示。&#x27;,
+ &#x27;|calendar|未来收付|下月起 12 个月|1711|months|起点来自 cashBasis。核对收付日期、固定项及目标现金预留，不把今日校准当作未来期初。&#x27;],
+[&#x27;123|core|构造基础情景|goalScenarioBase|1687|goalScenarioBase|目标投入与未来现金是两套独立计算。历史结余已含原有支出，不再重复扣除完整计划。&#x27;],
+[&#x27;1|edit|试改收入、支出、还款与日期|GoalScenarioDialog|8165|GoalScenarioDialog|仅在对话框中保留输入。检查金额精度、日期和计算范围，不更改原计划、目标或实录。&#x27;],
+[&#x27;1|branch|重新计算情景|projectGoalScenario|1721|projectGoalScenario|以变化额调整月均结余和每月初现金。与未改动的基础情景对照。&#x27;],
+[&#x27;1|goal|预计完成日期|按月需分配结余|1745|duration|有正结余时按原始月需占比分配。忽略未来投资收益与其他目标完成后的再分配。&#x27;,
+ &#x27;1|trend|逐月现金低点|cashForecast|1644|cashForecast|先按原排期推演，再比较扣预留后的最低值。缺现金起点、日期或可靠来源时暂停相关缺口判断。&#x27;],
+[&#x27;?2|calendar|重算首个不足月|fundingProjection|1758|fundingProjection|该月月初仅计一次临时净变化，扣预留后逐日核算首笔缺口，区别于整月累计备款。&#x27;],
+[&#x27;1|cash|首次需备金额与日期|GoalCashGap|8120|GoalCashGap|同时标出预测期间最低余额。可跳转到首次出现缺口的月份核对原收付日历。&#x27;]);
+flow(&#x27;目标与推演&#x27;,&#x27;财务自由 · 两种本金与三种情景&#x27;,
+[&#x27;|book|正式月度记录|official|2054|buildOfficialSeries|取最近正式月的投资余额及至多 12 条正式记录的月均支出、月均结余。&#x27;,
+ &#x27;|goal|目标占用投资|fireAfterGoals|2094|fireAfterGoals|核对当前目标来源。明确分配按金额，整户按正余额。现金与手填额不另扣。冲突或缺余额时停止该口径。&#x27;],
+[&#x27;1|bars|全部投资本金|calculateFire|2064|calculateFire|读取最近正式月投资净额，含负余额。按提取率、年支出与年结余推算。&#x27;,
+ &#x27;12|shield|扣除专项后|独立副本|2110|calculateFire|仅替换序列副本最后一期的投资本金，再调用同一计算函数。原始本金和正式序列不变。&#x27;],
+[&#x27;12|branch|按所选本金展示|FirePlan|5888|FirePlan|两种口径分别判断。切换只影响本页，调整提取率则自动保存到账本。&#x27;],
+[&#x27;?1|alert|本金为负|保留余额及缺口|5888|FirePlan|负数原值保留。有有效目标时保留本金缺口，暂停提取额、覆盖月数、达成时间与情景。&#x27;,
+ &#x27;?1|time|缺有效正支出|无法估算目标|5896|hasFireExpenseData|缺少有效支出时不宣告达成。结余非正且本金不足时没有线性达成时间。&#x27;,
+ &#x27;1|check|本金非负且支出有效|含零本金|2064|calculateFire|按提取率得到目标本金与进度，估算可提取金额和覆盖月数。线性估算不计未来收益。&#x27;],
+[&#x27;3|core|逐月复利与支出增长|projectFireScenario|5901|projectFireScenario|最长模拟 80 年。每月先计算投资回报及净投入，再更新支出目标。以下依次标注假设年回报与年支出增长。&#x27;],
+[&#x27;1|trend|保守|2% · 3%|5919|annualReturn|年回报假设 2%，年支出增长假设 3%。&#x27;,
+ &#x27;1|trend|基准|4% · 2%|5920|annualReturn|年回报假设 4%，年支出增长假设 2%。&#x27;,
+ &#x27;1|trend|乐观|6% · 2%|5921|annualReturn|年回报假设 6%，年支出增长假设 2%。情景参数不写入实录。&#x27;]);
+flow(&#x27;工程边界&#x27;,&#x27;工程 · 回归、隔离验收与版本钩子&#x27;,
+[&#x27;|page|应用唯一部署文件|docs/index.html|9|app-version|项目内其余脚本用于维护、验证与版本检查，正式页面无需运行 Node 服务。&#x27;],
+[&#x27;1|test|核心回归|Node VM|check-finance.mjs:21|financeCore|提取 financeCore、financeStorage 与 appLoader。模拟存储、财务输入、依赖解压和加载失败。部分界面处理按源码边界提取。&#x27;,
+ &#x27;1|network|隔离验收服务|127.0.0.1|serve-acceptance.mjs:109|startAcceptanceServer|本机随机端口注入合成场景。按运行标识隔离，多数场景使用 sessionStorage，双页使用隔离键共享本地存储。&#x27;,
+ &#x27;1|shield|版本回归|临时 Git 工作库|check-version.mjs:8|mkdtempSync|在临时目录和本机裸库检查首次版本、递增、重试、部分暂存和同版本拦截。&#x27;],
+[&#x27;2|app|浏览器场景|390px 与 1280px|check-browser-flows.mjs:6|runFinanceFlows|浏览器驱动访问隔离地址。检查操作结果、存储快照、控制台和页面布局。&#x27;],
+[&#x27;1|edit|录入与资金|runFinanceFlows|check-browser-flows.mjs:6|runFinanceFlows|录入、建账、计划、资金安排、备份与恢复。最近一次每宽度 38 组。&#x27;,
+ &#x27;1|compare|历史与冲突|runAuditFlows|check-browser-flows.mjs:958|runAuditFlows|历史复核、目标快照、读写失败、双标签冲突。最近一次每宽度 11 组。&#x27;,
+ &#x27;1|trend|首页与分析|runOverviewFlows|check-browser-flows.mjs:1257|runOverviewFlows|总览、图表、年度切换、投资与跨成员录入。最近一次每宽度 17 组。&#x27;],
+[&#x27;123|report|验收记录|ROADMAP.md|ROADMAP.md:44|最近验证|提交 d0e388b 对应的双宽度验收记录。工程测试按改动选取，不由版本钩子自动执行。&#x27;],
+[&#x27;|write|提交前钩子|pre-commit|app-version.mjs:18|prepareCommit|启用 .githooks 后，普通提交递增页面 app-version 的修订号。拒绝页面混有未暂存修改。&#x27;,
+ &#x27;&gt;|compare|推送前钩子|pre-push|app-version.mjs:43|checkPush|读取 Git 实际选中的分支提交，与远端版本比较。已有版本的目标分支要求更高版本。&#x27;,
+ &#x27;&gt;|check|Git 版本基线|main · d0e388b|9|app-version|当前版本 v1.0.7。推送检查针对 Git 提交，不涉及用户本机账本。&#x27;]);
+// insert views
+const sheet=get(&#x27;sheet&#x27;),select=get(&#x27;view&#x27;),refs=get(&#x27;refs&#x27;),index=get(&#x27;index&#x27;);
+const paper=&#x27;var(--paper)&#x27;,side=&#x27;var(--side)&#x27;,edge=&#x27;var(--edge)&#x27;,rule=&#x27;var(--faint)&#x27;,strong=&#x27;var(--hint)&#x27;;
+const mono=&#x27;ui-monospace,SFMono-Regular,Menlo,monospace&#x27;;
+function svg(parent,tag,attrs={},text){
+  const el=document.createElementNS(&#x27;http://www.w3.org/2000/svg&#x27;,tag);
+  for(const [key,v] of Object.entries(attrs))el.setAttribute(key,v);
+  if(text!=null)el.textContent=text;
+  if(parent)parent.append(el);
+  return el;
+}
+function part(parent,tag,cls,label){
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(label!=null)el.textContent=label;
+  parent.append(el);
+  return el;
+}
+function art(target,type,cx,cy,scale){
+ const g=svg(target,&#x27;g&#x27;,{transform:&#x27;translate(&#x27;+cx+&#x27; &#x27;+cy+&#x27;) scale(&#x27;+scale+&#x27;) translate(-48 -30)&#x27;,&#x27;stroke-linecap&#x27;:&#x27;round&#x27;,&#x27;stroke-linejoin&#x27;:&#x27;round&#x27;});
+ const channel=[&#x27;db&#x27;,&#x27;book&#x27;,&#x27;write&#x27;,&#x27;file&#x27;,&#x27;copy&#x27;,&#x27;grid&#x27;,&#x27;box&#x27;,&#x27;cash&#x27;].includes(type)?2:
+  [&#x27;alert&#x27;,&#x27;lock&#x27;,&#x27;shield&#x27;].includes(type)?4:[&#x27;trend&#x27;,&#x27;goal&#x27;,&#x27;check&#x27;,&#x27;report&#x27;,&#x27;bars&#x27;].includes(type)?3:1;
+ const tint=&#x27;var(--viz-series-&#x27;+channel+&#x27;)&#x27;;
+ const ink=&#x27;color-mix(in srgb,&#x27;+tint+&#x27; 79%,var(--ink))&#x27;,wash=&#x27;color-mix(in srgb,&#x27;+tint+&#x27; 18%,var(--paper))&#x27;,mid=&#x27;color-mix(in srgb,&#x27;+tint+&#x27; 44%,var(--paper))&#x27;;
+ let layer=g;
+ function shape(name,attrs,fill=&#x27;none&#x27;,stroke=edge,w=1){
+   return svg(layer,name,{...attrs,fill,stroke,&#x27;stroke-width&#x27;:w,&#x27;vector-effect&#x27;:&#x27;non-scaling-stroke&#x27;});
+ }
+ const path=(d,fill,stroke,w)=&gt;shape(&#x27;path&#x27;,{d},fill,stroke,w);
+ const line=(d,stroke=strong,w=1)=&gt;path(d,&#x27;none&#x27;,stroke,w);
+ const box=(x,y,width,height,fill,stroke=&#x27;none&#x27;,rx=1)=&gt;shape(&#x27;rect&#x27;,{x,y,width,height,rx},fill,stroke);
+ const oval=(cx,cy,rx,ry,fill,stroke,w)=&gt;shape(&#x27;ellipse&#x27;,{cx,cy,rx,ry},fill,stroke,w);
+ const dot=(x,y,r,f=ink,s=&#x27;none&#x27;)=&gt;oval(x,y,r,r,f,s);
+ const plane=(x=27,y=5)=&gt;{layer=svg(g,&#x27;g&#x27;,{transform:&#x27;matrix(1 .23 -.52 .71 &#x27;+x+&#x27; &#x27;+y+&#x27;)&#x27;})};
+ const slab=(x=27,y=5,top=paper)=&gt;{
+   plane(x,y);
+   path(&#x27;M0 44H64V0L66 3V47H2Z&#x27;,side);
+   path(&#x27;M0 0H64V44H0Z&#x27;,top);
+   line(&#x27;M64 44L66 47&#x27;,edge);
+ };
+ const tick=(x,y)=&gt;line(&#x27;M&#x27;+x+&#x27; &#x27;+y+&#x27;l4 4 9 -11&#x27;,ink,2);
+ if(type===&#x27;db&#x27;){
+   for(const y of [38,24,10]){
+     path(&#x27;M20 &#x27;+y+&#x27;v11a28 8 0 0 0 56 0v-11Z&#x27;,y===24?wash:paper,edge);
+     oval(48,y,28,8,y===10?wash:side,edge);
+     line(&#x27;M29 &#x27;+(y+10)+&#x27;l9 1.5&#x27;,ink,1.6);dot(65,y+10,1.5);
+   }
+   oval(48,10,17,4,mid,&#x27;none&#x27;);return;
+ }
+ if(type===&#x27;box&#x27;){
+   path(&#x27;M17 16L45 3L79 12L54 27Z&#x27;,wash);
+   path(&#x27;M17 16L54 27V56L17 45Z&#x27;,paper);
+   path(&#x27;M54 27L79 12V40L54 56Z&#x27;,side);
+   path(&#x27;M31 10L66 20V31L71 28V17L36 8Z&#x27;,mid,ink,.8);
+   line(&#x27;M23 32L43 38M23 37L36 41&#x27;,strong,1.3);
+   line(&#x27;M60 44L71 37&#x27;,ink,2);return;
+ }
+ if(type===&#x27;lock&#x27;){
+   layer=svg(g,&#x27;g&#x27;,{transform:&#x27;matrix(1 .2 0 1 25 -2)&#x27;});
+   path(&#x27;M8 25V16C8 0 37 0 37 16V25H31V16C31 8 14 8 14 16V25Z&#x27;,side,edge);
+   path(&#x27;M0 22L5 18H50V46L45 50Z&#x27;,wash);box(0,22,45,28,paper,edge,2);
+   line(&#x27;M45 22L50 18&#x27;,edge);dot(22,33,4);box(20,34,4,8,ink);return;
+ }
+ if(type===&#x27;network&#x27;){
+   path(&#x27;M22 44C6 42 8 22 24 22C27 4 52 1 60 16C74 10 78 24 77 27C92 30 85 45 74 45Z&#x27;,side);
+   path(&#x27;M20 41C5 39 8 19 24 19C27 1 51 -1 59 13C73 7 77 21 76 24C91 27 84 42 73 42Z&#x27;,paper);
+   line(&#x27;M30 28L46 18L65 30M46 18V49M39 44L46 51L53 44&#x27;,ink,1.4);
+   for(const [x,y] of [[30,28],[46,18],[65,30]])dot(x,y,3.4,wash,ink);return;
+ }
+ if(type===&#x27;time&#x27;||type===&#x27;goal&#x27;){
+   layer=svg(g,&#x27;g&#x27;,{transform:&#x27;matrix(1 .13 -.14 1 52 30)&#x27;});
+   dot(4,0,24,side,edge);dot(0,0,24,paper,edge);
+   if(type===&#x27;time&#x27;){
+     dot(0,0,20,wash,&#x27;none&#x27;);
+     line(&#x27;M0 -19V-16M0 16V19M-19 0H-16M16 0H19&#x27;,strong,1.2);
+     line(&#x27;M0 -12V0L11 5&#x27;,ink,2);dot(0,0,2.6);
+   }else{
+     dot(0,0,17,wash,ink);dot(0,0,10,paper,ink);dot(0,0,4);
+     line(&#x27;M0 0L28 -24&#x27;,strong,1.6);path(&#x27;M18 -16L20 -23L30 -30L29 -24L36 -23L26 -16Z&#x27;,mid,ink);
+   }
+   return;
+ }
+ if(type===&#x27;shield&#x27;||type===&#x27;alert&#x27;||type===&#x27;check&#x27;){
+   layer=svg(g,&#x27;g&#x27;,{transform:&#x27;matrix(1 .12 -.18 .96 54 30)&#x27;});
+   const d=type===&#x27;alert&#x27;?&#x27;M-30 20L-3 -23Q0 -27 3 -23L30 20Z&#x27;:
+    type===&#x27;check&#x27;?&#x27;M-22 -11L0 -24L22 -11V12L0 25L-22 12Z&#x27;:&#x27;M-22 -16L0 -25L22 -16C22 6 16 17 0 26C-16 17 -22 6 -22 -16Z&#x27;;
+   layer.setAttribute(&#x27;transform&#x27;,layer.getAttribute(&#x27;transform&#x27;)+&#x27; translate(3 2)&#x27;);
+   path(d,side,edge);layer=svg(g,&#x27;g&#x27;,{transform:&#x27;matrix(1 .12 -.18 .96 54 30)&#x27;});
+   path(d,wash,ink);
+   if(type===&#x27;alert&#x27;){line(&#x27;M0 -9V5&#x27;,ink,3);dot(0,12,2)}
+   else if(type===&#x27;check&#x27;){line(&#x27;M-11 0L-3 8L12 -9&#x27;,ink,2.8)}
+   else{path(&#x27;M-14 -11L0 -17L14 -11Q14 6 0 17Q-14 6 -14 -11Z&#x27;,paper,edge);tick(-6,0)}
+   return;
+ }
+ if(type===&#x27;core&#x27;){
+   plane(33,4);
+   for(let i=5;i&lt;47;i+=8){
+     line(&#x27;M&#x27;+i+&#x27; -3v6M&#x27;+i+&#x27; 43v6M-5 &#x27;+i+&#x27;h6M46 &#x27;+i+&#x27;h6&#x27;,strong,1.4);
+   }
+   box(2,3,46,46,side,edge,3);box(0,0,46,46,paper,edge,3);box(7,7,32,32,wash,ink,2);
+   for(const x of [12,25])for(const y of [12,25])box(x,y,9,9,x===y?ink:mid);
+   return;
+ }
+ if(type===&#x27;cash&#x27;){
+   slab(27,6);box(4,4,56,36,wash,ink,1);oval(32,22,11,14,paper,ink);
+   line(&#x27;M26 14L32 21L38 14M25 22H39M25 26H39M32 22V31&#x27;,ink,1.45);
+   dot(12,22,3,mid);dot(52,22,3,mid);
+   layer=g;for(const y of [47,42,37]){
+     path(&#x27;M63 &#x27;+y+&#x27;v4a11 4 0 0 0 22 0v-4Z&#x27;,wash,edge);oval(74,y,11,4,paper,ink);
+   }
+   return;
+ }
+ if(type===&#x27;book&#x27;||type===&#x27;copy&#x27;){
+   slab(27,9);slab(27,5);slab(27,1,type===&#x27;book&#x27;?wash:paper);
+   if(type===&#x27;book&#x27;){
+     box(4,0,7,44,mid);line(&#x27;M15 0V44&#x27;,edge);box(23,8,32,16,paper,edge);
+     line(&#x27;M28 14H50M28 19H42&#x27;,ink,1.5);path(&#x27;M43 34H51V49L47 46L43 49Z&#x27;,ink,&#x27;none&#x27;);return;
+   }
+ }else slab();
+ if([&#x27;app&#x27;,&#x27;page&#x27;,&#x27;screen&#x27;].includes(type)){
+   box(0.5,.5,63,9,side);for(const x of [5,10,15])dot(x,5,1.4,x===5?ink:edge);
+   line(&#x27;M0 10H64&#x27;,edge);
+   if(type===&#x27;page&#x27;){
+     line(&#x27;M22 19L13 27L22 35M42 19L51 27L42 35M35 16L29 37&#x27;,ink,1.8);
+   }else{
+     box(4,14,12,26,wash);line(&#x27;M7 18H13M7 23H13M7 28H13&#x27;,ink,1);
+     if(type===&#x27;app&#x27;){
+       for(const x of [20,34,48])box(x,14,11,7,x===20?mid:rule);
+       line(&#x27;M21 37H59M21 26H59&#x27;,rule);
+       line(&#x27;M21 35L29 31L37 34L45 27L53 30L59 24&#x27;,ink,1.5);
+     }else{
+       box(21,15,31,4,ink);box(21,24,37,4,rule);box(21,32,27,4,mid);
+     }
+   }
+ }else if(type===&#x27;grid&#x27;||type===&#x27;calendar&#x27;){
+   box(1,1,62,10,wash);line(&#x27;M0 11H64M0 22H64M0 33H64M16 11V44M32 11V44M48 11V44&#x27;,edge,.8);
+   if(type===&#x27;calendar&#x27;){
+     for(const x of [9,24,40,55])line(&#x27;M&#x27;+x+&#x27; -2v8&#x27;,strong,2);
+     dot(23,27,4.2);box(35,35,10,6,mid);
+   }else{
+     line(&#x27;M5 6H23M5 16H11M5 27H11M5 38H11&#x27;,ink,2);box(33,23,14,9,mid);box(49,34,14,9,wash);
+   }
+ }else if(type===&#x27;branch&#x27;){
+   line(&#x27;M32 12V22M11 32V22H53V32M32 22V32&#x27;,strong,1.2);
+   path(&#x27;M22 9L32 3L42 9L32 15Z&#x27;,wash,ink);
+   for(const x of [11,32,53])box(x-6,31,12,8,x===32?mid:wash,ink);
+ }else if(type===&#x27;compare&#x27;){
+   box(6,6,22,32,wash,edge);box(36,6,22,32,side,edge);
+   for(const x of [11,41])line(&#x27;M&#x27;+x+&#x27; 13h12m-12 7h12m-12 7h12&#x27;,edge);
+   line(&#x27;M11 20H23M41 27H53&#x27;,ink,2.5);line(&#x27;M30 16L34 12M30 31L34 27&#x27;,strong);
+ }else if(type===&#x27;bars&#x27;||type===&#x27;trend&#x27;||type===&#x27;report&#x27;){
+   line(&#x27;M7 6V37H59M7 16H59M7 26H59&#x27;,edge,.8);
+   if(type!==&#x27;trend&#x27;) [14,24,19,29].forEach((h,i)=&gt;box(12+i*12,37-h,7,h,i===3?ink:mid));
+   if(type!==&#x27;bars&#x27;){
+     line(&#x27;M10 31L22 20L33 26L45 14L56 8&#x27;,ink,1.8);
+     for(const [x,y] of [[10,31],[22,20],[33,26],[45,14],[56,8]])dot(x,y,2,paper,ink);
+   }
+ }else if(type===&#x27;test&#x27;){
+   for(const y of [8,22,36]){tick(6,y);line(&#x27;M26 &#x27;+y+&#x27;h29&#x27;,edge,1.6)}
+ }else{
+   box(7,6,28,5,mid);line(&#x27;M7 17H56M7 24H54M7 31H38M7 37H26&#x27;,edge);
+   if(type===&#x27;edit&#x27;){
+     path(&#x27;M30 34L35 25L57 4L64 11L42 32Z&#x27;,wash,ink);
+     path(&#x27;M30 34L35 25L42 32Z&#x27;,ink,&#x27;none&#x27;);line(&#x27;M52 9L59 16&#x27;,ink);
+   }else if(type===&#x27;write&#x27;){
+     box(37,12,21,28,paper,ink,2);line(&#x27;M47.5 16V31M42 26L47.5 31L53 26M42 36H53&#x27;,ink,1.6);
+   }else{path(&#x27;M49 0V12H64Z&#x27;,wash,edge)}
+ }
+}
+const meter=document.createElement(&#x27;canvas&#x27;).getContext(&#x27;2d&#x27;);
+function wrap(text,limit,font){
+ meter.font=font;
+ const fits=t=&gt;meter.measureText(t).width&lt;=limit;
+ if(fits(text))return [text];
+ const out=[];
+ let segment=&#x27;&#x27;;
+ for(const [position,c] of Array.from(text).entries()){
+   if(segment&amp;&amp;!fits(segment+c)){
+     let cut=segment.length;
+     for(let i=segment.length-1;i&gt;segment.length*.37;i--){
+       if(&#x27; ·、，／与&#x27;.includes(segment[i])||/[a-z][A-Z]/.test(segment.slice(i-1,i+1))){cut=i+(segment[i]===&#x27;、&#x27;?1:0);break}
+     }
+     if(cut===segment.length&amp;&amp;text.length-position===1&amp;&amp;cut&gt;=4)cut=Math.ceil(cut*.63);
+     if(segment.trim())out.push(segment.slice(0,cut).trim());
+     segment=segment.slice(cut).trimStart();
+   }
+   segment+=c;
+ }
+ if(segment.trim())out.push(segment.trim());
+ return out;
+}
+const rad={db:28,goal:27,time:25,lock:25,box:31,alert:26,shield:24,check:24,core:30,network:38};
+function makeRows(page,w){
+ const narrow=w&lt;460;
+ const rows=[];
+ for(const r of page.rows){
+   if(narrow&amp;&amp;r.some(n=&gt;n.from===&#x27;&gt;&#x27;)){
+     r.forEach((n,i)=&gt;rows.push([{...n,from:i?&#x27;1&#x27;:n.from}]));
+   }else rows.push(r);
+ }
+ const font=getComputedStyle(root).fontFamily;
+ let y=3;
+ const bands=rows.map((r,ri)=&gt;{
+   const cell=w/r.length,across=narrow&amp;&amp;r.length===1,scale=across?.88:Math.min(1.04,(cell-36)/96);
+   const space=across?w-122:cell-10;
+   const nameSize=cell&lt;145?13:14,subSize=12;
+   const nodes=r.map((n,i)=&gt;{
+     const cx=across?53:(i+.5)*cell;
+     const face=/^[A-Za-z0-9._/ ]+$/.test(n.cue)?mono:font;
+     const title=wrap(n.name,space,&#x27;500 &#x27;+nameSize+&#x27;px &#x27;+font),sub=wrap(n.cue,space,&#x27;400 &#x27;+subSize+&#x27;px &#x27;+face);
+     return {...n,cx,face,title,sub,nameSize,subSize,textX:across?111:cx,extent:(rad[n.art]||40)*scale};
+   });
+   const caption=Math.max(...nodes.map(n=&gt;n.title.length*19+n.sub.length*16));
+   const h=across?Math.max(60*scale,caption):60*scale+caption+1;
+   const cy=across?y+h/2:y+30*scale;
+   const band={y,cy,scale,across,bottom:y+h,nodes};
+   nodes.forEach(n=&gt;{n.captionTop=across?cy-(n.title.length*19+n.sub.length*16)/2:y+60*scale+1});
+   y+=h+(across&amp;&amp;rows[ri+1]?.length===1?29:37);
+   return band;
+ });
+ return bands;
+}
+function connect(g,bands){
+ const stroke=&#x27;var(--path)&#x27;;
+ function path(d,dashed=false){
+   svg(g,&#x27;path&#x27;,{d,fill:&#x27;none&#x27;,stroke,&#x27;stroke-width&#x27;:1.4,&#x27;stroke-linejoin&#x27;:&#x27;round&#x27;,&#x27;stroke-linecap&#x27;:&#x27;round&#x27;,&#x27;stroke-dasharray&#x27;:dashed?&#x27;4 3&#x27;:&#x27;none&#x27;});
+ }
+ const arrow=(x,y,down)=&gt;path(&#x27;M&#x27;+x+&#x27; &#x27;+y+(down?&#x27;l-4 -6m4 6l4 -6&#x27;:&#x27;l-6 -4m6 4l-6 4&#x27;));
+ for(const [i,b] of bands.entries()){
+   const p=bands[i-1];
+   const joins=[];
+   b.nodes.forEach((n,k)=&gt;{
+     if(n.from===&#x27;&gt;&#x27;){
+       const left=b.nodes[k-1],x=left.cx+left.extent+10,to=n.cx-n.extent-10;
+       path(&#x27;M&#x27;+x+&#x27; &#x27;+b.cy+&#x27;H&#x27;+to);arrow(to,b.cy,false);
+     }else if(p&amp;&amp;n.from){
+       const parents=Array.from(n.from.replace(&#x27;?&#x27;,&#x27;&#x27;),digit=&gt;p.nodes.length===1?p.nodes[0]:p.nodes[Number(digit)-1]);
+       for(const a of parents)joins.push({x:a.cx,to:n.cx,dashed:n.from.startsWith(&#x27;?&#x27;)});
+     }
+   });
+   if(!p)continue;
+   if(!joins.length){
+     svg(g,&#x27;path&#x27;,{d:&#x27;M12 &#x27;+((p.bottom+b.y)/2)+&#x27;H&#x27;+(sheet.clientWidth-12),stroke:rule});continue;
+   }
+   const start=p.bottom+7,end=b.y-6,y=(start+end)/2;
+   const seen=new Set();
+   for(const {x,to,dashed} of joins){
+     const sign=Math.sign(to-x),turn=Math.min(5,(end-start)/3,Math.abs(to-x)/2);
+     const route=sign?&#x27;V&#x27;+(y-turn)+&#x27;Q&#x27;+x+&#x27; &#x27;+y+&#x27; &#x27;+(x+turn*sign)+&#x27; &#x27;+y+&#x27;H&#x27;+(to-turn*sign)+&#x27;Q&#x27;+to+&#x27; &#x27;+y+&#x27; &#x27;+to+&#x27; &#x27;+(y+turn):&#x27;&#x27;;
+     path(&#x27;M&#x27;+x+&#x27; &#x27;+start+route+&#x27;V&#x27;+end,dashed);
+     if(!seen.has(to))arrow(to,end,true);seen.add(to);
+   }
+ }
+}
+function incoming(page,i,j){
+ const row=page.rows[i],text=row[j].from;
+ if(text===&#x27;&gt;&#x27;)return row[j-1].name;
+ if(!text)return &#x27;&#x27;;
+ return Array.from(text.replace(&#x27;?&#x27;,&#x27;&#x27;),s=&gt;page.rows[i-1][Number(s)-1].name).join(&#x27;、&#x27;);
+}
+function describe(page){
+ const details=[];
+ page.rows.forEach((row,i)=&gt;row.forEach((n,j)=&gt;{
+   const source=incoming(page,i,j);
+   details.push((source?source+(n.from.startsWith(&#x27;?&#x27;)?&#x27; 在特定条件下进入 &#x27;:&#x27; 连接到 &#x27;):&#x27;&#x27;)+n.name+&#x27;（&#x27;+n.cue+&#x27;）&#x27;);
+ }));
+ return details.join(&#x27;。&#x27;);
+}
+let current=-1,lastWidth=0,opened=false;
+function draw(){
+ const w=sheet.clientWidth;
+ if(w&lt;1||current&lt;0)return;
+ lastWidth=w;
+ const page=pages[current],bands=makeRows(page,w),h=Math.ceil(bands[bands.length-1].bottom)+7;
+ const diagram=svg(null,&#x27;svg&#x27;,{width:w,height:h,viewBox:&#x27;0 0 &#x27;+w+&#x27; &#x27;+h,role:&#x27;img&#x27;,&#x27;aria-label&#x27;:page.title,&#x27;aria-describedby&#x27;:&#x27;hfm-description&#x27;});
+ svg(diagram,&#x27;desc&#x27;,{id:&#x27;hfm-description&#x27;},describe(page));
+ connect(svg(diagram,&#x27;g&#x27;,{&#x27;aria-hidden&#x27;:&#x27;true&#x27;}),bands);
+ for(const b of bands)for(const n of b.nodes){
+   const g=svg(diagram,&#x27;g&#x27;,{&#x27;aria-hidden&#x27;:&#x27;true&#x27;});
+   art(g,n.art,n.cx,b.cy,b.scale);
+   const txt=svg(g,&#x27;g&#x27;,{&#x27;text-anchor&#x27;:b.across?&#x27;start&#x27;:&#x27;middle&#x27;});
+   let y=n.captionTop;
+   for(const t of n.title){
+     svg(txt,&#x27;text&#x27;,{x:n.textX,y:y+14,fill:&#x27;var(--ink)&#x27;,&#x27;font-weight&#x27;:500,&#x27;font-size&#x27;:n.nameSize},t);y+=19;
+   }
+   for(const t of n.sub){
+     svg(txt,&#x27;text&#x27;,{x:n.textX,y:y+12,fill:&#x27;var(--hint)&#x27;,&#x27;font-size&#x27;:n.subSize,&#x27;font-family&#x27;:n.face},t);y+=16;
+   }
+ }
+ sheet.replaceChildren(diagram);
+}
+function sources(){
+ const page=pages[current],nodes=page.rows.flat();
+ get(&#x27;toggle&#x27;).textContent=&#x27;源码与处理规则（&#x27;+nodes.length+&#x27; 个节点）&#x27;;
+ index.replaceChildren();
+ part(index,&#x27;div&#x27;,&#x27;fm-mono fm-file&#x27;,&#x27;docs/index.html · d0e388b&#x27;);
+ for(const node of nodes){
+   const row=part(index,&#x27;div&#x27;,&#x27;fm-row&#x27;),caption=part(row,&#x27;div&#x27;);
+   part(caption,&#x27;b&#x27;,&#x27;&#x27;,node.name);
+   const [file,num]=node.lineNo.split(&#x27;:&#x27;);
+   const path=num?(file===&#x27;ROADMAP.md&#x27;?&#x27;&#x27;:&#x27;scripts/&#x27;)+file+&#x27; · &#x27;:&#x27;&#x27;;
+   part(caption,&#x27;div&#x27;,&#x27;fm-mono&#x27;,path+node.symbol+&#x27; · L&#x27;+(num||file));
+   part(row,&#x27;div&#x27;,&#x27;&#x27;,node.rule);
+ }
+}
+function pick(id){
+ if(!Number.isInteger(id)||!pages[id])id=0;
+ if(select.value!==String(id))select.value=String(id);
+ if(id===current)return;
+ current=id;draw();sources();
+}
+function save(){
+ const state={modelContent:{revision:&#x27;d0e388b&#x27;,view:pages[current].title},privateContent:{page:current,details:opened}};
+ window.openai?.setWidgetState?.(state)?.catch(()=&gt;{});
+}
+function restore(state){
+ const valid=state?.modelContent?.revision===&#x27;d0e388b&#x27;;
+ const data=valid?state?.privateContent:null;
+ opened=data?.details===true;
+ if(refs.open!==opened)refs.open=opened;
+ pick(data?.page);
+}
+let group;
+pages.forEach((page,i)=&gt;{
+ if(!group||group.label!==page.group){
+   group=part(select,&#x27;optgroup&#x27;);
+   group.label=page.group;
+ }
+ const option=part(group,&#x27;option&#x27;,&#x27;&#x27;,String(i).padStart(2,&#x27;0&#x27;)+&#x27;　&#x27;+page.title);
+ option.value=String(i);
+});
+select.addEventListener(&#x27;change&#x27;,()=&gt;{pick(Number(select.value));save()});
+refs.addEventListener(&#x27;toggle&#x27;,()=&gt;{if(opened!==refs.open){opened=refs.open;save()}});
+window.addEventListener(&#x27;openai:set_globals&#x27;,event=&gt;{
+ const globals=event.detail?.globals;
+ if(globals&amp;&amp;&#x27;widgetState&#x27; in globals)restore(globals.widgetState);
+});
+restore(window.openai?.widgetState);
+new ResizeObserver(()=&gt;{if(sheet.clientWidth!==lastWidth)draw()}).observe(sheet);
+document.fonts.ready.then(draw);
+// render views
+})();
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+
+<script>(() => {
+  const frame = document.getElementById("codex-visualization");
+  if (!(frame instanceof HTMLIFrameElement)) {
+    return;
+  }
+  const isShare = document.documentElement.classList.contains(
+    "visualization-share-root",
+  );
+  let viewportHeight = globalThis.innerHeight;
+  let sizeFingerprint = null;
+  let sizeWriteTimeout;
+  let lastSize = null;
+  let pendingSize = null;
+  const storageKey = `codex:visualization-widget-state-v2:${JSON.stringify([
+    globalThis.location.pathname,
+    globalThis.location.search,
+  ])}`;
+  const sizeStorageKey = `${storageKey}:share-size-v1`;
+  const parseState = (serializedState) => {
+    if (
+      typeof serializedState !== "string" ||
+      new TextEncoder().encode(serializedState).length > 16 * 1024
+    ) {
+      throw new TypeError(
+        "Widget state must be a JSON object of at most 16 KiB",
+      );
+    }
+    /** @type {unknown} */
+    const state = JSON.parse(serializedState);
+    if (
+      state == null ||
+      typeof state !== "object" ||
+      Array.isArray(state) ||
+      ("imageIds" in state &&
+        (!Array.isArray(state.imageIds) || state.imageIds.length > 0))
+    ) {
+      throw new TypeError("Widget state must be a JSON object");
+    }
+    const storedState = { modelContent: null, privateContent: null, ...state };
+    const canonicalState = JSON.stringify(
+      storedState,
+      (_key, /** @type {unknown} */ value) => {
+        if (typeof value === "number" && !Number.isFinite(value)) {
+          throw new TypeError("Widget state must contain finite numbers");
+        }
+        return value;
+      },
+    );
+    if (new TextEncoder().encode(canonicalState).length > 16 * 1024) {
+      throw new TypeError(
+        "Widget state must be a JSON object of at most 16 KiB",
+      );
+    }
+    return storedState;
+  };
+  let storage = null;
+  let state = null;
+  try {
+    const localStorage = globalThis.localStorage;
+    const probeKey = `${storageKey}:probe`;
+    localStorage.setItem(probeKey, "1");
+    localStorage.removeItem(probeKey);
+    storage = localStorage;
+    const savedState = storage.getItem(storageKey);
+    if (savedState != null) {
+      try {
+        state = parseState(savedState);
+      } catch {
+        // Invalid saved state does not disable future writes.
+      }
+    }
+  } catch {
+    storage = null;
+  }
+  const persistSize = () => {
+    globalThis.clearTimeout(sizeWriteTimeout);
+    if (pendingSize == null) {
+      return;
+    }
+    try {
+      storage?.setItem(sizeStorageKey, pendingSize);
+    } catch {
+      // A denied or full cache must not affect the visualization.
+    }
+    pendingSize = null;
+  };
+  if (isShare) {
+    globalThis.addEventListener("pagehide", persistSize);
+  }
+  // The frame bootstrap removes this capability before running the fragment.
+  // A navigated frame or an ordinary message cannot authorize clipboard access.
+  const copyCapability = frame.hasAttribute("data-dashboard-copy")
+    ? globalThis.crypto?.randomUUID?.()
+    : undefined;
+  if (copyCapability) {
+    globalThis.addEventListener("message", async (event) => {
+      if (
+        event.source !== frame.contentWindow ||
+        event.origin !== "null" ||
+        event.data?.type !== "dashboard-copy-image" ||
+        event.data.capability !== copyCapability ||
+        event.ports.length !== 1
+      )
+        return;
+      const [reply] = event.ports;
+      const active = () =>
+        document.hasFocus() &&
+        document.activeElement === frame &&
+        globalThis.navigator.userActivation?.isActive;
+      let timeout;
+      let copied = false;
+      try {
+        if (!active()) throw new Error("Copy requires a click");
+        // Give write() the promise during the gesture. Bound the bytes just
+        // like the Page host. The browser decodes and sanitizes image/png.
+        const png = new Promise((resolve, reject) => {
+          timeout = globalThis.setTimeout(
+            () => reject(new Error("Copy expired")),
+            5000,
+          );
+          reply.onmessage = ({ data }) => {
+            if (
+              active() &&
+              data instanceof Blob &&
+              data.type === "image/png" &&
+              data.size > 0 &&
+              data.size <= 16 * 1024 * 1024
+            )
+              resolve(data);
+            else reject(new Error("Image unavailable"));
+          };
+        });
+        // Denied writes may never read the promise.
+        void png.catch(() => {});
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+        copied = true;
+      } catch {
+        return;
+      } finally {
+        globalThis.clearTimeout(timeout);
+        reply.postMessage(copied);
+        reply.close();
+      }
+      // The guest supplies the picture. Report the write in trusted host UI.
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.style.cssText =
+        "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:12px;background:CanvasText;color:Canvas;font:14px system-ui";
+      document.body.append(status);
+      status.textContent = "Chart image copied";
+      globalThis.setTimeout(() => status.remove(), 2400);
+    });
+  }
+  const initialGlobals = {
+    copyCapability,
+    widgetState: state,
+    statePersistence: storage == null ? "none" : "local",
+  };
+
+  const channel = new MessageChannel();
+  channel.port1.addEventListener("message", (event) => {
+    const data = event.data;
+    if (typeof data !== "object" || data == null) {
+      return;
+    }
+    if (data.type === "widget-state-write") {
+      if (!Number.isSafeInteger(data.id) || data.id <= 0) {
+        return;
+      }
+      let ok = false;
+      try {
+        if (storage != null) {
+          const state = parseState(data.state);
+          storage.setItem(storageKey, JSON.stringify(state));
+          ok = true;
+        }
+      } catch {
+        // Storage denial, quota limits, and invalid state return a failed receipt.
+      }
+      channel.port1.postMessage({
+        type: "widget-state-result",
+        id: data.id,
+        ok,
+      });
+      return;
+    }
+    if (data.type === "height") {
+      const height = data.height;
+      if (
+        typeof height !== "number" ||
+        !Number.isFinite(height) ||
+        height < 0
+      ) {
+        return;
+      }
+      if (height <= 10_000) {
+        const width = isShare && storage != null ? frame.clientWidth : null;
+        frame.style.height = Math.ceil(height) + "px";
+        if (isShare && storage != null) {
+          const size = JSON.stringify({
+            fingerprint: sizeFingerprint,
+            width,
+            viewportHeight: globalThis.innerHeight,
+            dark: globalThis.matchMedia("(prefers-color-scheme: dark)").matches,
+            scale: globalThis.devicePixelRatio,
+            height: Math.ceil(height),
+          });
+          if (size !== lastSize) {
+            lastSize = size;
+            pendingSize = size;
+            globalThis.clearTimeout(sizeWriteTimeout);
+            sizeWriteTimeout = globalThis.setTimeout(persistSize, 100);
+          }
+        }
+      }
+      if (isShare) {
+        // Keep unusually tall content accessible without accepting an unbounded height.
+        if (height > 10_000 && Number.parseFloat(frame.style.height) === 0) {
+          frame.style.removeProperty("height");
+        }
+        frame.scrolling = height > 10_000 ? "auto" : "no";
+        document.documentElement.classList.add("visualization-share-ready");
+      }
+      return;
+    }
+    if (data.type === "scroll-to") {
+      const top = data.top;
+      if (
+        typeof top === "number" &&
+        Number.isFinite(top) &&
+        top >= 0 &&
+        globalThis.navigator.userActivation?.isActive === true
+      ) {
+        globalThis.scrollTo({
+          top: Math.ceil(
+            globalThis.scrollY + frame.getBoundingClientRect().top + top,
+          ),
+        });
+      }
+      return;
+    }
+    if (data.type === "open-external") {
+      const rawHref = data.href;
+      if (typeof rawHref !== "string") {
+        return;
+      }
+      let href;
+      try {
+        const url = new URL(rawHref, document.baseURI);
+        if (url.protocol !== "https:") {
+          return;
+        }
+        href = url.href;
+      } catch {
+        return;
+      }
+      if (globalThis.navigator.userActivation?.isActive === true) {
+        const anchor = document.createElement("a");
+        anchor.href = href;
+        anchor.rel = "noopener noreferrer";
+        anchor.target = "_blank";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      }
+      return;
+    }
+    if (data.type === "follow-up") {
+      const prompt = data.prompt;
+      if (
+        typeof prompt !== "string" ||
+        globalThis.navigator.userActivation?.isActive !== true
+      ) {
+        return;
+      }
+      const title = data.title;
+      globalThis.prompt(typeof title === "string" ? title : prompt, prompt);
+    }
+  });
+  channel.port1.start();
+  const srcdoc = frame.dataset.srcdoc;
+  if (srcdoc == null) {
+    return;
+  }
+  globalThis.addEventListener("resize", () => {
+    const height = Number.parseFloat(frame.style.height);
+    if (!isShare && (!Number.isFinite(height) || height <= viewportHeight)) {
+      frame.style.removeProperty("height");
+    }
+    viewportHeight = globalThis.innerHeight;
+    channel.port1.postMessage({ type: "measure" });
+  });
+  frame.addEventListener(
+    "load",
+    () => {
+      frame.contentWindow?.postMessage(
+        { type: "codex-visualization-initialize" },
+        "*",
+        [channel.port2],
+      );
+    },
+    { once: true },
+  );
+  // Match the trusted bootstrap element, not the same text in an authored title.
+  const frameHtml = srcdoc.replace(
+    '<script type="application/json" id="codex-visualization-widget-state">__CODEX_VISUALIZATION_WIDGET_STATE__<\/script>',
+    () =>
+      '<script type="application/json" id="codex-visualization-widget-state">' +
+      JSON.stringify(initialGlobals).replaceAll("<", "\\u003c") +
+      "<\/script>",
+  );
+  if (isShare && storage != null) {
+    // Fingerprint the rendered document, including restored widget state, without
+    // storing its content. This is a layout cache, not a security identity.
+    let hash = 5381;
+    for (let index = 0; index < frameHtml.length; index += 1) {
+      hash = (hash * 33 + frameHtml.charCodeAt(index)) % 4_294_967_296;
+    }
+    sizeFingerprint = hash.toString(36);
+    try {
+      const size = JSON.parse(storage.getItem(sizeStorageKey) ?? "null");
+      if (
+        size?.fingerprint === sizeFingerprint &&
+        size.width === frame.clientWidth &&
+        size.viewportHeight === globalThis.innerHeight &&
+        size.dark ===
+          globalThis.matchMedia("(prefers-color-scheme: dark)").matches &&
+        size.scale === globalThis.devicePixelRatio &&
+        typeof size.height === "number" &&
+        Number.isFinite(size.height) &&
+        size.height >= 0 &&
+        size.height <= 10_000
+      ) {
+        frame.style.height = size.height + "px";
+      }
+    } catch {
+      // Ignore missing or invalid cache entries and measure the live frame.
+    }
+  }
+  frame.srcdoc = frameHtml;
+  delete frame.dataset.srcdoc;
+})();
+</script>
+</body>
+</html>

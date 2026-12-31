@@ -12,12 +12,49 @@ function inlineScript(id) {
   assert.equal(scripts.length, 1, `应有唯一的内联脚本 ${id}`);
   return scripts[0][2];
 }
-const between = (start, end) => {
-  const a = source.indexOf(start);
-  const b = source.indexOf(end, a);
-  assert.ok(a >= 0 && b > a, `找不到验证区段：${start}`);
-  return source.slice(a, b);
-};
+// 用页面内同版本 Babel 在编译 JSX 时索引声明，避免依赖相邻代码的顺序、缩进和注释。
+const appSource = inlineScript('appScript');
+const declarations = new Map();
+function indexDeclaration(path) {
+  const { node } = path;
+  const name = node.id?.name ?? (node.declarations?.length === 1 && node.declarations[0].id.name);
+  if (!name || node.start == null) return;
+  const owner = path.findParent(parent => parent.isFunctionDeclaration())?.node.id.name || '';
+  const key = owner + '.' + name;
+  if (!declarations.has(key)) declarations.set(key, []);
+  declarations.get(key).push(appSource.slice(node.start, node.end));
+}
+function appDeclarations(owner, ...names) {
+  return names.map(name => {
+    const entries = declarations.get(owner + '.' + name);
+    assert.equal(entries?.length, 1, '需要唯一声明 ' + owner + '.' + name);
+    return entries[0] + '\n';
+  }).join('');
+}
+const libraries = ['tailwind', 'React', 'ReactDOM', 'PropTypes', 'Recharts', 'Babel'];
+const vendors = JSON.parse(inlineScript('appVendors'));
+const vendorNotices = JSON.parse(inlineScript('appVendorNotices'));
+assert.deepEqual(Object.keys(vendors), libraries);
+assert.deepEqual(Object.keys(vendorNotices), libraries);
+for (const [i, name] of libraries.entries()) {
+  const bytes = gunzipSync(Buffer.from(vendors[name], 'base64'));
+  const info = vendorNotices[name];
+  assert.ok(info.url.includes(info.version));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), info.sha256);
+  assert.match(info.notice, /permission is hereby granted/i);
+  const vendor = new vm.Script(bytes.toString('utf8'), { filename: info.name + '.js' });
+  if (name === 'Babel') {
+    // 使用页面同一份编译器及预设检查整段 JSX，不执行应用或访问浏览器存储。
+    const sandbox = {};
+    vendor.runInNewContext(sandbox);
+    const app = sandbox.Babel.transform(appSource, {
+      filename: 'appScript.jsx', presets: ['react'],
+      plugins: [() => ({ visitor: { FunctionDeclaration: indexDeclaration, VariableDeclaration: indexDeclaration } })],
+    });
+    new vm.Script(app.code, { filename: 'appScript.js' });
+  }
+}
+const displayDeclarations = appDeclarations('', 'fmtWan', 'smallChange', 'wanSign', 'pctSign', 'yuanSign', 'progressText', 'coverageText');
 const core = new vm.Script(inlineScript('financeCore'), { filename: 'financeCore.js' });
 const storage = new vm.Script(inlineScript('financeStorage'), { filename: 'financeStorage.js' });
 const context = vm.createContext({ localStorage: { getItem: () => null } });
@@ -57,6 +94,24 @@ for (const invest of [-200000, 0, 120000]) {
 }
 assert.equal(context.buildMonthlySeries([], {}, {}).length, 0);
 {
+  const accounts = ['asset', 'asset', 'liability', 'income', 'expense'].map((type, i) =>
+    ({ id: 'p' + i, name: '精度' + i, member: '共同', type, ...(i < 2 ? { category: 'cash' } : {}) }));
+  const record = { p0: 0.1, p1: 0.2, p2: 0.3, p3: 0.301, p4: 0.3 };
+  const rows = context.buildMonthlySeries(accounts, { '2026-01': record, '2026-02': { ...record, p1: 0.201 } }, {});
+  assert.equal(rows[0].cash, 0.3);
+  assert.equal(rows[0].nw, 0);
+  assert.equal(rows[1].saved, 0.001);
+  assert.equal(rows[1].drivers[0].contribution, 0.001);
+  assert.equal(rows[1].nonCashChange, 0);
+  assert.equal(context.buildAnnualSummary(rows)[0].saved, 0.002);
+  for (const [status, meta, included] of [['closed', {}, true], ['draft', {}, false], ['closed', { reviewRequired: true }, false],
+    ['closed', { reopenedAt: '2026-02-01' }, false]]) {
+    const args = [accounts, { '2026-01': record }, { '2026-01': status }, { '2026-01': meta }];
+    assert.equal(!!context.buildOfficialSeries(...args).length, included);
+    assert.equal(context.closedCash(...args, '2026-01').amount != null, included);
+  }
+}
+{
   const accounts = ['a', 'b', 'c'].map(id => ({ id, name: id, member: '共同', type: 'asset', category: 'investment' }));
   accounts.push({ id: 'expense', name: '生活', type: 'expense', member: '共同' }, { id: 'income', name: '工资', type: 'income', member: '共同' });
   const month = '2026-01';
@@ -72,6 +127,43 @@ assert.equal(context.buildMonthlySeries([], {}, {}).length, 0);
   assert.equal(summary(0.1, 0.7, -0.11, 0.7).invest, -0.01);
   assert.equal(summary(0.1, 0.7, -0.1001, 0.7).coverageMonths, null, '旧余额的真实负数仍暂停推演');
   assert.equal(summary(1e-7, 0.7, -0.7).invest, 1e-7);
+}
+
+// 旧余额可以细于分。余额、净投入和损益按相同精度勾稽，显示时才舍入。
+{
+  const accounts = Array.from({ length: 100 }, (_, i) => ({
+    id: 'fund' + i, name: '投资' + i, member: '共同', type: 'asset', category: 'investment',
+  }));
+  const balances = value => Object.fromEntries(accounts.map(account => [account.id, value]));
+  const records = { '2025-12': balances(1.004), '2026-01': balances(1.006), '2026-02': balances(1.007) };
+  const monthStatus = Object.fromEntries(Object.keys(records).map(month => [month, 'closed']));
+  const monthMeta = { '2026-01': { investmentFlows: balances(0) }, '2026-02': { investmentFlows: balances(0.01) } };
+  const imported = context.normalizeImportedData({ accounts, records, monthStatus, monthMeta });
+  const series = context.buildOfficialSeries(imported.accounts, imported.records, monthStatus, monthMeta);
+  assert.equal(series[1].investment.rows[0].change, 0.002);
+  assert.equal(series[1].investment.gain, 0.2, '每户先取分会将 0.20 元误算为 1 元');
+  assert.equal(series[2].investment.gain, -0.9);
+  const year = context.investmentHistory(series, monthMeta).ytd;
+  assert.equal(year.gain, -0.7);
+  assert.equal(context.sumAmounts([series[2].invest, -series[0].invest, -year.flow]), year.gain);
+  const [fund, other] = accounts;
+  const goal = { linkedAccountIds: [fund.id] };
+  const after = (balance, otherBalance = 0, source = goal) => {
+    const rec = { [fund.id]: balance, [other.id]: otherBalance, cost: 50 };
+    const list = [fund, other, { id: 'cost', member: '共同', name: '支出', type: 'expense' }];
+    const months = context.buildOfficialSeries(list, { '2026-01': rec }, monthStatus, {});
+    return context.fireAfterGoals(months, 4, list, [source], rec);
+  };
+  for (const amount of [100.004, 100.006, 100.01]) {
+    const scenario = after(amount);
+    assert.equal(scenario.reserved, amount);
+    assert.equal(scenario.invest, 0, '整户扣除后无虚假余额');
+    assert.equal(scenario.coverageMonths, 0);
+  }
+  assert.equal(after(100.006, -0.001).coverageMonths, null, '真实负本金不能归零');
+  assert.equal(after(100.006, 0, { ...goal, allocations: { [fund.id]: 100.01 } }), null, '余额不足一分同样是超额');
+  assert.equal(after(100.006, 0, { ...goal, allocations: { [fund.id]: 100 } }).invest, 0.006);
+  assert.equal(after(Number.MAX_VALUE), null, '超范围的专项占用暂停判断');
 }
 
 // 正式序列须先选定有效月份再计算变化，避免草稿成为下一次比较的基线。
@@ -101,12 +193,14 @@ assert.equal(context.buildMonthlySeries([], {}, {}).length, 0);
 
 // 金额、投资结果、分类和目标预留都从合成正式账本起算。
 {
-  const format = vm.runInContext('(() => { ' + between('const fmtWan =', 'function BarValueLabel(')
+  const format = vm.runInContext('(() => { ' + displayDeclarations
     + 'return { fmtWan, wanSign, yuanSign, pctSign, progressText }; })()', context);
   assert.equal(format.fmtWan(1136500), '113.65万');
   assert.equal(format.wanSign(-450), '-¥450');
   assert.equal(format.pctSign(-450 / 100000), '-0.45%');
   assert.equal(format.yuanSign(-0.01), '-¥0.01');
+  assert.equal(format.yuanSign(-0.004), '减少不足 ¥0.01');
+  assert.equal(format.wanSign(0.003), '增加不足 ¥0.01');
   assert.equal(format.fmtWan(1000 / 3), '¥333.33');
   assert.equal(format.progressText(99999 / 100000), '99.9%');
   assert.equal(format.progressText(1), '100.0%');
@@ -497,6 +591,16 @@ assert.equal(openingOf(balances), -200, '跨年保留上月负余额，不取本
 assert.equal(openingOf({ '2026-12': actualCash }), 0, '停用现金和投资不计入期初，零余额有效');
 assert.equal(openingOf({ '2026-12': { cash: 0.1, second: 0.2 } }, closedBoth,
   { inheritedBalanceIds: ['cash'], reviewedBalanceIds: ['cash'] }, [...basisAccounts, { ...cashAccount, id: 'second' }]), 0.3);
+{
+  const accounts = [cashAccount, { ...cashAccount, id: 'second' }];
+  const goal = { linkedAccountIds: ['cash', 'second'] };
+  const rec = { cash: 0.006, second: 0.006 };
+  assert.equal(context.resolveGoalCurrentAmount(goal, rec, accounts), 0.012);
+  assert.equal(openingOf({ '2026-12': rec }, closedBoth, {}, accounts), 0.01, '期初先合计再转分');
+  assert.equal(context.reservedCash(accounts, [goal], rec), 0.01, '现金整户预留与期初同精度');
+  assert.equal(context.reservedCash(accounts, [goal], { cash: 5e13, second: 5e13 }), null);
+  assert.equal(openingOf({ '2026-12': { cash: 5e13, second: -1e14 } }, closedBoth, {}, accounts), null);
+}
 assert.equal(openingOf({ '2026-11': { cash: 500 } }, { '2026-11': 'closed' }), null, '不跨缺失月份沿用余额');
 assert.equal(openingOf(balances, { ...closedNow, '2026-12': 'draft' }), null);
 assert.equal(openingOf({ '2026-12': {} }), null);
@@ -526,6 +630,38 @@ const fundingGaps = result => Array.from(result.gaps, gap => [gap.start, gap.rec
     assert.match(context.fundingAdvice(result, position.today).title, /需备 ¥10,000/);
   }
   const [pay, bill] = positionOn(18).rows.map(row => row.key);
+  {
+    const change = (ledger, command) => context.applyLedgerChange(ledger, context.changeFundingReview, { month: month.month, ...command });
+    const book = context.createLedger({ accounts, extension: '保留未知字段' });
+    const lateBook = change(book, { type: 'status', key: pay, value: 'delayed' });
+    const calibratedBook = change(lateBook, { type: 'calibrate', date: '2027-01-18', amount: 0 });
+    const receivedBook = change(calibratedBook, { type: 'status', key: pay, value: 'confirmed' });
+    assert.equal(book.fundingReview, undefined);
+    assert.equal(receivedBook.fundingReview.balance.states[pay], 'delayed', '校准只保存当时的收付状态');
+    assert.equal(positionOn(18, receivedBook.fundingReview).amount, 40000, '校准后确认一笔原本延期的收入');
+    const reset = change(receivedBook, { type: 'clear' });
+    assert.equal(reset.fundingReview.balance, undefined);
+    assert.equal(reset.fundingReview.states[pay], 'confirmed', '撤销校准保留已核对状态');
+    assert.equal(reset.extension, book.extension);
+    const original = change(reset, { type: 'status', key: pay, value: '' });
+    assert.equal(Object.hasOwn(original.fundingReview.states, pay), false);
+    const clean = change(original, { type: 'calibrate', date: '2027-01-18', amount: 50000 });
+    const invalid = [
+      { type: 'status', key: pay, value: 'delayed' }, { type: 'status', key: bill, value: 'invalid' },
+      { type: 'status', key: 'gone', value: 'confirmed' }, { type: 'calibrate', date: '2027-01-18', amount: 1.001 },
+      { type: 'calibrate', date: '2027-02-01', amount: -1 }, { type: 'clear', month: '2027-13' },
+    ];
+    for (const command of invalid) assert.equal(context.changeFundingReview(clean, { month: month.month, ...command }), null);
+    const stale = { ...clean, fundingReview: { ...clean.fundingReview, needsReview: true } };
+    const checked = change(stale, { type: 'status', key: pay, value: 'delayed' });
+    assert.equal(checked.fundingReview.needsReview, true, '逐笔核对不能代替重新校准或撤销');
+    assert.equal(change(checked, { type: 'clear' }).fundingReview.needsReview, undefined);
+    const repaired = change(checked, { type: 'calibrate', date: '2027-01-18', amount: -10.05 });
+    assert.equal(repaired.fundingReview.needsReview, undefined);
+    assert.equal(context.normalizeImportedData(JSON.parse(JSON.stringify(repaired))).fundingReview.balance.amount, -10.05);
+    assert.equal(change(repaired, { type: 'calibrate', month: '2027-02', date: '2027-02-01', amount: 10 }).fundingReview.states[pay], undefined,
+      '跨月核对不继承上月的延期标记');
+  }
   const review = (states, balance) => ({ month: month.month, states, balance });
   const late = review({ [pay]: 'delayed' });
   const received = review({ [pay]: 'confirmed' });
@@ -584,20 +720,45 @@ const fundingGaps = result => Array.from(result.gaps, gap => [gap.start, gap.rec
     assert.throws(() => restore(invalid), /备款/);
   }
   assert.equal(context.createLedger().fundingReview, undefined);
-  assert.equal(context.reconcileFunding(later, accounts.map(a => ({ ...a, active: false }))), later, '停用再启用保留标记');
+  assert.equal(context.reconcileFunding(later, accounts.map(a => ({ ...a, active: false })), accounts), later, '停用再启用保留标记');
   const edited = [accounts[0], planOnce(flows[3], '2027-01-15', 39999), accounts[2]];
-  const stale = context.reconcileFunding(later, edited);
+  const stale = context.reconcileFunding(later, edited, accounts);
   assert.equal(Object.keys(stale.states).length + Object.keys(stale.balance.states).length, 0);
   assert.equal(estimate(positionOn(19, stale, opening, monthlyPlans(edited, month.month))).plan, null, '延期金额变更需核对，不能直接视为已含在余额里');
+
+  // 校准已含 15 日工资，即使没有单独点过到账，也不能在改期后再次计入。
+  const implicit = restore(review({}, { ...balance, amount: 50000 })).fundingReview;
+  assert.equal(estimate(positionOn(18, implicit)).plan.needed, 10000);
+  const rescheduled = [accounts[0], planOnce(flows[3], '2027-01-19', 40000), accounts[2]];
+  const extraBill = date => [...accounts, planOnce({ ...flows[2], id: 'extra' }, date, 100)];
+  const suspended = [accounts[0], { ...accounts[1], active: false }, accounts[2]];
+  for (const updated of [rescheduled, edited, [accounts[0], accounts[2]], extraBill('2027-01-16'), suspended]) {
+    const changed = context.reconcileFunding(implicit, updated, accounts);
+    assert.equal(changed.needsReview, true, '已含的收付集合改变，暂停备款推演');
+    assert.equal(changed.balance.amount, 50000, '保留原校准供重新核对');
+    const copy = context.normalizeImportedData(JSON.parse(JSON.stringify({ accounts: updated, records: {}, fundingReview: changed })));
+    const position = positionOn(18, copy.fundingReview, opening, monthlyPlans(updated, month.month));
+    assert.equal(position.amount, null);
+    assert.equal(estimate(position).plan, null);
+    assert.match(position.issue, /重新核对/);
+    assert.equal(context.reconcileFunding(changed, accounts, updated).needsReview, true, '恢复原排期不能静默解除复核');
+  }
+  for (const updated of [[...accounts].reverse(), extraBill('2027-01-18'), extraBill('2027-01-19'),
+    [accounts[0], { ...accounts[1], name: '改名' }, planOnce(flows[2], '2027-01-22', 70000)]]) {
+    assert.equal(context.reconcileFunding(implicit, updated, accounts), implicit, '不改变校准已含的项目时继续使用校准');
+  }
+  assert.equal(context.reconcileFunding(implicit, accounts, suspended).needsReview, true, '校准后启用已过日期的计划也要核对');
+  assert.equal(context.reconcileFunding(late, extraBill('2027-01-16'), accounts), late, '没有校准时新增计划不改变其他核对状态');
+  assert.equal(implicit.needsReview, undefined, '原校准未被修改');
   const repeated = [accounts[0], { ...accounts[2], additionalPlans: [accounts[2].plan] }];
   const duplicateRows = positionOn(18, undefined, opening, monthlyPlans(repeated, month.month)).rows;
   assert.notEqual(duplicateRows[0].key, duplicateRows[1].key);
-  assert.equal(context.reconcileFunding(review({ [duplicateRows[0].key]: 'confirmed' }), accounts).needsReview, true);
+  assert.equal(context.reconcileFunding(review({ [duplicateRows[0].key]: 'confirmed' }), accounts, repeated).needsReview, true);
   const loanPlan = debtId => ({ ...accounts[2].plan, debtId });
   const loans = [{ ...accounts[2], plan: loanPlan('A'), additionalPlans: [loanPlan('B')] }];
   const [a, b] = positionOn(18, undefined, opening, monthlyPlans(loans, month.month)).rows;
   const onlyB = [{ ...accounts[2], plan: loanPlan('B') }];
-  const after = context.reconcileFunding(review({ [a.key]: 'confirmed' }), onlyB);
+  const after = context.reconcileFunding(review({ [a.key]: 'confirmed' }), onlyB, loans);
   const pending = positionOn(18, after, opening, monthlyPlans(onlyB, month.month));
   assert.equal(pending.remaining[0].key, b.key, '同额不同负债独立核对，删除 A 不会使 B 继承已付');
   assert.equal(pending.rows[0].status, '');
@@ -795,6 +956,24 @@ for (const forecast of [twoDips, staggered, recovered, cashYear(inOut, -15), cas
   assert.equal(totalCents / 100, daily.needed, '两种节奏的累计备款需求相同');
 }
 assert.equal(cashYear(inOut, 10000, 800).rows[11].end, 4400);
+// 将每月试算调整显式还原到月初，先调整再收付。首月按调整后的起点计算，避免重复备款。
+{
+  const plans = [planOnce(flows[3], '2027-01-01', 250.25), planOnce(flows[2], '2027-01-01', 500.5),
+    planOnce(flows[2], '2027-01-31', 200), planOnce(flows[3], '2027-02-01', 1200),
+    planOnce(flows[2], '2027-03-01', 2300.1)];
+  for (const opening of [-100, 0, 500.5, 5000]) for (const cost of [-125.25, 0, 200.5]) {
+    const forecast = cashYear(plans, opening, cost);
+    const rows = forecast.rows.flatMap((row, index) => !index || !cost ? row.items : [
+      { date: row.month + '-01', type: cost > 0 ? 'expense' : 'income', amount: Math.abs(cost) }, ...row.items,
+    ]);
+    const daily = fundingProjection('2027-01-01', rows, opening - cost);
+    assert.equal(forecast.safe, true);
+    assert.equal(forecast.rows.at(-1).end, daily.end, '年度调整与逐笔调整的期末一致');
+    assert.equal(forecast.worst.floor, daily.low, '同日先付后收，按月汇总保留最低点');
+    assert.deepEqual(fundingSteps({ steps: forecast.topUps }), fundingSteps({ steps: context.monthlyFundingSteps(daily.steps) }),
+      '月初先应用正负调整，再按首次新增缺口日期备足当月所需');
+  }
+}
 const unknownDates = cashYear([...inOut, legacyExpense], 6000);
 assert.equal(unknownDates.partial, true);
 assert.equal(unknownDates.rows[0].low, null);
@@ -853,6 +1032,22 @@ assert.equal(cashYear([], 1e15).safe, false);
   assert.deepEqual(Array.from(changed.rows, row => row.finish), ['2027-12', '2027-06']);
   assert.equal(simulate(inputs, { repayment: '-100' }).budget, 3100);
   assert.equal(simulate(inputs, { expense: '3000' }).rows[0].finish, undefined, '没有正结余时不推断完成时间');
+  const exactDate = targetAmount => simulate({ ...inputs, saved: 10000,
+    active: [{ goal: { id: 'test', targetAmount, targetDate: '2027-12' }, amount: 0 }] });
+  const justEnough = exactDate(120000);
+  assert.equal(justEnough.onTime, true);
+  assert.equal(justEnough.surplus, 0);
+  assert.equal(justEnough.rows[0].finish, '2027-12');
+  const delayed = exactDate(120000.05);
+  assert.ok(delayed.surplus < 0 && delayed.surplus > -0.005);
+  assert.equal(delayed.onTime, false, '月均不足半分仍要提示目标延期');
+  assert.equal(delayed.rows[0].finish, '2028-01');
+  const recurring = simulate({ ...inputs, saved: 1, active: [1, 2].map(targetAmount => ({
+    goal: { id: String(targetAmount), targetAmount, targetDate: '2027-03' }, amount: 0,
+  })) });
+  assert.equal(recurring.surplus, 0, '按期判定消除周期小数相加的尾差');
+  assert.equal(recurring.onTime, true);
+  assert.ok(recurring.rows.every(row => row.finish === row.targetDate));
   assert.match(simulate(inputs, {}, { study: '2026-12' }).issue, /已到期/);
   assert.match(simulate(inputs, {}, { study: '2027-13' }).error, /年月/);
   for (const income of ['x', '1.001', '1e3', '+-1']) assert.match(simulate(inputs, { income }).error, /变化额/);
@@ -895,6 +1090,57 @@ const extension = { nested: [1, false, null] };
 const extendedBook = context.normalizeImportedData({ ...base, extraData: extension, withdrawalRate: '5' });
 assert.equal(extendedBook.withdrawalRate, 5);
 assert.deepEqual(JSON.parse(JSON.stringify(extendedBook)).extraData, extension);
+{
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const marker = { format: 'family-finance/backup', version: 1 };
+  const file = copy(context.createLedgerBackup(extendedBook));
+  assert.deepEqual(file.familyFinanceBackup, marker);
+  assert.equal(Object.hasOwn(extendedBook, 'familyFinanceBackup'), false, '版本标记只属于下载文件');
+  assert.deepEqual(copy(context.normalizeBackupData(file)), copy(extendedBook), '新备份恢复后账本不含文件元数据');
+  assert.deepEqual(file.familyFinanceBackup, marker, '校验不能修改输入文件');
+  assert.deepEqual(copy(context.normalizeBackupData(base)), copy(legacy), '旧备份继续按原规则读取');
+  const custom = { ...extendedBook, version: 50, familyFinanceBackup: { format: 'other', version: 100 },
+    familyFinanceBackup2: null, other: { ...marker, version: 10 } };
+  const nested = copy(context.createLedgerBackup(custom));
+  assert.deepEqual(nested.familyFinanceBackup, custom.familyFinanceBackup, '同名自定义字段不能被覆盖');
+  assert.equal(nested.familyFinanceBackup2, null);
+  assert.deepEqual(nested.familyFinanceBackup3, marker);
+  assert.deepEqual(copy(context.normalizeBackupData(nested)), copy(custom), '仅识别指定命名空间和产品格式');
+  assert.deepEqual(copy(context.createLedgerBackup(context.normalizeBackupData(nested))), nested, '重复导入导出不累积版本标记');
+  for (const [backup, expected] of [[file, extendedBook], [nested, custom]]) {
+    const retained = context.normalizeImportedData(backup);
+    const reexported = copy(context.createLedgerBackup(retained));
+    assert.deepEqual(reexported, backup, '旧应用保留在本地的版本标记再次导出时复用');
+    assert.deepEqual(copy(context.normalizeBackupData(reexported)), copy(expected), '经旧应用再导出的备份可恢复');
+  }
+  for (const version of [null, undefined, 0, -1, 1.5, '1', true]) {
+    assert.throws(() => context.normalizeBackupData({ ...file, familyFinanceBackup: { ...marker, version } }), /备份版本无效/);
+  }
+  const future = { ...nested, familyFinanceBackup3: { ...marker, version: 2 } };
+  assert.throws(() => context.normalizeBackupData(future), /更新版本.*升级应用/);
+  assert.deepEqual(copy(context.normalizeImportedData(future)), future, '本地账本的自定义扩展不触发文件版本处理');
+  assert.deepEqual(copy(context.createLedgerBackup(future)), future, '旧应用保留的未来版本标记不降级');
+  assert.throws(() => context.normalizeBackupData({ ...file, familyFinanceBackup2: marker }), /多个.*版本标记/);
+  assert.throws(() => context.normalizeBackupData({ ...file, records: { '2027-01': { unknown: 1 } } }), /无法匹配账户/);
+  for (const invalid of [null, [], 'invalid']) assert.throws(() => context.normalizeBackupData(invalid), /无效|不是有效/);
+}
+{
+  // 多期投资记录复用同一账户索引，末月最后一户的错误也必须被发现。
+  const accounts = Array.from({ length: 50 }, (_, i) => ({ ...cashAccount, id: 'fund' + i, category: 'investment', active: true }));
+  const values = value => Object.fromEntries(accounts.map(a => [a.id, value]));
+  const records = {}, monthMeta = {};
+  for (let i = 0; i < 240; i++) {
+    const key = context.monthKeyAt(2000 * 12 + i);
+    records[key] = values(1000 + i);
+    monthMeta[key] = { investmentFlows: values(0), investmentClasses: values('index') };
+  }
+  const large = context.createLedger({ accounts, records, monthMeta });
+  const file = JSON.parse(JSON.stringify(context.createLedgerBackup(large)));
+  assert.deepEqual(JSON.parse(JSON.stringify(context.normalizeBackupData(file))), JSON.parse(JSON.stringify(large)), '大账本备份往返');
+  file.monthMeta['2019-12'].investmentFlows.fund49 = 1.001;
+  assert.throws(() => context.normalizeBackupData(file), /2019-12.*fund49.*投资信息无效/);
+  assert.throws(() => context.normalizeImportedData({ ...large, accounts: [...accounts, accounts.at(-1)] }), /fund49.*重复/);
+}
 const clearBook = context.createLedger({ withdrawalRate: extendedBook.withdrawalRate });
 assert.equal(clearBook.withdrawalRate, 5);
 assert.equal(clearBook.extraData, undefined, '清空全部不应残留上一份账本的扩展数据');
@@ -1008,6 +1254,73 @@ assert.deepEqual(Array.from(preciseComparison.amountChanges, row => [row.id, row
   assert.equal(context.importAccountLabel('2026-02', before, undefined), '老公 · 旧卡');
 }
 
+{
+  const month = '2026-01';
+  const book = context.normalizeImportedData({
+    accounts: [
+      { id: 'a', type: 'asset', category: 'investment', name: '基金', member: '共同' },
+      { id: 'b', type: 'expense', name: '租金', member: '共同', plan: makePlan('2026-01-02', 80, 1),
+        additionalPlans: [makePlan('2026-01-16', 20, 1)] },
+      { id: 'c', type: 'expense', name: '月费', member: '共同', isFixed: true, fixedAmount: 0 },
+    ],
+    records: { [month]: { a: 100, b: 100 }, '2026-02': { a: 90 }, '2026-03': { a: 120 }, '2026-04': { a: 110 } },
+    monthStatus: { [month]: 'closed', '2026-02': 'closed', '2026-03': 'closed', '2026-04': 'draft' },
+    monthMeta: { [month]: { investmentClasses: { a: 'stock' }, planAmounts: { b: 100 } } },
+    goals: [{ id: 'g', name: '购车', targetDate: '2028-09', targetAmount: 500, linkedAccountIds: ['a'], allocations: { a: 40 } }],
+    goalHistory: { [month]: { g: { currentAmount: 40 } } }, investmentTargets: { stock: 60, bond: 40 },
+  });
+  const clone = structuredClone(book);
+  clone.investmentTargets = { bond: 40, stock: 60 };
+  clone.accounts.reverse();
+  clone.lastExportAt = '2026-04-01';
+  assert.equal(context.getImportComparison(book, clone).groups.length, 0, '不因导出时间、字段或账户顺序误报');
+  const withDraft = meta => context.normalizeImportedData({
+    ...book, monthMeta: { ...book.monthMeta, '2026-04': meta },
+  });
+  const draftFields = { pendingAmountDrafts: { a: '' }, pendingInvestmentDrafts: { a: '-' }, pendingAmountOriginals: { a: 0 } };
+  const drafted = withDraft(draftFields);
+  const draftImpact = context.getImportComparison(drafted, book);
+  assert.equal(draftImpact.amountChanges.length, 0);
+  assert.equal(draftImpact.statusChanges.length, 0);
+  assert.deepEqual(Array.from(draftImpact.groups, group => [group.label, ...group.items]), [
+    ['月结草稿', '2026-04 · 金额草稿、净投入草稿、草稿原金额'],
+  ], '实录和状态相同也要显示即将被覆盖的草稿和原值');
+  for (const [field, label, value] of [['pendingAmountDrafts', '金额草稿', '0'], ['pendingInvestmentDrafts', '净投入草稿', ''], ['pendingAmountOriginals', '草稿原金额', -5]]) {
+    const changed = withDraft({ ...draftFields, [field]: { a: value } });
+    assert.deepEqual(Array.from(context.getImportComparison(drafted, changed).groups[0].items), ['2026-04 · ' + label]);
+  }
+  assert.equal(context.getImportComparison(book, withDraft({
+    pendingAmountDrafts: {}, pendingInvestmentDrafts: {}, pendingAmountOriginals: {},
+  })).groups.length, 0, '空草稿集合与旧备份缺省值等价');
+  clone.monthMeta[month] = { reviewRequired: true };
+  clone.monthMeta['2026-02'] = { reopenedAt: '2026-04-01' };
+  clone.monthStatus['2026-03'] = 'draft';
+  clone.monthStatus['2026-04'] = 'closed';
+  clone.accounts[0].fixedAmount = 30;
+  clone.accounts[1].additionalPlans[0].amount = 40;
+  clone.goals[0].allocations.a = 60;
+  clone.goalHistory[month].g.currentAmount = 60;
+  delete clone.investmentTargets;
+  const impact = context.getImportComparison(book, context.normalizeImportedData(clone));
+  assert.equal(impact.amountChanges.length, 0);
+  assert.equal(impact.removedMonths.length, 0);
+  assert.deepEqual(Array.from(impact.statusChanges, row => [row.month, row.before, row.after]), [
+    ['2026-04', 'draft', 'official'], ['2026-03', 'official', 'draft'],
+    ['2026-02', 'official', 'reopened'], [month, 'official', 'review'],
+  ], '金额和月份都未改变也要揭示正式指标的变化');
+  assert.deepEqual(Array.from(impact.groups, group => [group.label, ...group.items]), [
+    ['收付计划与固定项', '共同 · 租金 · 调整', '共同 · 月费 · 调整'], ['目标与分配', '购车 · 调整'],
+    ['历史快照', '2026-01 · 目标、计划、投资分类'], ['设置与核对', '投资配置目标 · 移除'],
+  ], '计划总数、目标名称不变时仍识别附加计划、零元固定项和资金分配变化');
+  const legacy = { accounts: [], records: {} };
+  const removal = context.getImportComparison(book, legacy);
+  assert.equal(removal.statusChanges.filter(row => row.before === 'official' && row.after === 'missing').length, 3);
+  assert.equal(context.getImportComparison(legacy, book).statusChanges.length, 4);
+  const unreadable = context.getImportComparison(null, book);
+  assert.equal(unreadable.currentReadable, false);
+  assert.equal(unreadable.groups, undefined, '本机损坏时不以空账本或演示数据推断覆盖影响');
+}
+
 const previousKey = run('PREVIOUS_KEY');
 const guardKey = previousKey + ':guard';
 const stored = { raw: null, previous: null, reads: 0, writes: 0, checkpoints: 0, mode: 'normal' };
@@ -1042,7 +1355,7 @@ context.localStorage = {
     stored.raw = stored.mode === 'overwritten' ? '另一页面的新数据' : value;
   },
   removeItem(key) {
-    if (key === guardKey) { stored.guard = null; return; }
+    if (key === guardKey) { if (stored.mode !== 'guard-remove-silent') stored.guard = null; return; }
     assert.equal(key, previousKey);
     stored.previous = null;
   },
@@ -1083,7 +1396,7 @@ assert.equal(stored.writes, 0, '未改变的内容无需重复写入');
     setInputReviewed() {}, setUndoAmounts() {},
   });
   model.setRecords = update => { model.records = update(model.records); };
-  vm.runInContext(between('  const undoAmountEdit =', '  const addMonth ='), model);
+  vm.runInContext(appDeclarations('Closing', 'undoAmountEdit'), model);
   for (const meta of [{ investmentFlows: { new: 100 } }, { investmentFlows: { new: 0 } },
     { pendingInvestmentDrafts: { new: '-' } }]) {
     model.records = { [month]: { new: 5000 } };
@@ -1143,23 +1456,37 @@ assert.equal(stored.writes, 0);
 assert.equal(stored.raw, updatedRaw);
 
 const sourceGoal = { id: 'source-goal', name: '目标', goalType: 'standard', targetAmount: '200000', currentAmount: '800', targetDate: '2030-12', linkedAccountIds: ['cash'] };
+{
+  const ledger = context.createLedger({ accounts: [cashAccount], records: { '2027-01': { cash: 1000 }, '2027-02': { cash: 2000 } },
+    monthStatus: { '2027-01': 'closed', '2027-02': 'closed' }, monthMeta: { '2027-02': { reviewRequired: true } } });
+  const draft = context.changeGoalDraftAllocation(sourceGoal, 'cash', '1000');
+  const added = context.applyLedgerChange(ledger, context.saveLedgerGoal, draft, null, 'g1');
+  assert.equal(added.goals[0].allocations.cash, 1000, '使用最新正式月份的可分配余额');
+  assert.equal(added.goals[0].id, 'g1');
+  assert.equal(ledger.goals.length, 0);
+  assert.equal(sourceGoal.allocations, undefined, '编辑分配不改原始目标');
+  const over = context.changeGoalDraftAllocation(draft, 'cash', '1000.01');
+  assert.equal(context.saveLedgerGoal(added, over, 'g1'), null, '待复核大额余额不参与新增分配');
+  assert.equal(context.saveLedgerGoal(added, draft, 'missing'), null);
+  assert.equal(context.saveLedgerGoal(added, draft, null, 'g1'), null);
+  assert.equal(context.saveLedgerGoal(added, { ...draft, linkedAccountIds: ['cash', 'cash'] }, 'g1'), null);
+  const whole = context.changeGoalDraftAllocation(draft, 'cash', undefined);
+  assert.equal(context.saveLedgerGoal(added, whole, 'g1').goals[0].allocations, undefined, '改为整户时删除金额分配');
+}
 const goalDraftContext = vm.createContext({
   draft: { ...sourceGoal, linkedAccountIds: [...sourceGoal.linkedAccountIds] }, emptyDraft: { currentAmount: '', linkedAccountIds: [] },
   accounts: [{ id: 'cash', type: 'asset', category: 'cash' }, { id: 'other', type: 'asset', category: 'cash' }],
   latestRec: { cash: 100000, other: 30000 }, changeGoalDraftSource: run('changeGoalDraftSource'),
-  goalAllocationError: context.goalAllocationError,
-  isActive: run('isActive'), isGoalSource: run('isGoalSource'), validMonth: run('validMonth'),
+  validateGoalDraft: context.validateGoalDraft, saveLedgerGoal: context.saveLedgerGoal,
   clearFieldError: () => {}, setEditingId: () => {}, setError: () => {}, setFormOpen: () => {},
-  manualAmountNotice: false, goals: [sourceGoal], editingId: 'source-goal', coverageMonthsTarget: 6,
+  manualAmountNotice: false, goals: [sourceGoal], editingId: 'source-goal',
   requestAnimationFrame: (callback) => callback(), document: { getElementById: () => ({ focus() {} }) },
-  setGoals: () => { throw new Error('切换来源、取消或非法金额不能改写正式目标'); },
+  transact: () => { throw new Error('切换来源、取消或非法金额不能改写正式目标'); },
 });
-goalDraftContext.assetAccounts = goalDraftContext.accounts;
 goalDraftContext.setDraft = (draft) => { goalDraftContext.draft = draft; };
 goalDraftContext.setManualAmountNotice = (notice) => { goalDraftContext.manualAmountNotice = notice; };
 goalDraftContext.setFieldErrors = (errors) => { goalDraftContext.fieldErrors = errors; };
-vm.runInContext(between('  const changeSource =', '  const saveGoal =').replace('const changeSource', 'this.changeSource'), goalDraftContext);
-vm.runInContext(between('  const cancelEdit =', '  const confirmDelete =').replace('const cancelEdit', 'this.cancelEdit'), goalDraftContext);
+vm.runInContext(appDeclarations('Goals', 'changeSource', 'saveGoal', 'cancelEdit'), goalDraftContext);
 const sourceGoalBefore = JSON.stringify(sourceGoal);
 vm.runInContext('changeSource("cash", false)', goalDraftContext);
 assert.equal(goalDraftContext.draft.currentAmount, '100000', '最后一个正常来源解除时保留当前可见汇总额，而非旧手动金额');
@@ -1187,20 +1514,25 @@ goalDraftContext.draft = { ...sourceGoal, linkedAccountIds: ['cash'] };
 goalDraftContext.latestRec.cash = -100;
 vm.runInContext('changeSource("cash", false)', goalDraftContext);
 assert.equal(goalDraftContext.draft.currentAmount, '-100', '负余额原样带入草稿，由原有提交校验处理');
-vm.runInContext(between('  const saveGoal =', '  const editGoal =').replace('const saveGoal', 'this.saveGoal'), goalDraftContext);
 vm.runInContext('saveGoal()', goalDraftContext);
 assert.equal(goalDraftContext.fieldErrors.currentAmount, '当前已准备金额不能为负数');
-let relinkedGoal;
-goalDraftContext.setGoals = (update) => { relinkedGoal = update(goalDraftContext.goals)[0]; };
+let submittedGoals;
+goalDraftContext.transact = (operation, ...args) => {
+  const { goals, accounts, latestRec } = goalDraftContext;
+  const ledger = context.createLedger({ goals, accounts, records: { '2027-01': latestRec }, monthStatus: { '2027-01': 'closed' } });
+  const next = context.applyLedgerChange(ledger, operation, ...args);
+  assert.notEqual(next.goals, goals, '表单确认提交必须由真实业务操作生成目标列表');
+  submittedGoals = next.goals;
+};
 vm.runInContext('changeSource("other", true); saveGoal()', goalDraftContext);
+const relinkedGoal = submittedGoals?.[0];
 assert.ok(relinkedGoal, '重新关联正余额来源后不被已隐藏的负数手动草稿阻止保存');
 assert.deepEqual(Array.from(relinkedGoal.linkedAccountIds), ['other']);
 assert.equal(goalDraftContext.fieldErrors.currentAmount, undefined);
 assert.equal(goalDraftContext.manualAmountNotice, false, '恢复自动汇总并保存后清除手动切换提示');
 assert.equal(run('resolveGoalCurrentAmount')(relinkedGoal, goalDraftContext.latestRec, goalDraftContext.accounts), 30000);
 
-let submittedGoals;
-goalDraftContext.setGoals = (update) => { submittedGoals = update(goalDraftContext.goals); };
+submittedGoals = undefined;
 for (const targetDate of ['20270-03', '2030-00', '2030-13', '']) {
   goalDraftContext.draft = { ...sourceGoal, targetDate };
   vm.runInContext('saveGoal()', goalDraftContext);
@@ -1214,17 +1546,13 @@ vm.runInContext('saveGoal()', goalDraftContext);
 assert.ok(submittedGoals, '修正月份后应允许保存目标');
 assert.equal(save(JSON.stringify({ ...base, goals: submittedGoals }), stored.raw).status, 'saved');
 assert.equal(run('loadSaved().data.goals[0].targetDate'), '2030-03', '目标保存后的真实载入校验应通过');
-goalDraftContext.accounts = [...goalDraftContext.assetAccounts,
+goalDraftContext.accounts = [...goalDraftContext.accounts,
   { id: 'legacy', type: 'liability', name: '旧来源' }, { id: 'disabled', type: 'asset', active: false },
   { id: 'stock', type: 'asset', category: 'investment' }, { id: 'home', type: 'asset', category: 'fixed' }];
-goalDraftContext.assetAccounts = goalDraftContext.accounts.filter(account => account.type === 'asset');
 goalDraftContext.latestRec.legacy = 70000;
 goalDraftContext.draft = { ...sourceGoal, goalType: 'emergency', linkedAccountIds: ['legacy', 'gone', 'stock'] };
-const sourceChoices = vm.runInContext(`(() => {
-  ${between('  const visibleAssetAccounts =', '  const sortedGoals =')}
-  return { visible: visibleAssetAccounts.map(account => account.id), unavailableSourceIds };
-})()`, goalDraftContext);
-assert.deepEqual(Array.from(sourceChoices.visible), ['cash', 'other', 'stock'], '已关联的投资可取消，不能新选停用或固定资产');
+const sourceChoices = context.goalSourceChoices(goalDraftContext.accounts, goalDraftContext.draft);
+assert.deepEqual(Array.from(sourceChoices.visibleAssetAccounts, account => account.id), ['cash', 'other', 'stock'], '已关联的投资可取消，不能新选停用或固定资产');
 assert.deepEqual(Array.from(sourceChoices.unavailableSourceIds), ['legacy', 'gone'], '非资产账户和已删除账户都必须有解除入口');
 submittedGoals = undefined;
 vm.runInContext('changeSource("stock", false); changeSource("gone", false); saveGoal()', goalDraftContext);
@@ -1262,47 +1590,73 @@ assert.equal(firstSnapshots.manual.targetAmount, 200000);
 assert.equal(firstSnapshots.linked.currentAmount, 90000);
 assert.equal(firstSnapshots.linked.coverageMonthsTarget, 12);
 assert.equal(firstSnapshots['new-goal'].targetDate, '2031-12');
-const deleteGoalContext = vm.createContext({
+const beforeGoalDeletion = context.createLedger({
   goals: context.currentGoals, goalHistory: { '2026-01': context.oldSnapshots, '2026-02': firstSnapshots },
-  deleteId: 'linked', editingId: null, setDeleteId: () => {},
 });
-deleteGoalContext.setGoals = (update) => { deleteGoalContext.goals = update(deleteGoalContext.goals); };
-deleteGoalContext.setGoalHistory = (update) => { deleteGoalContext.goalHistory = update(deleteGoalContext.goalHistory); };
-const historyBeforeDeletion = JSON.stringify(deleteGoalContext.goalHistory);
-vm.runInContext(between('  const confirmDelete = () => {', '\n\n  return (') + 'confirmDelete()', deleteGoalContext);
+const historyBeforeDeletion = JSON.stringify(beforeGoalDeletion.goalHistory);
+const deleteGoalContext = context.applyLedgerChange(beforeGoalDeletion, context.deleteLedgerGoal, 'linked');
+assert.equal(beforeGoalDeletion.goals.length, 3, '原目标列表保持不变');
+assert.equal(context.deleteLedgerGoal(deleteGoalContext, 'linked'), null, '不存在的目标不能再次删除');
 assert.deepEqual(deleteGoalContext.goals.map(goal => goal.id), ['manual', 'new-goal']);
 assert.equal(JSON.stringify(deleteGoalContext.goalHistory), historyBeforeDeletion, '删除当前目标不清除任何月份的目标快照');
 const buildSnapshots = run('buildGoalSnapshots');
 assert.equal(buildSnapshots(deleteGoalContext.goals, context.goalRecord, context.goalAccounts).linked, undefined, '新月份不再记录删除的目标');
 assert.equal(buildSnapshots(deleteGoalContext.goals, context.goalRecord, context.goalAccounts, deleteGoalContext.goalHistory['2026-01']).linked.currentAmount, 25000, '重结仍按删除前原来源更新目标余额');
-const reclassify = vm.createContext({
-  classificationImpact: context.classificationImpact,
+let reclassify = context.createLedger({
   accounts: [{ id: 'cash', type: 'asset', category: 'cash' }], goals: [],
-  recordAmount: run('recordAmount'), isGoalSource: run('isGoalSource'), getAssetCategory: run('getAssetCategory'),
   records: { '2026-01': { cash: 20000 }, '2026-02': { cash: 20000 }, '2026-03': { cash: -100 },
     '2026-04': { cash: 0 }, '2026-05': { cash: 500 }, '2026-06': { cash: 20000 }, '2026-07': { cash: 20000 } },
   goalHistory: { '2026-01': context.oldSnapshots, '2026-02': { normal: { ...context.oldSnapshots.linked, goalType: 'standard' } },
     '2026-03': { linked: { ...context.oldSnapshots.linked, currentAmount: -100 } },
     '2026-04': { linked: { ...context.oldSnapshots.linked, currentAmount: 0 } },
     '2026-05': { manual: context.oldSnapshots.manual }, '2026-07': context.oldSnapshots },
-  monthMeta: { '2026-01': { planAmounts: {} }, '2026-07': { reopenedAt: '2026-10-04' } }, setModal: () => {},
+  monthMeta: { '2026-01': { planAmounts: {} }, '2026-07': { reopenedAt: '2026-10-04' } },
 });
 reclassify.monthStatus = Object.fromEntries(Object.keys(reclassify.records).map(month => [month, month === '2026-07' ? 'draft' : 'closed']));
-reclassify.setAccounts = update => { reclassify.accounts = update(reclassify.accounts); };
-reclassify.setMonthMeta = update => { reclassify.monthMeta = update(reclassify.monthMeta); };
-vm.runInContext(between('  const save = (acc) => {', '  const sections =').replace('const save', 'this.saveAccount'), reclassify);
+const changeClassification = account => { reclassify = context.applyLedgerChange(reclassify, context.saveAccount, account); };
 const flaggedMonths = () => Object.keys(reclassify.monthMeta).filter(month => reclassify.monthMeta[month].reviewRequired).sort();
 const beforeCategoryChange = JSON.stringify(reclassify.goalHistory);
-reclassify.saveAccount({ ...reclassify.accounts[0], member: '共同' });
+changeClassification({ ...reclassify.accounts[0], member: '共同' });
 assert.deepEqual(flaggedMonths(), [], '仅改成员不影响快照计入口径');
-reclassify.saveAccount({ ...reclassify.accounts[0], category: 'investment' });
+changeClassification({ ...reclassify.accounts[0], category: 'investment' });
 assert.deepEqual(flaggedMonths(), ['2026-01', '2026-03'], '现金改投资只复核有非零余额的已结账应急快照，包括已删除目标');
 assert.ok(reclassify.monthMeta['2026-01'].planAmounts);
-assert.equal(buildSnapshots([], reclassify.records['2026-01'], reclassify.accounts, context.oldSnapshots).linked.currentAmount, 0);
+assert.equal(buildSnapshots([], reclassify.records['2026-01'], reclassify.accounts, context.oldSnapshots).linked.currentAmount, 20000,
+  '应急来源改为投资后重结，原资金仍留在历史快照，不能重算为零');
+{
+  const snapshot = { ...context.oldSnapshots.linked, linkedAccountIds: ['cash', 'new-cash'], currentAmount: 21000 };
+  const rec = { cash: 20000, 'new-cash': 1000 };
+  const close = (accounts, record = rec, original = snapshot) =>
+    context.closingSnapshots([], record, accounts, { g: original }, true).g;
+  for (const accounts of [context.goalAccounts.slice(1), [...reclassify.accounts, context.goalAccounts[1]]]) {
+    const result = close(accounts);
+    assert.deepEqual(result, snapshot, '删除或改类一个来源不能用剩余账户小计改写历史');
+    const history = context.reviewGoalHistory({ '2026-01': { g: result } }, accounts,
+      { '2026-01': rec }, [{ month: '2026-01' }], {});
+    assert.match(history.get('g')[0].issue, /来源/);
+  }
+  assert.equal(close(context.goalAccounts, { ...rec, cash: 0 }).currentAmount, 1000, '确认余额为零时允许重算');
+  assert.equal(close(context.goalAccounts, { 'new-cash': 1000 }).currentAmount, 21000);
+  const original = { '2026-01': { g: snapshot } };
+  const legacy = { ...snapshot, currentAmount: 100.1 + 200.2, targetAmount: 400, targetDate: '2026-06' };
+  const reviewLegacy = saved => context.reviewGoalHistory({ '2026-01': { g: saved } }, context.goalAccounts,
+    { '2026-01': { cash: 100.1, 'new-cash': 200.2 } }, [{ month: '2026-01' }], {}).get('g')[0];
+  assert.equal(reviewLegacy(legacy).issue, '', '旧版逐户相加产生的尾差不应阻断历史比较');
+  assert.equal(reviewLegacy(legacy).currentAmount, 300.3);
+  assert.notEqual(legacy.currentAmount, 300.3, '复核不得改写旧快照原值');
+  assert.match(reviewLegacy({ ...legacy, currentAmount: 300.30000000000007 }).issue, /不一致/,
+    '仅容许旧版算法能复现的浮点尾差');
+  const records = { '2026-01': { ...rec, cash: 20000.001 } };
+  assert.match(context.reviewGoalHistory(original, context.goalAccounts, records, [{ month: '2026-01' }], {}).get('g')[0].issue,
+    /不一致/, '快照与原始余额相差不到一分也不能视为相同');
+  const missing = { ...snapshot };
+  delete missing.currentAmount;
+  assert.deepEqual(close(context.goalAccounts, rec, missing), missing, '旧快照未记余额时不倒填');
+}
 reclassify.monthMeta['2026-01'].reviewReason = '历史修正';
-reclassify.saveAccount({ ...reclassify.accounts[0], category: 'fixed' });
+changeClassification({ ...reclassify.accounts[0], category: 'fixed' });
 assert.deepEqual(flaggedMonths(), ['2026-01', '2026-02', '2026-03'], '投资改固定资产还影响普通目标');
-reclassify.saveAccount({ ...reclassify.accounts[0], category: 'cash' });
+changeClassification({ ...reclassify.accounts[0], category: 'cash' });
 assert.equal(reclassify.monthMeta['2026-01'].reviewReason, '历史修正', '保留已有复核原因');
 assert.equal(JSON.stringify(reclassify.goalHistory), beforeCategoryChange, '调整分类不改写快照原文');
 context.goalRecord.cash = 0;
@@ -1325,6 +1679,13 @@ assert.equal(run('hasRecordValue(closingRecord, "old-null")'), false);
 assert.deepEqual(Array.from(run('getClosingAccounts(closingFixture, closingRecord, false).map((account) => account.id)')),
   ['old-disabled', 'old-empty', 'old-null', 'later-enabled'], '当前月包含启用账户及当月已有停用账户');
 assert.equal(run('getClosingAccounts(closingFixture, {}, true).length'), 0);
+{
+  const meta = { pendingAmountDrafts: { 'unused-disabled': '-' } };
+  const rows = context.getClosingAccounts(context.closingFixture, {}, false, meta);
+  const review = context.getClosingReview(rows, {}, meta, false);
+  assert.ok(review.closeBlockers.some(item => item.id === 'unused-disabled'), '建月后新增再停用的账户不丢失首笔无效草稿');
+  assert.equal(context.getClosingAccounts(context.closingFixture, {}, false, {}).some(row => row.id === 'unused-disabled'), false);
+}
 
 const latestSnapshots = reopenedAt => context.closingSnapshots(
   context.currentGoals, context.goalRecord, context.goalAccounts, undefined,
@@ -1366,7 +1727,7 @@ monthlyContext.accounts = [];
 assert.equal(monthlyState(null).monthlyAction, null, '无账户时不提前显示结账入口');
 
 const fireEstimateContext = vm.createContext({ withdrawalRate: 4, fire: {} });
-const fireDisplayBody = between('  const hasFireExpenseData =', '  const fireScenarios =');
+const fireDisplayBody = appDeclarations('FirePlan', 'hasFireExpenseData', 'paused', 'monthlySaving', 'yearsText', 'projectFireScenario');
 const fireDisplay = (annualExp, invest = 0, years = 0) => {
   fireEstimateContext.fire = { annualExp, invest, years, annualSaved: 12000 };
   return vm.runInContext(`(() => {${fireDisplayBody} return { hasFireExpenseData, yearsText, scenario: projectFireScenario(0.04, 0.02) }; })()`, fireEstimateContext);
@@ -1385,7 +1746,7 @@ assert.match(fireDisplay(12000, 0, null).yearsText, /按当前储蓄速度暂难
 
 // 用真实公式的结果贯穿进度、覆盖月数、线性时间与情景推演，避免各自判断临界值。
 {
-  const format = vm.runInContext('(() => { ' + between('const fmtWan =', 'function BarValueLabel(')
+  const format = vm.runInContext('(() => { ' + displayDeclarations
     + 'return { progressText, coverageText }; })()', context);
   const estimate = (invest, exp = 5000.02, count = 1) => context.calculateFire(
     Array.from({ length: count }, (_, i) => ({ month: '2026-' + String(i + 1).padStart(2, '0'), exp, saved: 5000, invest })), 4);
@@ -1445,6 +1806,15 @@ assert.equal(compareAt('2026-02', 0).plannedIncrease, null, '上次记录已经�
 context.goalBaseline.currentAmount = 10000;
 assert.equal(compareAt('2026-02', 0).plannedIncrease, 0, '已完成目标保留零缺口');
 {
+  const progress = (currentAmount, targetAmount = 1000.01, targetDate = '2026-02', month = '2026-02') =>
+    context.compareGoalSnapshots({ month: '2026-01', targetAmount, targetDate, currentAmount: 1000 }, { month, currentAmount });
+  assert.equal(progress(1000.01).actualIncrease, 0.01);
+  assert.equal(progress(1000.01).meetsReference, true, '到期补足最后一分须达到参考值');
+  assert.equal(progress(1000.00999).meetsReference, false, '不足一分的真实缺口不能抹平');
+  assert.equal(progress(1000.3, 1000.4, '2026-05', '2026-04').meetsReference, true,
+    '四个月需补 0.4 元，第三个月已补 0.3 元，避开 0.1 × 3 的尾差');
+}
+{
   const accounts = [{ id: 'a', type: 'asset', category: 'investment',
     classificationHistory: { '2026-03': { member: '共同', category: 'cash' } } }];
   const goals = [70000, 20000].map((amount, i) => ({
@@ -1485,8 +1855,8 @@ assert.equal(compareAt('2026-02', 0).plannedIncrease, 0, '已完成目标保留�
   history['2026-02'].g0.linkedAccountIds = [];
   assert.equal(compare(review()), 123 - 70000, '明确手动记录的金额保留历史变化');
 }
-const overviewGoalBody = between('  const goalConflicts =', '  const primaryEmergencyGoal =')
-  + between('  const goalNow =', '  const missingLatestAccounts =');
+const overviewGoalBody = appDeclarations('OverviewReview', 'goalConflicts', 'goalNow', 'goalCurrentMonthIndex', 'goalPlans',
+  'activeGoalPlans', 'completedGoalCount', 'coverageReviewCount', 'fundedGoalPlans', 'totalMonthlyNeed', 'recentAvgSaved', 'goalMonthlyBalance');
 const overviewGoals = () => vm.runInContext(`(() => {${overviewGoalBody} return { goalPlans, activeGoalPlans, completedGoalCount, coverageReviewCount, totalMonthlyNeed, goalMonthlyBalance }; })()`, overviewContext);
 let overviewGoalState = overviewGoals();
 assert.equal(overviewGoalState.goalPlans[0].progress, 1, '应急资金金额已达标');
@@ -1613,59 +1983,67 @@ for (const start of [-100000, 0, 100000]) {
   }
 }
 
-context.months = [];
-context.records = {};
-context.monthStatus = {};
-context.accounts = base.accounts;
-context.setRecords = (update) => { context.records = update(context.records); };
-context.setMonthStatus = (update) => { context.monthStatus = update(context.monthStatus); };
-context.meta = {};
-context.setMonthMeta = (update) => { context.meta = update(context.meta); };
-context.setSel = () => {};
-context.setNewMonth = () => {};
-run(between('  const addMonth = () => {', '  const delMonth =').replace('const addMonth', 'this.addMonth'));
-for (context.newMonth of ['', '2026-00', '2026-13', '10000-01']) {
-  assert.equal(run(`(() => {${between('  const newMonthIsValid =', '  const newMonthExists =')} return newMonthIsValid; })()`), false);
-  run('addMonth()');
-  assert.equal(Object.keys(context.records).length, 0, '非法月份不写入记录');
-  assert.equal(Object.keys(context.monthStatus).length, 0);
-  assert.equal(Object.keys(context.meta).length, 0);
+{
+  const empty = context.createLedger({ accounts: base.accounts, extension: { keep: true } });
+  const op = context.applyLedgerChange;
+  const month = '2026-01';
+  for (const value of ['', '2026-00', '2026-13', '10000-01']) {
+    assert.equal(context.monthCreation(empty.records, empty.monthStatus, value).valid, false);
+    assert.equal(op(empty, context.createMonth, value), empty, '非法月份不写入任何字段');
+  }
+  const draft = op(empty, context.createMonth, month);
+  assert.deepEqual(Object.keys(empty.records), []);
+  assert.equal(draft.monthMeta[month].inheritedBalanceIds[0], 'cash');
+  assert.equal(draft.records[month].cash, 0);
+  assert.equal(op(draft, context.createMonth, month), draft, '不能重复建月');
+  assert.equal(op(draft, context.createMonth, '2026-02'), draft, '前一月未结账时不新增');
+  const invalid = { ...draft, monthMeta: { [month]: { pendingAmountDrafts: { cash: '-' } } } };
+  assert.equal(op(invalid, context.closeLedgerMonth, month), invalid, '提交时重新校验最新草稿');
+  const closed = op(draft, context.closeLedgerMonth, month);
+  assert.equal(closed.monthStatus[month], 'closed');
+  assert.equal(closed.monthMeta[month].reviewedBalanceIds[0], 'cash');
+  assert.deepEqual(Object.keys(closed.goalHistory[month]), []);
+  const later = op(op(closed, context.createMonth, '2026-02'), context.closeLedgerMonth, '2026-02');
+  const reopened = op(later, context.reopenLedgerMonth, month, '2026-03-01');
+  assert.equal(reopened.monthStatus[month], 'draft');
+  assert.equal(context.buildOfficialSeries(reopened.accounts, reopened.records, reopened.monthStatus, reopened.monthMeta).length, 1);
+  const removed = op(reopened, context.removeMonth, month);
+  for (const key of ['records', 'monthStatus', 'monthMeta', 'goalHistory']) assert.equal(Object.hasOwn(removed[key], month), false);
+  assert.equal(removed.monthMeta['2026-02'].reviewRequired, true);
+  for (const stage of [draft, closed, later, reopened, removed]) {
+    const copy = context.normalizeImportedData(JSON.parse(JSON.stringify(stage)));
+    assert.equal(copy.extension.keep, true, '每个操作结果可直接重读，未知顶层字段保留');
+  }
 }
-context.newMonth = '2026-01';
-run('addMonth()');
-assert.equal(context.meta['2026-01'].inheritedBalanceIds[0], 'cash');
-assert.equal(context.records['2026-01'].cash, 0);
 
-const accountContext = vm.createContext({
-  fixedExpenseAmount: context.fixedExpenseAmount,
+let accountContext = context.createLedger({
   accounts: [{ id: 'oldFixed', name: '房租', member: '共同', type: 'expense', isFixed: true, fixedAmount: '1500.00' }],
-  records: { '2026-08': { oldFixed: 900 }, '2026-09': { oldFixed: 1000 } }, latest: { month: '2026-09' },
+  records: { '2026-08': { oldFixed: 900 }, '2026-09': { oldFixed: 1000 } },
   monthStatus: { '2026-08': 'closed', '2026-09': 'draft' }, monthMeta: { '2026-09': { reopenedAt: '2026-10-04', pendingAmountDrafts: { oldFixed: '-' }, pendingAmountOriginals: { oldFixed: 1000 } } },
-  cleanAccountMeta: run('cleanAccountMeta'), hasRecordValue: run('hasRecordValue'), setModal: () => {},
 });
-accountContext.setAccounts = (update) => { accountContext.accounts = update(accountContext.accounts); };
-accountContext.setRecords = (update) => { accountContext.records = update(accountContext.records); };
-accountContext.setMonthMeta = (update) => { accountContext.monthMeta = update(accountContext.monthMeta); };
-vm.runInContext(between('  const save = (acc) => {', '  const sections =').replace('const save', 'this.saveAccount'), accountContext);
+let fixedPrompt, fixedError, confirmFixed = false;
+const applyFixed = account => {
+  const preview = context.previewAccountChange(accountContext, account);
+  if (preview?.prompt) fixedPrompt = preview.prompt;
+  accountContext = context.applyLedgerChange(accountContext, context.saveAccount, account, confirmFixed ? preview?.prompt : undefined);
+};
 for (const change of [{ name: '租金', fixedAmount: 1500 }, { member: '老婆' }]) {
-  accountContext.saveAccount({ ...accountContext.accounts[0], ...change });
+  applyFixed({ ...accountContext.accounts[0], ...change });
   assert.equal(accountContext.records['2026-09'].oldFixed, 1000, '只改名称或成员、默认额数值未变时，保留重开月份的金额');
   assert.equal(accountContext.monthMeta['2026-09'].pendingAmountDrafts?.oldFixed, '-', '账户资料变更不能清除金额草稿');
   assert.equal(accountContext.monthMeta['2026-09'].pendingAmountOriginals?.oldFixed, 1000, '保留草稿编辑前原值');
 }
 assert.equal(accountContext.accounts[0].name, '租金');
 assert.equal(accountContext.accounts[0].member, '老婆');
-vm.runInContext('saveAccount({ id: "newFixed", type: "expense", isFixed: true, fixedAmount: 999 })', accountContext);
+applyFixed({ id: 'newFixed', type: 'expense', name: '水电', member: '共同', isFixed: true, fixedAmount: 999 });
 assert.equal(Object.hasOwn(accountContext.records['2026-09'], 'newFixed'), false, '后来新增的固定支出不能写回已结账后重开的月份');
 const fixedBefore = () => JSON.stringify([accountContext.accounts, accountContext.records, accountContext.monthMeta]);
 const beforeChange = fixedBefore();
-let fixedPrompt, fixedError;
-accountContext.window = { confirm: message => { fixedPrompt = message; return false; } };
-const submitFixed = fixedAmount => vm.runInNewContext(between('  const submit = () => {', '  const memberChanged = pendingSave') + 'submit()', {
+const submitFixed = fixedAmount => vm.runInNewContext(appDeclarations('AccountModal', 'submit') + 'submit()', {
   fixedExpenseAmount: context.fixedExpenseAmount,
   isInvestment: run('isInvestment'),
   account: accountContext.accounts[0], form: { ...accountContext.accounts[0], fixedAmount }, historyMonthCount: 2,
-  setFixedAmountError: message => { fixedError = message; }, document: { getElementById: () => null }, onSave: accountContext.saveAccount,
+  setFixedAmountError: message => { fixedError = message; }, document: { getElementById: () => null }, onSave: applyFixed,
 });
 for (const value of ['', ' ', null, 'abc', '1e999', '-5.25', '0.001', '1000000000000000']) {
   fixedError = '';
@@ -1673,35 +2051,103 @@ for (const value of ['', ' ', null, 'abc', '1e999', '-5.25', '0.001', '100000000
   assert.match(fixedError, /默认金额/);
   assert.equal(fixedPrompt, undefined);
   assert.equal(fixedBefore(), beforeChange, '空白或非法默认值不会清零实录或清除草稿');
-  accountContext.saveAccount({ ...accountContext.accounts[0], fixedAmount: value });
+  applyFixed({ ...accountContext.accounts[0], fixedAmount: value });
   assert.equal(fixedPrompt, undefined, '无效默认金额不可进入覆盖确认');
   assert.equal(fixedBefore(), beforeChange);
 }
 submitFixed('0');
 assert.match(fixedPrompt, /0 元[\s\S]*2026-09[\s\S]*1000 元[\s\S]*草稿「-」/);
 assert.equal(fixedBefore(), beforeChange, '取消覆盖保留默认值、实录、草稿与原值');
-accountContext.window.confirm = () => true;
+const laterRecord = { ...accountContext, records: { ...accountContext.records, '2026-09': { oldFixed: 1001 } },
+  monthMeta: { '2026-09': { reopenedAt: '2026-10-04' } } };
+assert.equal(context.saveAccount(laterRecord, { ...laterRecord.accounts[0], fixedAmount: 0 }, fixedPrompt), null,
+  '确认后原实录或草稿变化时不能按旧提示覆盖');
+confirmFixed = true;
 submitFixed('0');
 assert.equal(accountContext.records['2026-09'].oldFixed, 0, '重开月份原有固定支出仍同步最新默认值，支持零值');
 assert.equal(accountContext.monthMeta['2026-09'].pendingAmountDrafts?.oldFixed, undefined, '原有账户同步时清除旧草稿');
 assert.equal(accountContext.monthMeta['2026-09'].pendingAmountOriginals?.oldFixed, undefined);
 assert.equal(accountContext.records['2026-08'].oldFixed, 900, '修改默认金额不会改动更早月份');
 accountContext.monthMeta = {};
-vm.runInContext('saveAccount({ id: "draftFixed", type: "expense", isFixed: true, fixedAmount: 999 })', accountContext);
+applyFixed({ id: 'draftFixed', name: '物业', member: '共同', type: 'expense', isFixed: true, fixedAmount: 999 });
 assert.equal(accountContext.records['2026-09'].draftFixed, 999, '从未结账的最新草稿仍接纳新固定支出');
 accountContext.accounts.push({ id: 'wasVariable', type: 'expense', isFixed: false, fixedAmount: 90 });
 accountContext.records['2026-09'].wasVariable = 47;
-accountContext.window.confirm = message => { fixedPrompt = message; return false; };
-accountContext.saveAccount({ ...accountContext.accounts.at(-1), isFixed: true });
+confirmFixed = false;
+applyFixed({ ...accountContext.accounts.at(-1), isFixed: true });
 assert.match(fixedPrompt, /47 元/);
 assert.equal(accountContext.records['2026-09'].wasVariable, 47, '转为固定支出时也要确认覆盖已有实录');
 assert.equal(accountContext.accounts.at(-1).isFixed, false);
-accountContext.window.confirm = () => true;
-vm.runInContext('saveAccount({ id: "wasVariable", type: "expense", isFixed: true, fixedAmount: 90 })', accountContext);
+confirmFixed = true;
+applyFixed({ ...accountContext.accounts.at(-1), isFixed: true, fixedAmount: 90 });
 assert.equal(accountContext.records['2026-09'].wasVariable, 90, '从浮动转为固定时，即使默认数值相同也要同步');
 accountContext.monthStatus['2026-09'] = 'closed';
-vm.runInContext('saveAccount({ id: "oldFixed", type: "expense", isFixed: true, fixedAmount: 300 })', accountContext);
+applyFixed({ ...accountContext.accounts[0], isFixed: true, fixedAmount: 300 });
 assert.equal(accountContext.records['2026-09'].oldFixed, 0, '已结账锁定月份不被固定默认值更新');
+
+// 联动只提交一份新账本。账户、计划和校准变更走页面使用的同一入口，再经备份校验。
+{
+  const loan = { id: 'loan', type: 'liability', name: '贷款', member: '共同' };
+  const rent = { id: 'rent', type: 'expense', name: '房租', member: '共同', isFixed: true, fixedAmount: 800 };
+  const pay = { id: 'pay', type: 'income', name: '工资', member: '共同', plan: makePlan('2027-01-15', 40000, 1) };
+  const records = { '2026-11': { rent: 800 }, '2026-12': { rent: 800, loan: 30000 },
+    '2027-01': { rent: 800, loan: 29000 }, '2027-02': { rent: 800 } };
+  const book = context.createLedger({
+    accounts: [loan, rent, pay], records,
+    monthStatus: { '2026-11': 'closed', '2026-12': 'closed', '2027-01': 'closed', '2027-02': 'draft' },
+    monthMeta: { '2026-12': { changeReasons: { loan: '偿还' } }, '2027-01': { inheritedBalanceIds: ['loan'], reviewedBalanceIds: ['loan'] } },
+    fundingReview: { month: '2027-01', states: {}, balance: { date: '2027-01-18', amount: 50000, states: {} } },
+    extension: { keep: true },
+  });
+  const before = JSON.stringify(book);
+  const change = (ledger, operation, ...args) => {
+    const next = context.applyLedgerChange(ledger, operation, ...args);
+    context.normalizeImportedData(JSON.parse(JSON.stringify(next)));
+    assert.equal(next.extension.keep, true);
+    return next;
+  };
+  const update = (ledger, accountId, plan, index) => change(ledger, context.changePaymentPlan, { accountId, plan, index });
+  const repayment = makePlan('2027-02-04', 600, 1, { debtId: 'loan' });
+  const linked = update(book, 'rent', repayment, 0);
+  assert.equal(linked.accounts[1].isFixed, false);
+  assert.equal(linked.records['2027-02'].rent, 800, '固定支出转计划只提示核对，不覆盖已预填的实录');
+  assert.ok(linked.monthMeta['2027-02'].initialFlowIds.includes('rent'));
+  assert.ok(!linked.fundingReview.needsReview, '校准后新增未来计划不影响旧现金');
+  const added = update(linked, 'rent', makePlan('2027-02-08', 100, 1));
+  assert.equal(added.accounts[1].additionalPlans[0].amount, 100);
+  const edited = update(added, 'rent', makePlan('2027-02-09', 150, 1), 1);
+  assert.equal(edited.accounts[1].additionalPlans[0].amount, 150);
+  const removed = update(edited, 'rent', null, 0);
+  assert.equal(removed.accounts[1].plan.amount, 150, '删除首份计划后其余计划前移');
+  assert.equal(removed.accounts[1].additionalPlans, undefined);
+  assert.equal(update(removed, 'rent', null, 0).accounts[1].plan, undefined);
+  assert.equal(update(removed, 'rent', null, 1), removed, '越界删除不改账本');
+  assert.equal(update(removed, 'rent', { ...repayment, amount: 0 }, 0), removed, '无效计划不覆盖原排期');
+  const created = change(book, context.changePaymentPlan, { newId: 'payment', name: '月供', debtId: 'loan', plan: repayment });
+  assert.equal(created.accounts.at(-1).member, loan.member);
+  assert.equal(created.accounts.at(-1).plan.debtId, loan.id);
+  const revised = { ...repayment, amount: 650 };
+  assert.equal(update(created, 'rent', revised, 0), created, '已有支出不能重复关联其他支出已绑定的负债');
+  assert.equal(update(linked, 'rent', revised), linked, '同一支出追加计划不能重复关联负债');
+  assert.equal(update(added, 'rent', revised, 1), added, '编辑另一份计划不能占用首份计划的负债');
+  assert.equal(change(linked, context.changePaymentPlan, { newId: 'payment', name: '月供', debtId: 'loan', plan: revised }),
+    linked, '新建支出不能重复关联负债');
+  assert.equal(update(added, 'rent', revised, 0).accounts[1].plan.amount, 650, '原还款计划可保留负债关联并调整金额');
+  const withoutDebt = change(edited, context.removeAccount, 'loan');
+  assert.equal(withoutDebt.accounts[0].plan.debtId, '', '删负债只解除绑定，保留支出计划');
+  assert.equal(withoutDebt.accounts[0].additionalPlans[0].amount, 150);
+  assert.ok(Object.values(withoutDebt.records).every(record => !Object.hasOwn(record, 'loan')));
+  assert.equal(withoutDebt.monthMeta['2026-12'].changeReasons.loan, undefined);
+  assert.equal(withoutDebt.monthMeta['2027-01'].inheritedBalanceIds.length, 0);
+  assert.deepEqual(Object.keys(withoutDebt.monthMeta).filter(m => withoutDebt.monthMeta[m].reviewRequired).sort(), ['2026-12', '2027-01']);
+  assert.equal(change(withoutDebt, context.removeAccount, 'loan'), withoutDebt);
+  assert.equal(update(book, 'pay', makePlan('2027-01-19', 40000, 1), 0).fundingReview.needsReview, true);
+  const paused = change(book, context.setAccountActive, 'pay', false);
+  assert.equal(paused.fundingReview.needsReview, true);
+  assert.equal(paused.accounts[2].active, false);
+  assert.equal(change(paused, context.setAccountActive, 'pay', true).accounts[2].active, true);
+  assert.equal(JSON.stringify(book), before, '账户与计划操作不改写旧账本');
+}
 
 // 计划核对先看手动核对项和已知差异。未确认金额不参与比较，已确认的零值参与比较。
 const planChecks = [
@@ -1739,7 +2185,12 @@ for (const key of ['records', 'accounts', 'monthMeta', 'monthStatus', 'amountErr
     draftContext[key] = typeof update === 'function' ? update(draftContext[key]) : update;
   };
 }
-vm.runInContext(between('function useClosingAmounts(', 'function MonthlyReview('), draftContext);
+vm.runInContext(appDeclarations('', 'useClosingAmounts'), draftContext);
+draftContext.closeLedgerMonth = context.closeLedgerMonth;
+draftContext.transact = (operation, ...args) => {
+  const b = context.applyLedgerChange(draftContext, operation, ...args);
+  for (const key of ['monthMeta', 'monthStatus', 'goalHistory']) draftContext[key] = b[key];
+};
 const editFixed = action => vm.runInContext(`(() => {
   const rec = records[sel], closingAccounts = accounts, isClosed = monthStatus[sel] === 'closed';
   const latestMonth = months[months.length - 1];
@@ -1749,7 +2200,7 @@ const editFixed = action => vm.runInContext(`(() => {
   const review = getClosingReview(accounts, rec, monthMeta[sel], isClosed, amountErrors);
   const closeBlockers = review.closeBlockers;
   const planRows = getClosingPlanRows(accounts, rec, sel, monthMeta[sel], preserveMonthAccounts, isClosed, review);
-  ${between('  const closeMonth =', '  const reopenMonth =')}
+  ${appDeclarations('Closing', 'closeMonth')}
   ${action}
 })()`, draftContext);
 for (const raw of ['1050', '1', '', '-']) {
@@ -1836,7 +2287,7 @@ const loaderSource = inlineScript('appLoader');
   const gate = { PASSWORD_KEY: 'test-lock', DEFAULT_PASSWORD: 'first-use', localStorage: {}, password: '', passwordInputRef: { current: null } };
   gate.setError = value => { gate.error = value; };
   gate.setUnlocked = value => { gate.open = value; };
-  vm.runInNewContext(between('  const getPassword = () => {', '  const changePassword =') + 'Object.assign(this, { getPassword, unlock })', gate);
+  vm.runInNewContext(appDeclarations('PasswordGate', 'getPassword', 'unlock') + 'Object.assign(this, { getPassword, unlock })', gate);
   gate.localStorage.getItem = () => { throw new Error('暂时不可用'); };
   gate.unlock();
   assert.match(gate.error, /无法读取本机页面锁/);
@@ -1847,7 +2298,7 @@ const loaderSource = inlineScript('appLoader');
   gate.localStorage.getItem = () => 'existing-lock';
   assert.equal(gate.getPassword(), 'existing-lock');
 }
-function startLoader(initial = {}) {
+function startLoader(initial = {}, embedded = null) {
   const links = [], scripts = [], mutations = [], timers = new Map();
   const elements = {
     root: {}, loadmsg: {},
@@ -1855,10 +2306,20 @@ function startLoader(initial = {}) {
   };
   const page = { links, scripts, mutations, timers, root: elements.root, compiled: 0, styled: false };
   const window = { ...initial, getComputedStyle: () => ({ display: page.styled ? 'none' : 'inline' }) };
+  if (embedded) {
+    Object.assign(window, { Blob, DecompressionStream });
+    elements.appVendors = { textContent: JSON.stringify(embedded) };
+  }
   const document = {
     getElementById: id => elements[id],
     createElement: tag => ({ tag, remove() {} }),
-    head: { appendChild: node => (node.tag === 'link' ? links : scripts).push(node) },
+    head: { appendChild(node) {
+      (node.tag === 'link' ? links : scripts).push(node);
+      // DOM 替身不执行脚本文本。模拟已通过完整性校验的内嵌编译器注册。
+      if (node.text && createHash('sha256').update(node.text).digest('hex') === vendorNotices.Babel.sha256) {
+        window.Babel = { transformScriptTags() { page.compiled++; } };
+      }
+    } },
     addEventListener(event, callback) {
       assert.equal(event, 'DOMContentLoaded');
       page.ready = callback;
@@ -1866,7 +2327,7 @@ function startLoader(initial = {}) {
   };
   let timerId = 0;
   vm.runInNewContext(loaderSource, {
-    window, document,
+    window, document, Blob, DecompressionStream, Response, atob,
     setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
   });
@@ -1879,27 +2340,7 @@ function startLoader(initial = {}) {
 }
 
 const cold = startLoader();
-const libraries = ['tailwind', 'React', 'ReactDOM', 'PropTypes', 'Recharts', 'Babel'];
-const vendors = JSON.parse(inlineScript('appVendors'));
-const vendorNotices = JSON.parse(inlineScript('appVendorNotices'));
-assert.deepEqual(Object.keys(vendors), libraries);
-assert.deepEqual(Object.keys(vendorNotices), libraries);
-for (const [i, name] of libraries.entries()) {
-  const bytes = gunzipSync(Buffer.from(vendors[name], 'base64'));
-  const info = vendorNotices[name];
-  assert.equal(info.url, cold.links[i].href);
-  assert.ok(info.url.includes(info.version));
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), info.sha256);
-  assert.match(info.notice, /permission is hereby granted/i);
-  const vendor = new vm.Script(bytes.toString('utf8'), { filename: info.name + '.js' });
-  if (name === 'Babel') {
-    // 使用页面同一份编译器及预设检查整段 JSX，不执行应用或访问浏览器存储。
-    const sandbox = {};
-    vendor.runInNewContext(sandbox);
-    const app = sandbox.Babel.transform(inlineScript('appScript'), { filename: 'appScript.jsx', presets: ['react'] });
-    new vm.Script(app.code, { filename: 'appScript.js' });
-  }
-}
+libraries.forEach((name, i) => assert.equal(vendorNotices[name].url, cold.links[i].href));
 assert.match(vendorNotices.Recharts.additionalNotice, /react-is/);
 assert.equal(cold.scripts.length, 0, '解析完应用代码前仅预载，不执行依赖');
 assert.equal(cold.links.length, libraries.length);
@@ -1924,6 +2365,44 @@ for (const [i, name] of libraries.entries()) {
 }
 assert.equal(cold.compiled, 1);
 assert.equal(cold.timers.size, 0);
+
+// 所有回退地址和内嵌依赖必须保持同版。依次模拟各镜像失败，不实际联网。
+for (const [i, name] of libraries.entries()) {
+  const failed = startLoader();
+  failed.styled = true;
+  failed.ready();
+  libraries.slice(0, i).forEach(failed.load);
+  const seen = new Set();
+  while (!failed.root.innerHTML) {
+    const script = failed.scripts.at(-1);
+    assert.ok(!seen.has(script.src), name + ' 回退地址重复');
+    seen.add(script.src);
+    const versions = script.src.match(/\d+\.\d+\.\d+/g);
+    assert.deepEqual(versions, [vendorNotices[name].version], name + ' 回退镜像不应更换版本');
+    script.onerror();
+  }
+  assert.ok(seen.size >= (name === 'tailwind' ? 1 : 2));
+  assert.equal(failed.compiled, 0);
+  assert.equal(failed.timers.size, 0);
+}
+
+// 模拟只有图表压缩块损坏，前置库已就绪。只允许该库回退，随后继续使用内嵌内容。
+{
+  const prior = { tailwind: {}, React: {}, ReactDOM: {}, PropTypes: {} };
+  const damaged = startLoader(prior, { ...vendors, Recharts: 'invalid!' });
+  damaged.styled = true;
+  damaged.ready();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(damaged.links.length, 0);
+  assert.deepEqual(damaged.scripts.map(s => s.src), [vendorNotices.Recharts.url]);
+  damaged.load('Recharts');
+  const deadline = Date.now() + 5000;
+  while (damaged.scripts.length === 1 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(damaged.scripts.length, 2);
+  assert.equal(damaged.scripts[1].src, undefined);
+  assert.equal(damaged.compiled, 1);
+  assert.equal(damaged.timers.size, 0);
+}
 
 const warm = startLoader({ React: {} });
 warm.styled = true;
@@ -1978,10 +2457,15 @@ const backfillContext = vm.createContext({
   cancelBackfill: () => {}, isValidAmountText: run('isValidAmountText'),
 });
 backfillContext.rec = backfillContext.records['2026-01'];
-backfillContext.setRecords = (update) => { backfillContext.records = update(backfillContext.records); backfillContext.rec = backfillContext.records[backfillContext.sel]; };
-backfillContext.setMonthMeta = (update) => { backfillContext.meta = update(backfillContext.meta); };
+backfillContext.backfillMonth = context.backfillMonth;
+backfillContext.transact = (operation, ...args) => {
+  const b = context.applyLedgerChange({ ...backfillContext, monthMeta: backfillContext.meta }, operation, ...args);
+  backfillContext.records = b.records;
+  backfillContext.rec = b.records[backfillContext.sel];
+  backfillContext.meta = b.monthMeta;
+};
 backfillContext.locateClosingAccount = (id) => { backfillContext.located = id; };
-vm.runInContext(between('  const addHistoricalAccount = () => {', '  const returnToFirstBlocker =').replace('const addHistoricalAccount', 'this.addHistoricalAccount'), backfillContext);
+vm.runInContext(appDeclarations('Closing', 'addHistoricalAccount') + 'this.addHistoricalAccount = addHistoricalAccount;', backfillContext);
 const beforeAmount = JSON.stringify({ records: backfillContext.records, meta: backfillContext.meta });
 for (const raw of ['', '-', '1e5', '4,000', 'abc']) {
   backfillContext.backfillAmount = raw;
@@ -2039,10 +2523,8 @@ const storagePage = (raw) => {
   }
   for (const name of ['verifyFinancialWrite', 'saveFinancialData', 'finishReplacement', 'replaceFinancialData',
     'previousLedgerPreview', 'ledgerPreview', 'createLedger', 'buildDemo']) page[name] = context[name];
-  vm.runInContext(between('  const cancelImport =', '  const payload = useMemo(')
-    + between('  const recordWriteResult =', '\n  useEffect(() => {')
-    + between('    const handleStorage =', "    window.addEventListener('storage'")
-    + between('  const preparePrevious =', '  const importComparison =')
+  vm.runInContext(appDeclarations('useLedgerStorage', 'cancelImport', 'recordWriteResult', 'persistPayload',
+    'handleStorage', 'warnBeforeLeaving', 'preparePrevious', 'confirmImport', 'resetLedger')
     + 'Object.assign(this, { persistPayload, confirmImport, cancelImport, resetLedger, preparePrevious, handleStorage, warnBeforeLeaving });', page);
   page.edit = (value) => {
     page.currentPayloadRef.current = page.payload = value;
@@ -2181,6 +2663,41 @@ assert.equal(stored.raw, updatedRaw);
     page.ledger = JSON.parse(raw);
     return page;
   };
+  const invalidGuards = ['{', '', 'null', '{}', '{"previous":42}', JSON.stringify({ previous: initialRaw, expected: false }),
+    ...['{', '{}', '{"accounts":[],"records":{"2026-01":{"lost":0}}}'].map(previous => JSON.stringify({ previous, expected: extensionRaw }))];
+  for (const damaged of invalidGuards) {
+    const page = setup();
+    stored.guard = damaged;
+    assert.equal(context.readRecoveryGuard().damaged, damaged);
+    assert.equal((await page.edit(initialRaw)).status, 'saved', '损坏的保护记录不得阻塞主账本正常保存');
+    assert.equal(stored.guard, damaged);
+    assert.equal(stored.previous, updatedRaw);
+    assert.throws(() => context.previousLedgerPreview(), /保护记录异常/);
+    await page.resetLedger('clear');
+    assert.match(page.importResult.message, /保护记录异常/);
+    assert.equal(page.storageIssue, null, '覆盖中止不能误报主账本保存失败');
+    assert.equal(stored.raw, initialRaw);
+    assert.throws(() => context.releaseDamagedGuard(damaged, extensionRaw), /已变化/);
+    assert.throws(() => context.releaseDamagedGuard(damaged + 'x', initialRaw), /已变化/);
+    stored.mode = 'guard-remove-silent';
+    assert.throws(() => context.releaseDamagedGuard(damaged, initialRaw), /未能确认/);
+    assert.equal(stored.guard, damaged);
+    stored.mode = 'normal';
+    context.releaseDamagedGuard(damaged, initialRaw);
+    assert.equal(stored.guard, null);
+    assert.equal(stored.raw, initialRaw);
+    assert.equal(context.previousLedgerPreview().restoreRaw, updatedRaw);
+  }
+  setup();
+  stored.guard = JSON.stringify({ previous: initialRaw });
+  assert.throws(() => context.releaseDamagedGuard(stored.guard, extensionRaw), /已变化/, '有效保护记录不能被当作损坏记录移除');
+  setup('normal', updatedRaw, updatedRaw);
+  stored.guard = JSON.stringify({ previous: initialRaw });
+  assert.equal(context.previousLedgerPreview().restoreRaw, initialRaw, '旧账本无版本标记和月份状态仍可预览恢复');
+  assert.equal(stored.previous, updatedRaw, '预览不修改恢复点');
+  assert.equal(save(updatedRaw, updatedRaw).status, 'saved');
+  assert.equal(stored.previous, initialRaw, '恢复有效旧账本时保留原文，不写入规范化后的默认字段');
+  assert.equal(stored.guard, null);
   for (const mode of ['previous-read-error', 'previous-mismatch', 'guard-full', 'guard-silent']) {
     const page = setup(mode);
     page.preparePrevious();
@@ -2295,7 +2812,7 @@ assert.equal(closedLabel(true, null), '已结账并保存');
   assert.equal(overviewGoals().totalMonthlyNeed, 1000, '只汇总可确定的目标，重复来源不抬高月度需求');
   assert.deepEqual(Object.keys(context.buildGoalSnapshots(overviewContext.goals, rec, book.accounts)), ['other']);
   Object.assign(goalDraftContext, {
-    accounts: book.accounts, assetAccounts: book.accounts, latestRec: rec,
+    accounts: book.accounts, latestRec: rec,
     goals: book.goals, editingId: shared[1].id, draft: { ...shared[1] },
   });
   submittedGoals = undefined;
@@ -2352,6 +2869,12 @@ assert.equal(closedLabel(true, null), '已结账并保存');
   assert.equal(reservationOf({ cash: 0.3 }, cents), 0.3, '按分比较不产生浮点误差');
   const mixed = { ...cents[0], linkedAccountIds: ['cash', 'second'] };
   assert.equal(context.resolveGoalCurrentAmount(mixed, { cash: 1, second: 0.7 }), 0.8, '整户余额与分配金额相加不留下小数尾差');
+  assert.equal(context.resolveGoalCurrentAmount(mixed, { cash: 1, second: 0.701 }), 0.801);
+  const shortByFraction = { cash: 0.299 };
+  assert.equal(context.goalSourceConflicts(cents, shortByFraction).size, 1);
+  assert.equal(context.goalAllocationState(cents, shortByFraction).get('cash').excess, 0.001);
+  assert.equal(context.goalAllocationState(cents, { cash: 0.301 }).get('cash').remaining, 0.001);
+  assert.equal(context.resolveGoalCurrentAmount(cents[0], { cash: 0.099 }), null);
   assert.notEqual(context.goalSourceKey(shared[0]), context.goalSourceKey(cents[0]), '分配调整后历史不推断原计划的投入进度');
   assert.equal(context.goalSourceKey(mixed), context.goalSourceKey({ ...mixed, linkedAccountIds: ['second', 'cash'] }));
   assert.equal(reservationOf({}, shared), null);
@@ -2359,7 +2882,7 @@ assert.equal(closedLabel(true, null), '已结账并保存');
     submittedGoals = undefined;
     Object.assign(goalDraftContext, {
       goals, editingId: goals[index].id, latestRec, draft: { ...goals[index], allocations },
-      accounts: [cashAccount], assetAccounts: [cashAccount],
+      accounts: [cashAccount],
     });
     vm.runInContext('saveGoal()', goalDraftContext);
     return submittedGoals;
@@ -2437,9 +2960,9 @@ assert.equal(closedLabel(true, null), '已结账并保存');
   }
   reclassify.accounts = [asset];
   reclassify.monthMeta = { '2026-07': { reopenedAt: '2026-10-04' } };
-  reclassify.saveAccount(changed);
+  changeClassification(changed);
   assert.deepEqual(flaggedMonths(), ['2026-03'], '仅复核生效月起实际改变来源资格且余额非零的原快照');
-  reclassify.saveAccount(context.changeAccountClassification(changed, { ...changed, category: 'fixed' }, null));
+  changeClassification(context.changeAccountClassification(changed, { ...changed, category: 'fixed' }, null));
   assert.deepEqual(flaggedMonths(), ['2026-01', '2026-02', '2026-03'], '历史纠正按各月原归类逐月比较，保留已有复核');
 }
 console.log('财务回归检查通过：投资损益与分类、目标权重、专项预留、金额精度与模板、账本到净资产和提取金额、旧月待处理集合、跨日备款与收付核对、校准与失配保护、资金安排区间、临时试算、分次备款与缺口恢复、现金流预测、还款集中月份、收付计划、跨月排期与备款、读取与保存保护、多页冲突、导入校验、历史快照与账户、草稿清理、历史复核、月度提醒节奏、首月核对、年度基线、样式加载、历史账户补录与结账持久化状态、总览应急保障与图表摘要边界。');

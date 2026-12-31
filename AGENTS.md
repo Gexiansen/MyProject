@@ -39,7 +39,7 @@
 - 涉及计算、账本结构或存储时运行 `node scripts/check-finance.mjs`。计算覆盖空值、零值、负值及历史月份，数据变更另查旧备份和无效输入。
 - 涉及页面、图表或交互时，运行 `node scripts/serve-acceptance.mjs`，仅在输出的本机 HTTP 地址用隔离合成账本验收。检查 390px 和 1280px 两种宽度，查看实际截图，确认无页面横向溢出和控制台错误。
 - 按改动选择浏览器流程。录入、备份、收付计划与预测用 `runFinanceFlows`，历史复核、目标快照与存储异常用 `runAuditFlows`，总览、图表、年度切换与跨成员操作用 `runOverviewFlows`。跨流程时组合验证。
-- 财务检查按 ID 执行 `financeCore`、`financeStorage` 和 `appLoader`，部分界面逻辑仍按源码文本提取。双标签页验收按原文替换存储键。调整脚本 ID、区段顺序或存储键声明时，联查对应脚本。
+- 财务检查按 ID 执行 `financeCore`、`financeStorage` 和 `appLoader`，部分界面逻辑通过内嵌 Babel 按所在函数和声明名定位。双标签页验收按原文替换存储键。调整脚本 ID、受测声明名或存储键时，联查对应脚本。
 
 ## 进度维护
 
