@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-version" content="1.0.9">
+<meta name="app-version" content="1.0.10">
 <title>家庭财务</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
@@ -131,12 +131,14 @@
   .architecture-heading small { color: var(--hint); font-size: 13px; }
   .architecture-toolbar button { display: grid; flex: none; width: 44px; place-items: center; border-radius: 12px; }
   .architecture-toolbar button:hover:enabled { background: #edf5f1; }
-  .architecture-heading button { margin-left: auto; margin-right: -8px; }
+  .architecture-heading button:first-of-type { margin-left: auto; }
+  .architecture-heading button:last-child { margin-left: 6px; margin-right: -6px; }
+  .architecture-heading button:not(:last-child) { border: 1px solid var(--ui-line); }
+  .architecture-heading button:disabled { color: #98a9a2; background: #f6f8f7; }
   .architecture-controls select {
     min-width: 0; flex: 1; font-size: 16px; font-weight: 550; color: var(--ui-accent);
     padding: 0 10px; border-radius: 12px; background: #edf6f1; border: 1px solid #d4e7dd; text-overflow: ellipsis;
   }
-  .architecture-controls button { border: 1px solid var(--ui-line); }
   .architecture-key { color: var(--hint); font-size: 13px; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
   .architecture-key > span::before { content: ""; display: inline-block; margin-right: 6px; width: 21px; border-top: 2px solid var(--path); vertical-align: middle; }
   .architecture-key span + span::before { border-top-style: dashed; }
@@ -145,14 +147,20 @@
   .architecture-dialog details { margin-top: 12px; border-top: 1px solid var(--ui-line); }
   .architecture-dialog summary { cursor: pointer; padding: 14px 0; font-weight: 600; color: var(--ui-accent); }
   .architecture-rule { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 5px 18px; padding: 12px 0; border-top: 1px solid var(--ui-line); }
-  .architecture-rule code { display: block; font-size: 12px; line-height: 1.6; color: var(--hint); }
+  .architecture-rule code { display: block; font-size: 13px; line-height: 1.6; color: var(--hint); }
   @media (max-width: 600px), (max-height: 480px) {
     .finance-app .architecture-dialog { height: 100dvh; max-height: 100dvh; border-radius: 0; }
     .architecture-toolbar { padding: calc(6px + env(safe-area-inset-top)) 14px 10px; }
-    .architecture-heading { margin-bottom: 3px; }
-    .architecture-controls { gap: 6px; }
+    .architecture-heading { margin-bottom: 7px; gap: 6px; }
+    .architecture-heading h2 { font-size: 17px; }
     .finance-app .architecture-dialog .ui-dialog-body { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); }
     .architecture-rule { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 360px) {
+    .architecture-heading > svg { display: none; }
+    .architecture-heading { gap: 3px; }
+    .architecture-key { gap: 9px; }
+    .architecture-controls select { padding: 0 4px; }
   }
   .app-tools .demo-button { flex: none; color: #925916; gap: 2px; position: relative; padding-inline: 9px; font-size: 13px; font-weight: 500; }
   .demo-button::before { content: ''; position: absolute; inset: 8px 0; border-radius: 8px; background: #fff2d6; z-index: -1; }
@@ -4316,6 +4324,7 @@ function FamilyFinance({ onChangePassword, defaultLock, onCover, onLock, awayLoc
 // ---------- 架构流程图：只在对话框打开时解析内嵌的架构说明，图中不读取账本 ----------
 function ArchitectureDialog({ onClose }) {
   const dialogRef = useDialogA11y(true, onClose);
+  const viewRef = useRef(null);
   const bodyRef = useRef(null);
   const sheetRef = useRef(null);
   const [pages] = useState(() => JSON.parse(document.getElementById('architectureFlows').textContent));
@@ -4323,6 +4332,13 @@ function ArchitectureDialog({ onClose }) {
   const page = pages[current];
   const nodes = page.rows.flat();
   const groups = [...new Set(pages.map(item => item.group))];
+
+  const step = delta => {
+    const next = current + delta;
+    // 在翻页按钮被禁用前移交焦点，保留弹窗的 Escape 和 Tab 行为。
+    if (next === 0 || next === pages.length - 1) viewRef.current.focus({ preventScroll: true });
+    setCurrent(next);
+  };
 
   React.useLayoutEffect(() => {
     const sheet = sheetRef.current;
@@ -4346,19 +4362,19 @@ function ArchitectureDialog({ onClose }) {
           <FlowIcon className="w-5 h-5 text-pine-600" aria-hidden="true" />
           <h2 id="architecture-title">架构流程图</h2>
           <small>{APP_VERSION}</small>
+          <button aria-label="上一张图" disabled={current === 0} onClick={() => step(-1)}><ChevronLeft className="w-5 h-5" /></button>
+          <button aria-label="下一张图" disabled={current === pages.length - 1} onClick={() => step(1)}><ChevronLeft className="w-5 h-5 rotate-180" /></button>
           <button aria-label="关闭架构流程图" onClick={onClose}><X className="w-5 h-5" /></button>
         </div>
         <div className="architecture-controls">
-          <select aria-label="架构视图" data-dialog-autofocus value={current} onChange={e => setCurrent(Number(e.target.value))}>
+          <select ref={viewRef} aria-label="架构视图" data-dialog-autofocus value={current} onChange={e => setCurrent(Number(e.target.value))}>
             {groups.map(group => <optgroup key={group} label={group}>
               {pages.map((item, i) => item.group === group && <option key={item.title} value={i}>{item.title}</option>)}
             </optgroup>)}
           </select>
-          <button aria-label="上一张图" disabled={current === 0} onClick={() => setCurrent(current - 1)}><ChevronLeft className="w-5 h-5" /></button>
-          <button aria-label="下一张图" disabled={current === pages.length - 1} onClick={() => setCurrent(current + 1)}><ChevronLeft className="w-5 h-5 rotate-180" /></button>
         </div>
       </div>
-      <div className="ui-dialog-body" ref={bodyRef}>
+      <div className="ui-dialog-body" ref={bodyRef} role="region" aria-label="流程图与节点说明" tabIndex="0">
         <div className="architecture-key">
           <span>主要流向</span><span>条件或例外</span>
           <div className="ml-auto" aria-live="polite">{current + 1} / {pages.length}<span className="sr-only">　{page.title}</span></div>
@@ -4593,6 +4609,31 @@ function drawArchitectureFlow(sheet, page, width) {
     rows.push(nodes);
   }
   const bands = rows.flatMap(row => narrow && row.some(n => n.from === '>') ? row.map(n => [n]) : [row]);
+  // 分支和汇合各用独立的连接点。横向范围重叠的折线分层，避免虚线被实线覆盖。
+  function routeEdges(nodes) {
+    const edges = nodes.flatMap(node => node.parents.map(parent => ({ parent, node })));
+    const port = (center, peers, edge) => center + 14 * (peers.indexOf(edge) - (peers.length - 1) / 2);
+    const placed = [];
+    for (const edge of edges) {
+      const { parent, node } = edge;
+      if (nodes.includes(parent)) continue;
+      edge.x = port(parent.cx, edges.filter(e => e.parent === parent), edge);
+      edge.to = port(node.cx, edges.filter(e => e.node === node), edge);
+      edge.left = Math.min(edge.x, edge.to);
+      edge.right = Math.max(edge.x, edge.to);
+    }
+    // 向右走的线从右往左排，向左走的线从左往右排，先让外侧的线通过。
+    const turns = edges.filter(e => e.x !== e.to);
+    const order = e => Math.sign(e.x - e.to) * (e.x + e.to);
+    for (const edge of turns.sort((a, b) => order(a) - order(b))) {
+      const overlap = placed.filter(e => e.left < edge.right && edge.left < e.right);
+      edge.lane = Math.max(0, ...overlap.map(e => e.lane + 1));
+      placed.push(edge);
+    }
+    for (const node of nodes) node.edges = edges.filter(edge => edge.node === node);
+    return Math.max(0, ...placed.map(e => e.lane)) * 10;
+  }
+
   const radius = { db: 28, goal: 27, time: 25, lock: 25, box: 31, alert: 26, shield: 24, check: 24, core: 30, network: 38 };
   const font = getComputedStyle(sheet).fontFamily;
   let top = 3;
@@ -4601,33 +4642,52 @@ function drawArchitectureFlow(sheet, page, width) {
     const across = narrow && nodes.length === 1;
     const scale = across ? .88 : Math.min(.90, (cell - 36) / 96);
     const space = across ? width - 122 : cell - 10;
-    const nameSize = cell < 145 ? 13 : 14;
+    const nameSize = cell < 112 ? 13 : 14;
     nodes.forEach((node, i) => {
       const cx = across ? 53 : (i + .5) * cell;
       const face = /^[A-Za-z0-9._/ ]+$/.test(node.cue) ? mono : font;
       const title = wrap(node.name, space, '500 ' + nameSize + 'px ' + font);
       const sub = wrap(node.cue, space, '400 12px ' + face);
-      Object.assign(node, { cx, face, title, sub, nameSize, scale, across, top,
+      Object.assign(node, { cx, face, title, sub, nameSize, scale, across,
         caption: title.length * 19 + sub.length * 16, extent: (radius[node.art] || 40) * scale });
     });
+    top += routeEdges(nodes);
     const caption = Math.max(...nodes.map(node => node.caption));
     const height = across ? Math.max(60 * scale, caption) : 60 * scale + caption + 1;
     for (const node of nodes) {
+      node.top = top;
       node.bottom = top + height;
       node.cy = top + (across ? height / 2 : 30 * scale);
       node.captionTop = across ? node.cy - node.caption / 2 : top + 60 * scale + 1;
     }
-    top += height + (narrow ? 33 : 27);
+    top += height + (narrow ? 36 : 28);
   }
 
   const height = Math.ceil(bands.at(-1)[0].bottom) + 7;
   const diagram = svg(null, 'svg', { width, height, viewBox: `0 0 ${width} ${height}`,
     role: 'img', 'aria-label': page.title, 'aria-describedby': 'architecture-description' });
   svg(diagram, 'desc', { id: 'architecture-description' }, descriptions.join('。'));
+  const marker = svg(svg(diagram, 'defs'), 'marker', {
+    id: 'architecture-arrow', orient: 'auto', markerUnits: 'userSpaceOnUse',
+    markerWidth: 9, markerHeight: 10, refX: 7, refY: 5,
+  });
+  svg(marker, 'path', { d: 'M1 1L7 5L1 9', fill: 'none', stroke: 'var(--path)', 'stroke-width': 1.5 });
   const links = svg(diagram, 'g', { 'aria-hidden': true });
-  function line(d, dashed = false) {
-    svg(links, 'path', { d, fill: 'none', stroke: 'var(--path)', 'stroke-width': 1.4,
-      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': dashed ? '4 3' : 'none' });
+  function drawEdge({ parent, node, x, to, lane }) {
+    let d;
+    if (parent.top === node.top) {
+      d = `M${parent.cx + parent.extent + 10} ${node.cy}H${node.cx - node.extent - 10}`;
+    } else {
+      const start = parent.bottom + 6, end = node.top - 5;
+      const y = start + (narrow ? 11 : 8) + 10 * (lane || 0);
+      const turn = Math.min(4, Math.abs(to - x) / 2);
+      const dx = Math.sign(to - x) * turn;
+      const bend = turn ? `V${y - turn}Q${x} ${y} ${x + dx} ${y}H${to - dx}Q${to} ${y} ${to} ${y + turn}` : '';
+      d = `M${x} ${start}${bend}V${end}`;
+    }
+    svg(links, 'path', { d, 'data-from': parent.name, 'data-to': node.name,
+      fill: 'none', stroke: 'var(--path)', 'stroke-width': 1.4, 'stroke-linecap': 'round',
+      'stroke-dasharray': node.conditional ? '4 3' : 'none', 'marker-end': 'url(#architecture-arrow)' });
   }
 
   for (const [index, nodes] of bands.entries()) {
@@ -4637,21 +4697,8 @@ function drawArchitectureFlow(sheet, page, width) {
     }
     for (const node of nodes) {
       const { cx, cy, scale, across } = node;
-      for (const parent of node.parents) {
-        if (parent.top === node.top) {
-          const end = cx - node.extent - 10;
-          line(`M${parent.cx + parent.extent + 10} ${cy}H${end}l-6 -4m6 4l-6 4`);
-          continue;
-        }
-        const x = parent.cx, start = parent.bottom + 7, end = node.top - 6;
-        const y = (start + end) / 2, sign = Math.sign(cx - x);
-        const turn = Math.min(5, (end - start) / 3, Math.abs(cx - x) / 2);
-        const bend = sign ? `V${y - turn}Q${x} ${y} ${x + turn * sign} ${y}H${cx - turn * sign}Q${cx} ${y} ${cx} ${y + turn}` : '';
-        line(`M${x} ${start}${bend}V${end}`, node.conditional);
-      }
-      if (node.parents.some(parent => parent.top !== node.top)) line(`M${cx} ${node.top - 6}l-4 -6m4 6l4 -6`);
-
-      const g = svg(diagram, 'g', { 'aria-hidden': true });
+      node.edges.forEach(drawEdge);
+      const g = svg(diagram, 'g', { 'aria-hidden': true, 'data-flow-node': node.name });
       art(g, node.art, cx, cy, scale);
       const text = svg(g, 'g', { 'text-anchor': across ? 'start' : 'middle' });
       const x = across ? 111 : cx;
@@ -10072,7 +10119,7 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"alert","name":"编译异常","cue":"显示错误","source":"appLoader","symbol":"showError","rule":"Babel 启动异常走错误提示分支。"}
       ],
       [
-        {"from":"1","art":"app","name":"挂载 React 根节点","cue":"PasswordGate","source":"appScript","symbol":"ReactDOM.createRoot","rule":"rootEl.render 挂载页面锁。应用只在首次解锁后初始化账本。"}
+        {"from":"1","art":"app","name":"挂载 React 根节点","cue":"PasswordGate","source":"appScript","symbol":"rootEl","rule":"rootEl.render 挂载页面锁。应用只在首次解锁后初始化账本。"}
       ]
     ]
   },
@@ -10096,9 +10143,12 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"book","name":"没有本机记录","cue":"30 个月演示数据","source":"financeCore","symbol":"buildDemo","rule":"生成截至上月的演示账本。继续体验只收起提示，保留演示身份。"}
       ],
       [
-        {"from":"2","art":"book","name":"正常使用","cue":"账本与当前视图","source":"appScript","symbol":"useLedger","rule":"有效记录初始化 React state。正式账本无模板覆盖入口。"},
-        {"from":"?3","art":"grid","name":"预览账户模板","cue":"个人 7 户或家庭 10 户","source":"financeCore","symbol":"buildStarter","rule":"演示入口可选。保留原提取率，不带入演示金额。可先导出或取消。"},
-        {"from":"?23","art":"write","name":"重置入口","cue":"清空或恢复演示","source":"appScript","symbol":"resetLedger","rule":"正常使用时也可从更多菜单重置。清空仅沿用提取率，恢复演示使用默认提取率。确认后走整本替换。"}
+        {"from":"23","art":"book","name":"载入账本","cue":"账本与当前视图","source":"appScript","symbol":"useLedger","rule":"已有账本沿用 isDemoData 标记。无本机记录时使用新生成的演示账本。两种来源都可以直接使用。"}
+      ],
+      [
+        {"from":"1","art":"app","name":"继续使用","cue":"保留账本","source":"appScript","symbol":"FamilyFinance","rule":"继续体验只收起提示。重新打开已保存的演示账本仍可从顶栏选择模板，正式账本没有模板入口。"},
+        {"from":"?1","art":"grid","name":"演示账本选模板","cue":"个人或家庭","source":"financeCore","symbol":"buildStarter","rule":"仅演示账本可选个人 7 户或家庭 10 户的模板。预览后可导出、取消或确认。保留原提取率，不带入演示金额。"},
+        {"from":"?1","art":"write","name":"重置入口","cue":"清空或恢复演示","source":"appScript","symbol":"resetLedger","rule":"从更多菜单选择清空或恢复演示，先确认再执行。清空仅沿用提取率，恢复演示使用默认提取率。"}
       ],
       [
         {"from":"23","art":"shield","name":"确认覆盖并读回","cue":"confirmImport","source":"appScript","symbol":"confirmImport","rule":"模板与清空成功后进入账户管理。替换失败时原界面内容仍保留。"}
@@ -10122,7 +10172,7 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"3","art":"grid","name":"账户管理","cue":"Accounts","source":"appScript","symbol":"Accounts","rule":"支持账户、成员、分类、停用、删除和多份收付计划。首页也有入口。"}
       ],
       [
-        {"from":"1","art":"edit","name":"保留目标表单","cue":"goalForm","source":"appScript","symbol":"goalForm","rule":"未提交的目标草稿在切页时保留。刷新或替换账本清除。保存目标才进入 ledger。"},
+        {"from":"1","art":"edit","name":"保留目标表单","cue":"goalForm","source":"appScript","symbol":"FamilyFinance","rule":"未提交的目标草稿在切页时保留。刷新或替换账本清除。保存目标才进入 ledger。"},
         {"from":"2","art":"compare","name":"定位补录与返回","cue":"analysisReturn","source":"appScript","symbol":"openDetail","rule":"从分析进入月结，保留滚动位置、截止月和趋势选择。requestedFlow 只用于预选补录，确认重开后再定位。"},
         {"from":"3","art":"edit","name":"编辑计划","cue":"PlanEditor","source":"appScript","symbol":"PlanEditor","rule":"planTarget 保存账户 ID、计划索引与日历明细。取消保留原计划，应用后更新账户。"}
       ],
@@ -10145,11 +10195,11 @@ rootEl.render(React.createElement(PasswordGate));
     "group": "账本与可靠性", "title": "数据结构 · 字段、主键与关联",
     "rows": [
       [
-        {"from":"","art":"book","name":"账本根对象","cue":"createLedger","source":"financeCore","symbol":"createLedger","rule":"金额以元存储，月份键 YYYY-MM。accounts 与 records 为读取必需字段。未知顶层扩展在正常往返中保留。"}
+        {"from":"","art":"book","name":"账本根对象","cue":"createLedger","source":"financeCore","symbol":"createLedger","rule":"金额以元存储，月份键 YYYY-MM。accounts 与 records 必需。另存提取率、投资目标比例、最近导出时间及演示标记。未知顶层扩展在往返中保留。"}
       ],
       [
         {"from":"1","art":"grid","name":"账户表","cue":"accounts","source":"financeCore","symbol":"normalizeImportedData","rule":"id 唯一。type 区分资产、负债、收入、支出。member 与 name 分开。未指定 active 时视为启用。"},
-        {"from":"1","art":"calendar","name":"月度金额","cue":"records","source":"financeCore","symbol":"records","rule":"月份 → 账户 ID → 金额。资产负债取月末余额，收入支出取当月发生额。明确零与空值不同。"},
+        {"from":"1","art":"calendar","name":"月度金额","cue":"records","source":"financeCore","symbol":"createLedger","rule":"月份 → 账户 ID → 金额。资产负债取月末余额，收入支出取当月发生额。明确零与空值不同。"},
         {"from":"1","art":"goal","name":"当前目标","cue":"goals","source":"financeCore","symbol":"goalAllocationState","rule":"目标 ID 标识计划，linkedAccountIds 关联资产，allocations 按账户 ID 记录分配额。"}
       ],
       [
@@ -10159,11 +10209,11 @@ rootEl.render(React.createElement(PasswordGate));
       ],
       [
         {"from":"1","art":"cash","name":"本月收付核对","cue":"fundingReview","source":"financeCore","symbol":"fundingPosition","rule":"账本顶层可选字段。month、逐笔 states、校准时 balance 及 needsReview。跨月不沿用。"},
-        {"from":"2","art":"grid","name":"按户记录与快照","cue":"investmentFlows","source":"financeCore","symbol":"investmentFlows","rule":"monthMeta 内记录净投入、投资输入草稿、改类排除 ID、投资分类及按户计划合计。"},
-        {"from":"","art":"bars","name":"全局参数输入","cue":"investmentTargets","source":"financeCore","symbol":"validInvestmentTargets","rule":"目标百分比非负、总和 100%。withdrawalRate 为 3 至 6，缺省 4。另有 lastExportAt 与 isDemoData。"}
+        {"from":"2","art":"grid","name":"按户记录与快照","cue":"investmentFlows","source":"financeCore","symbol":"normalizeImportedData","rule":"monthMeta 内记录净投入、投资输入草稿、改类排除 ID、投资分类及按户计划合计。"},
+        {"from":"3","art":"shield","name":"快照来源复核","cue":"historicalGoalBalance","source":"financeCore","symbol":"historicalGoalBalance","rule":"历史快照按当月资产类别和原分配核算，不能用当前目标覆盖。"}
       ],
       [
-        {"from":"123","art":"shield","name":"关联与兼容性检查","cue":"normalizeImportedData","source":"financeCore","symbol":"normalizeImportedData","rule":"按账户 ID 建立索引，检查引用、金额、分配、校准与快照。已结账记录不允许未完成的金额草稿，旧月份无需补齐后来新增的账户。"}
+        {"from":"123","art":"shield","name":"关联与兼容性检查","cue":"normalizeImportedData","source":"financeCore","symbol":"normalizeImportedData","rule":"检查账户引用、金额、分配、校准、快照和全局参数。提取率为 3 至 6，缺省 4。设置的投资目标比例须合计 100%。旧月份无需补齐后来新增的账户。"}
       ]
     ]
   },
@@ -10176,19 +10226,22 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":">","art":"write","name":"进入保存队列","cue":"persistPayload","source":"appScript","symbol":"persistPayload","rule":"自动保存、正常导出时间更新和导入替换共用一个写入协调入口。"}
       ],
       [
-        {"from":"3","art":"lock","name":"独占写入","cue":"Web Locks","source":"appScript","symbol":"navigator.locks","rule":"按 STORAGE_KEY 申请独占锁，覆盖读取、比对、写入及读回。锁请求出错时提示重试。"},
-        {"from":"?3","art":"alert","name":"没有锁接口","cue":"单页编辑提示","source":"appScript","symbol":"setSinglePageOnly","rule":"保留原文比对与跨页监听，不能保证多页写入串行。"}
+        {"from":"3","art":"lock","name":"独占写入","cue":"Web Locks","source":"appScript","symbol":"persistPayload","rule":"按 STORAGE_KEY 申请独占锁，覆盖读取、比对、写入及读回。锁请求出错时提示重试。"},
+        {"from":"?3","art":"alert","name":"没有锁接口","cue":"单页编辑提示","source":"appScript","symbol":"persistPayload","rule":"保留原文比对与跨页监听，不能保证多页写入串行。"}
       ],
       [
         {"from":"12","art":"branch","name":"检查当前请求","cue":"stale","source":"appScript","symbol":"stale","rule":"跳过过期负载及导入期间的旧请求。遇 pendingWriteRef 先核对前次结果，已确认的同版不重复写。"}
       ],
       [
-        {"from":"1","art":"compare","name":"比对本机原文","cue":"saveFinancialData","source":"financeStorage","symbol":"saveFinancialData","rule":"期望值来自 savedRawRef。自动保存前校验新账本能否重读。有效保护记录可在锁内整理，格式损坏则保留原文，主账本仍可正常保存。"}
+        {"from":"1","art":"compare","name":"先比对保存基线","cue":"saveFinancialData","source":"financeStorage","symbol":"saveFinancialData","rule":"读取主账本原文，先与 savedRawRef 中的预期版本比较。即使本机内容恰好等于待写入内容，基线不匹配也一律返回冲突。"}
       ],
       [
-        {"from":"?1","art":"alert","name":"版本冲突","cue":"conflict","source":"appScript","symbol":"handleStorage","rule":"写前比对或 storage 事件发现其他版本，writeBlockedRef 阻断覆盖。可导出当前页面副本再重新加载。"},
-        {"from":"1","art":"db","name":"写入主键并核验","cue":"verifyFinancialWrite","source":"financeStorage","symbol":"verifyFinancialWrite","rule":"原文与预期相同，且有变更时，向 localStorage 的 family-finance-v1 写入整本 JSON。读回第三方版本按冲突处理。"},
-        {"from":"?1","art":"check","name":"与目标相同","cue":"跳过写入","source":"financeStorage","symbol":"currentRaw","rule":"原文已经等于准备写入的新版本，直接返回保存成功。"}
+        {"from":"?1","art":"alert","name":"版本冲突","cue":"conflict","source":"financeStorage","symbol":"saveFinancialData","rule":"本机原文与基线不符时立即停止。写前冲突或跨页监听发现其他版本时阻止覆盖，可导出页面副本后重新加载。"},
+        {"from":"1","art":"check","name":"基线匹配再校验","cue":"校验待存账本","source":"financeStorage","symbol":"saveFinancialData","rule":"自动保存时检查新账本能否重读，再处理有效保护记录。损坏的保护记录原样保留。整本替换已在创建恢复点前校验。"}
+      ],
+      [
+        {"from":"?2","art":"check","name":"同版免写","cue":"跳过写入","source":"financeStorage","symbol":"currentRaw","rule":"基线匹配且校验通过后，本机原文已等于目标时返回保存成功，不重复写入主键。"},
+        {"from":"2","art":"db","name":"写入主键并核验","cue":"verifyFinancialWrite","source":"financeStorage","symbol":"verifyFinancialWrite","rule":"存在差异时写入主账本，再读回核验。写入抛错进入失败提示。读回其他版本按冲突处理。"}
       ],
       [
         {"from":"?2","art":"alert","name":"写入失败","cue":"error","source":"financeStorage","symbol":"saveFinancialData","rule":"读回仍是旧版或写入出错时，保留内存并提示重试。保存状态与月结状态独立，未保存时提供离页保护。"},
@@ -10201,7 +10254,7 @@ rootEl.render(React.createElement(PasswordGate));
     "group": "账本与可靠性", "title": "备份 · 导入、覆盖与恢复点",
     "rows": [
       [
-        {"from":"","art":"file","name":"用户选择 JSON","cue":"校验备份版本","source":"financeCore","symbol":"normalizeBackupData","rule":"prepareImport 解析文件。无标记旧文件沿用原校验，格式版本 1 去除文件标记后校验账本。重复、非法或过新的标记会阻止导入。"},
+        {"from":"","art":"file","name":"选择备份文件","cue":"检查 JSON 版本","source":"financeCore","symbol":"normalizeBackupData","rule":"prepareImport 解析文件。无标记旧文件沿用原校验，格式版本 1 去除文件标记后校验账本。重复、非法或过新的标记会阻止导入。"},
         {"from":"","art":"copy","name":"本机上一版本","cue":"preparePrevious","source":"appScript","symbol":"preparePrevious","rule":"previousLedgerPreview 只读取得有效恢复点，预览时保留源文本供最终比对。"},
         {"from":"","art":"grid","name":"模板与重置","cue":"resetLedger","source":"appScript","symbol":"resetLedger","rule":"模板需预览，清空和重置演示经重置确认。重置不沿用未知扩展字段。"}
       ],
@@ -10213,20 +10266,23 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"file","name":"先导出当前数据","cue":"导出含版本的副本","source":"financeCore","symbol":"createLedgerBackup","rule":"exportData 生成平铺 JSON 文件并标注备份格式版本，避免覆盖旧扩展字段。正常导出并写入成功后更新 lastExportAt。异常副本不改本机，导出不轮换恢复点。"}
       ],
       [
-        {"from":"1","art":"compare","name":"核对来源与保护旧副本","cue":"replaceFinancialData","source":"financeStorage","symbol":"replaceFinancialData","rule":"先核对主账本与恢复来源，用 readRecoveryGuard 验证上次保护记录及其内层账本。必要时写入 :previous:guard 并读回。损坏占位数据不会写入恢复点。"}
+        {"from":"1","art":"compare","name":"核对主账本与保护记录","cue":"replaceFinancialData","source":"financeStorage","symbol":"replaceFinancialData","rule":"先校验候选账本，再比对主账本原文，检查保护记录。异常时停止覆盖，原页面不切换。"}
       ],
       [
-        {"from":"1","art":"copy","name":"保留覆盖前版本","cue":":previous","source":"financeStorage","symbol":"PREVIOUS_KEY","rule":"保存并读回覆盖前可用的页面账本。可恢复一个版本，空间不足或读回失败则中止。"},
-        {"from":"?1","art":"alert","name":"前次覆盖中断","cue":"previousRaw","source":"financeStorage","symbol":"previousRaw","rule":"利用主账本与 guard 内的期望值判断哪个恢复点有效。预览只读，后续写入前整理。"},
+        {"from":"1","art":"check","name":"核实有效恢复点","cue":"previousRaw","source":"financeStorage","symbol":"previousRaw","rule":"由 previousRaw 按主账本与保护记录确定有效恢复点，按需整理中断的覆盖。恢复上一版本时还要复核预览来源和待写入内容。"},
         {"from":"?1","art":"shield","name":"保护记录损坏","cue":"先下载再确认","source":"financeStorage","symbol":"releaseDamagedGuard","rule":"暂停恢复和覆盖。RecoveryWarning 要求先下载原文再明确确认。再次核对主账本和损坏原文后，仅移除异常保护记录，保留主账本与上一版本。"}
       ],
       [
-        {"from":"1","art":"db","name":"复查主键并写入","cue":"saveFinancialData","source":"financeStorage","symbol":"saveFinancialData","rule":"再次比对主账本原文，执行整本写入和精确读回。"}
+        {"from":"1","art":"copy","name":"保留覆盖前版本","cue":":previous","source":"financeStorage","symbol":"PREVIOUS_KEY","rule":"页面账本有效且不同于目标和现有恢复点时保存并读回上一版本。已有恢复点时先写入并核验保护记录。空间不足或核验失败则停止。"},
+        {"from":"?1","art":"shield","name":"跳过轮换","cue":"保留已有恢复点","source":"financeStorage","symbol":"replaceFinancialData","rule":"页面账本不可用、已与目标一致或等于现有恢复点时跳过轮换。损坏账本的占位数据不会写入恢复点。"}
       ],
       [
-        {"from":"1","art":"check","name":"成功后换账","cue":"setLedger","source":"appScript","symbol":"setLedger","rule":"finishReplacement 收尾，替换内存账本，清理旧页面视图与草稿。"},
+        {"from":"12","art":"db","name":"复查主键并写入","cue":"saveFinancialData","source":"financeStorage","symbol":"saveFinancialData","rule":"再次比对主账本原文，无变化时免写，有变化才整本写入并读回。"}
+      ],
+      [
+        {"from":"1","art":"check","name":"成功后换账","cue":"setLedger","source":"appScript","symbol":"confirmImport","rule":"finishReplacement 收尾，替换内存账本，清理旧页面视图与草稿。"},
         {"from":"?1","art":"shield","name":"确定失败","cue":"finishReplacement","source":"financeStorage","symbol":"finishReplacement","rule":"原页面保留。仅当主账本与新恢复点都未再改变时尝试还原旧恢复点。"},
-        {"from":"?1","art":"time","name":"未确认或冲突","cue":"暂停切换","source":"appScript","symbol":"verifyFinancialWrite","rule":"未确认时保留原页，重新核对而不重复写入。冲突时阻止覆盖，保护本页副本。"}
+        {"from":"?1","art":"time","name":"未确认或冲突","cue":"暂停切换","source":"financeStorage","symbol":"verifyFinancialWrite","rule":"未确认时保留原页，重新核对而不重复写入。冲突时阻止覆盖，保护本页副本。"}
       ]
     ]
   },
@@ -10242,20 +10298,27 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"alert","name":"确认删除","cue":"ConfirmModal","source":"appScript","symbol":"ConfirmModal","rule":"展示影响范围，执行删除前检查原有记录与关联。"}
       ],
       [
-        {"from":"1","art":"calendar","name":"选择生效范围","cue":"changeAccountClassification","source":"financeCore","symbol":"changeAccountClassification","rule":"只改变选定时期和字段。classificationHistory 的键为生效月，值是切换之前的归属。"},
-        {"from":"2","art":"book","name":"保留原月账户","cue":"preserveRecordedAccounts","source":"financeCore","symbol":"preserveRecordedAccounts","rule":"历史、已结账及重开月份按原实录的账户集合显示。"},
+        {"from":"1","art":"edit","name":"判断改动类型","cue":"AccountModal","source":"appScript","symbol":"AccountModal","rule":"普通资料、固定支出金额与账户历史归属分别检查。仅有历史记录或分类历史且修改成员或资产大类时选择生效范围。"},
+        {"from":"2","art":"book","name":"保留原月账户","cue":"getClosingAccounts","source":"financeCore","symbol":"getClosingAccounts","rule":"历史、已结账和重开月份保留原实录账户。即使已停用、只有金额草稿也仍可定位处理。启停变更还会重新核对校准所含计划。"},
         {"from":"3","art":"write","name":"清理引用","cue":"removeAccount","source":"financeCore","symbol":"removeAccount","rule":"删除账户及相关实录与元数据，解除还款计划的负债引用，从最早受影响月份起标记已结账月份待复核。"}
       ],
       [
-        {"from":"1","art":"compare","name":"逐月核对改动","cue":"classificationImpact","source":"financeCore","symbol":"classificationImpact","rule":"按 accountAtMonth 取查询月份之后最近边界的旧归属。未过边界时不套用未来归类。"}
+        {"from":"1","art":"page","name":"普通资料","cue":"如修改名称","source":"appScript","symbol":"AccountModal","rule":"直接提交修改，保留已有月度实录与草稿。"},
+        {"from":"?1","art":"cash","name":"固定支出改价","cue":"检查最新未结月","source":"financeCore","symbol":"previewAccountChange","rule":"新增固定项或实际改变默认金额时，核对最新记录月是否适用。已结账月不覆盖，重开月不补入原本缺少的项目。"},
+        {"from":"?1","art":"calendar","name":"选择生效范围","cue":"changeAccountClassification","source":"financeCore","symbol":"changeAccountClassification","rule":"只改变选定时期和字段。classificationHistory 的键为生效月，值是切换之前的归属。"}
       ],
       [
-        {"from":"?1","art":"goal","name":"目标来源改变","cue":"reviewRequired","source":"appScript","symbol":"classificationImpact","rule":"影响已结账月原目标来源资格且涉及非零余额时，标记该月待复核。"},
+        {"from":"12","art":"check","name":"无需覆盖确认","cue":"保留或填入空项","source":"financeCore","symbol":"previewAccountChange","rule":"只改名称或默认金额数值不变时保留实录。适用月份没有原实录和草稿时，可直接填入新默认金额。"},
+        {"from":"?2","art":"shield","name":"确认覆盖实录","cue":"或清除草稿","source":"appScript","symbol":"Accounts","rule":"列出月份、原值和将清除的草稿。取消保留原账本，确认后保存时再次核对提示与最新状态。"},
+        {"from":"3","art":"compare","name":"逐月核对改动","cue":"classificationImpact","source":"financeCore","symbol":"classificationImpact","rule":"按历史归属核对受影响月份。改变资产大类时检查目标来源、原净投入与尚未确认的净投入草稿。"}
+      ],
+      [
+        {"from":"123","art":"book","name":"更新账户与相关元数据","cue":"saveAccount","source":"financeCore","symbol":"saveAccount","rule":"saveAccount 再次核对覆盖条件，按需更新适用月的实录并清除对应草稿。未处理的跨类投资草稿会阻止保存。账户变化还会触发 reconcileFunding。"}
+      ],
+      [
+        {"from":"?1","art":"goal","name":"目标来源改变","cue":"reviewRequired","source":"financeCore","symbol":"saveAccount","rule":"影响已结账月原目标来源资格且涉及非零余额时，标记该月待复核。"},
         {"from":"?1","art":"bars","name":"转出投资类","cue":"previousFlow","source":"financeCore","symbol":"investmentAttribution","rule":"未确认净投入草稿须先处理。保留原净投入，归属未核对前暂停完整净投入合计。"},
-        {"from":"?1","art":"check","name":"转回投资类","cue":"清除排除标记","source":"appScript","symbol":"restored","rule":"按月移除对应 excludedInvestmentFlowIds，恢复原净投入参与判断。"}
-      ],
-      [
-        {"from":"123","art":"book","name":"更新账户与相关元数据","cue":"saveAccount","source":"financeCore","symbol":"saveAccount","rule":"账户修改经 previewAccountChange 检查是否需确认，saveAccount 处理记录与核对标记。账户变化还会触发 reconcileFunding。"}
+        {"from":"?1","art":"check","name":"转回投资类","cue":"清除排除标记","source":"financeCore","symbol":"saveAccount","rule":"按月移除对应 excludedInvestmentFlowIds，恢复原净投入参与判断。"}
       ]
     ]
   },
@@ -10267,10 +10330,11 @@ rootEl.render(React.createElement(PasswordGate));
       ],
       [
         {"from":"1","art":"book","name":"新建月份","cue":"createMonth","source":"financeCore","symbol":"createMonth","rule":"monthCreation 校验月份和前序结账状态。资产负债沿用上次余额，普通固定支出按默认值，其他收支从零开始。"},
+        {"from":"1","art":"edit","name":"继续最新草稿","cue":"getClosingAccounts","source":"financeCore","symbol":"getClosingAccounts","rule":"最新未结账且未重开时，保留已录入或有金额草稿的账户，并纳入目前启用的账户。已结账月仅查看，重新编辑需确认。"},
         {"from":"?1","art":"copy","name":"历史或重开","cue":"保留原账户","source":"financeCore","symbol":"getClosingAccounts","rule":"原实录账户和仅有金额草稿的账户均保留。历史补录先预览金额和后续影响，再确认调用 backfillMonth。"}
       ],
       [
-        {"from":"12","art":"grid","name":"完整录入清单","cue":"按月筛选账户","source":"appScript","symbol":"Closing","rule":"快速盘点只筛选可见行。汇总和检查仍遍历该月完整账户。连续录入可在同户余额和净投入之间切换。"}
+        {"from":"123","art":"grid","name":"完整录入清单","cue":"按月筛选账户","source":"appScript","symbol":"Closing","rule":"快速盘点只筛选可见行。汇总和检查仍遍历该月完整账户。连续录入可在同户余额和净投入之间切换。"}
       ],
       [
         {"from":"1","art":"edit","name":"余额及收支","cue":"setAmountValue","source":"appScript","symbol":"setAmountValue","rule":"将文本、原值写入 pendingAmountDrafts 和 pendingAmountOriginals。最新月份同步预览有效值，历史月只记草稿。"},
@@ -10301,7 +10365,7 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":">","art":"check","name":"确认结账","cue":"closeLedgerMonth","source":"financeCore","symbol":"closeLedgerMonth","rule":"从最新账本重新核对是否锁定或存在未处理草稿。通过后一次更新状态、月度元数据与目标快照。"}
       ],
       [
-        {"from":"3","art":"grid","name":"计划与核对标记","cue":"finalizeMonthMeta","source":"financeCore","symbol":"finalizeMonthMeta","rule":"新月份保存 planAmounts。清理草稿、原值、reopenedAt 和复核标记，更新已核对账户。"},
+        {"from":"3","art":"grid","name":"计划与核对标记","cue":"finalizeMonthMeta","source":"financeCore","symbol":"finalizeMonthMeta","rule":"只有普通新月存在非零计划核对行时才写入按账户汇总的 planAmounts。历史与重开月份保留原计划快照，确认结账时记录已核对项并清除复核标记。"},
         {"from":"3","art":"bars","name":"投资分类","cue":"investmentClasses","source":"financeCore","symbol":"snapshotInvestmentClasses","rule":"非保留模式按月保存投资分类。重开、历史补录和重结不使用现分类补造快照。"},
         {"from":"3","art":"goal","name":"目标资金","cue":"goalHistory","source":"financeCore","symbol":"closingSnapshots","rule":"新月保存可核算的目标。历史重结由 historicalGoalBalance 核对原来源，失效或冲突时保留该目标整份原快照，暂停比较。缺失快照不回填。"}
       ],
@@ -10314,7 +10378,7 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"calendar","name":"更早月份变化","cue":"历史记录改动","source":"financeCore","symbol":"markLaterMonthsForReview","rule":"历史实录改变、插入月份、removeMonth 删除月份或 backfillMonth 补户会标记后续已结账记录。已有复核原因保留。"}
       ],
       [
-        {"from":"2","art":"write","name":"编辑后重新结账","cue":"沿用历史范围","source":"financeCore","symbol":"preserveRecordedAccounts","rule":"历史与重开月份保留当时账户及未确认草稿。新增历史账户由 addHistoricalAccount 单独确认。"},
+        {"from":"2","art":"write","name":"编辑后重新结账","cue":"沿用历史范围","source":"financeCore","symbol":"getClosingAccounts","rule":"历史与重开月份保留原实录账户和仅有金额草稿的账户。补入历史账户需单独确认，草稿处理完才能重新结账。"},
         {"from":"3","art":"alert","name":"已结账但待复核","cue":"reviewRequired","source":"financeCore","symbol":"markLaterMonthsForReview","rule":"保持金额锁定，暂时退出正式统计。导航优先最早重开月，再处理待复核月。"}
       ],
       [
@@ -10334,20 +10398,23 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"123","art":"edit","name":"编辑并校验","cue":"PlanEditor","source":"appScript","symbol":"PlanEditor","rule":"planError 校验日期、金额、周期、调整、额外收付和负债引用。可只改一期或从该期起调整。"}
       ],
       [
-        {"from":"1","art":"write","name":"写回账户计划","cue":"changePaymentPlan","source":"financeCore","symbol":"changePaymentPlan","rule":"applyPlan 通过 transact 提交变更，withPlans 重排主、附计划。同债原计划可编辑，重复关联被拒绝。固定支出转计划后取消固定默认值，保留已有实录和草稿。"}
+        {"from":"1","art":"write","name":"写回账户计划","cue":"changePaymentPlan","source":"financeCore","symbol":"changePaymentPlan","rule":"通过 transact 提交，withPlans 重排主、附计划。禁止重复关联同一负债。固定项转计划保留原实录和草稿，最新月未结且未重开并有该户实录时重新提示核对。"}
       ],
       [
         {"from":"1","art":"time","name":"常规与调额","cue":"regularPayment","source":"financeCore","symbol":"regularPayment","rule":"planDueDate 按起止日与周期判断。遇短月截到月末，取生效的最近调整，零元不生成收付。"},
-        {"from":"1","art":"calendar","name":"额外或固定项","cue":"planItems","source":"financeCore","symbol":"planItems","rule":"按月展开 extras。没有计划的普通固定支出以未定日计入。无效固定金额待核对。"},
+        {"from":"1","art":"calendar","name":"额外或固定项","cue":"额外收付与固定支出","source":"financeCore","symbol":"planItems","rule":"按月展开 extras。没有计划的普通固定支出以未定日计入。无效固定金额待核对。"},
         {"from":"?1","art":"shield","name":"重新匹配核对","cue":"reconcileFunding","source":"financeCore","symbol":"reconcileFunding","rule":"账户改动时，applyLedgerChange 让 reconcileFunding 比较新旧排期。已核对标记失配或校准已含项目改变时暂停估算。"}
       ],
       [
-        {"from":"12","art":"calendar","name":"生成自然月明细","cue":"planMonth","source":"financeCore","symbol":"planMonth","rule":"启用账户按日期排序，同日先付后收。未定日排最后，此时不显示精确峰值。"}
+        {"from":"12","art":"grid","name":"按账户展开明细","cue":"planItems","source":"financeCore","symbol":"planItems","rule":"按自然月组合常规、额外或固定收付，供全月汇总和月结分别使用。"}
       ],
       [
-        {"from":"1","art":"screen","name":"日历和近期提醒","cue":"PlanPreview","source":"appScript","symbol":"PlanPreview","rule":"生成本月和后续 12 个月排期。全月合计保留过去的项目，近期提示选取今天起的收付。"},
-        {"from":"1","art":"cash","name":"备款和未来预测","cue":"fundingPosition","source":"financeCore","symbol":"fundingPosition","rule":"近期备款按核对后的待收付推演。未来预测另用 cashBasis 和下月起的排期。"},
-        {"from":"1","art":"compare","name":"核对实录","cue":"PlanReconciliation","source":"appScript","symbol":"PlanReconciliation","rule":"同一账户多笔收付按月合计后只核对一次。排期本身不直接改变月结实录。"}
+        {"from":"1","art":"calendar","name":"生成自然月明细","cue":"planMonth","source":"financeCore","symbol":"planMonth","rule":"启用账户按日期排序，同日先付后收。未定日排最后，此时不显示精确峰值。"},
+        {"from":"1","art":"compare","name":"核对实录","cue":"getClosingPlanRows","source":"financeCore","symbol":"getClosingPlanRows","rule":"月结直接按账户调用 planItems 合计，非零金额每户核对一次。历史和重开月只读 planAmounts。计划不会自动替换实录。"}
+      ],
+      [
+        {"from":"1","art":"screen","name":"日历和近期提醒","cue":"PlanPreview","source":"appScript","symbol":"PlanPreview","rule":"日历保留整月明细，近期提醒由 planHighlights 使用核对后的本月待收付及下月提醒窗口，已确认项不再提醒。"},
+        {"from":"1","art":"cash","name":"备款和未来预测","cue":"fundingPosition","source":"financeCore","symbol":"fundingPosition","rule":"近期备款按核对后的待收付推演。未来预测另用 cashBasis 和下月起的排期。"}
       ]
     ]
   },
@@ -10357,7 +10424,7 @@ rootEl.render(React.createElement(PasswordGate));
       [
         {"from":"","art":"calendar","name":"设备自然日","cue":"useLocalDay","source":"appScript","symbol":"useLocalDay","rule":"本月由本地日期决定，跨日更新。不随用户选择的历史分析截止月改变。"},
         {"from":"","art":"db","name":"上月正式现金","cue":"monthOpening","source":"financeCore","symbol":"monthOpening","rule":"只查紧邻自然上月。closedCash 核对启用现金账户、余额完整性和月结状态，零值与负数有效。"},
-        {"from":"","art":"edit","name":"本月校准与核对","cue":"changeFundingReview","source":"financeCore","symbol":"changeFundingReview","rule":"FundingReview 提交逐笔确认、延期或校准。校准保存日期、余额和当时的显式状态。未标记且早于校准日的项目按计划计入。"}
+        {"from":"","art":"edit","name":"校准和计划核对","cue":"changeFundingReview","source":"financeCore","symbol":"changeFundingReview","rule":"校准保存日期、可动用余额及显式状态。账户计划改变时，先由 applyLedgerChange 调用 reconcileFunding 比对校准包含项，失配则保留原校准并标记 needsReview。"}
       ],
       [
         {"from":"123","art":"branch","name":"选择有效起点","cue":"fundingPosition","source":"financeCore","symbol":"fundingPosition","rule":"优先使用当月已生效的校准，否则取上月正式现金。旧月核对不沿用，计划失配暂停估算。"}
@@ -10365,18 +10432,18 @@ rootEl.render(React.createElement(PasswordGate));
       [
         {"from":"1","art":"check","name":"校准已含","cue":"不再加减","source":"financeCore","symbol":"countedInCash","rule":"按校准当天的状态快照判断。已含项目在状态列表中锁定，避免收入或付款重复计算。"},
         {"from":"1","art":"write","name":"已确认或已过日","cue":"更新可用额","source":"financeCore","symbol":"countedInCash","rule":"显式确认立即计入。未标状态且早于今天的有日期项目按计划计入，另列尚未确认笔数。"},
-        {"from":"1","art":"time","name":"未完成的收付","cue":"remaining","source":"financeCore","symbol":"remaining","rule":"今天和未来未收付保留。延期收入不抵扣，逾期未付移至今天。未定日项目等待处理。"}
+        {"from":"1","art":"time","name":"未完成的收付","cue":"remaining","source":"financeCore","symbol":"fundingPosition","rule":"今天和未来未收付保留。延期收入不抵扣，逾期未付移至今天。未定日项目等待处理。"}
       ],
       [
-        {"from":"123","art":"cash","name":"当天现金与待收付","cue":"position","source":"appScript","symbol":"position","rule":"FamilyFinance 组合计划、起点、核对和目标预留，首页与资金页复用同一份结果。"}
+        {"from":"123","art":"cash","name":"当天现金与待收付","cue":"position","source":"appScript","symbol":"FamilyFinance","rule":"FamilyFinance 组合计划、起点、核对和目标预留，首页与资金页复用同一份结果。"}
       ],
       [
         {"from":"?1","art":"alert","name":"起点缺失","cue":"缺口待核对","source":"financeCore","symbol":"fundingAdvice","rule":"仅提示计划支付额。立即校准现金跳到资金页输入框，不会自动写账。"},
         {"from":"1","art":"cash","name":"已知可用现金","cue":"fundingEstimate","source":"financeCore","symbol":"fundingEstimate","rule":"已过收入不会随日期推进丢失。上月现金包含目标预留，校准值已是实际可动用金额。"},
-        {"from":"?1","art":"shield","name":"计划已变","cue":"needsReview","source":"financeCore","symbol":"reconcileFunding","rule":"按变更前后的计划分别还原校准日已包含的启用收付。集合改变或标记失配时保留原校准金额，清理失配标记并设 needsReview。核对后重新校准或撤销。"}
+        {"from":"?1","art":"shield","name":"计划已变","cue":"needsReview","source":"financeCore","symbol":"fundingPosition","rule":"计划变更导致标记或校准失配时，暂停估算并提示核对。有原校准时应重新校准或撤销，原始金额仍保留。"}
       ],
       [
-        {"from":"2","art":"screen","name":"本月与未来 30 天","cue":"FundingEntry","source":"appScript","symbol":"FundingEntry","rule":"今天至月底为默认入口。7 天内缺口在首页前置，月底检查下月初。资金页另列含今天的 30 天摘要。"}
+        {"from":"123","art":"screen","name":"本月与未来 30 天","cue":"FundingEntry","source":"appScript","symbol":"FundingEntry","rule":"今天至月底为默认入口。7 天内缺口在首页前置，月底检查下月初。资金页另列含今天的 30 天摘要。"}
       ]
     ]
   },
@@ -10384,23 +10451,28 @@ rootEl.render(React.createElement(PasswordGate));
     "group": "收付与预测", "title": "试算 · 逐笔缺口与目标预留",
     "rows": [
       [
-        {"from":"","art":"calendar","name":"选择试算区间","cue":"FundingDialog","source":"appScript","symbol":"FundingDialog","rule":"本月剩余、未来 30 天、下月起 12 个月或自定义区间。更换开始日清空手填金额。"},
-        {"from":"","art":"cash","name":"系统或手填起点","cue":"fundingEstimate","source":"financeCore","symbol":"fundingEstimate","rule":"未来起始日先衔接到前一天。手填覆盖该区间起点。校准和手填均不再扣目标预留。"},
-        {"from":"","art":"edit","name":"临时收付与排除","cue":"TemporaryPayment","source":"appScript","symbol":"TemporaryPayment","rule":"本次排除不删除计划。临时调整只在弹窗有效，关闭、刷新或跨日时清除。"}
+        {"from":"","art":"cash","name":"自动估算","cue":"fundingEstimate","source":"financeCore","symbol":"fundingEstimate","rule":"从近期可用现金与剩余排期计算。自动起点可另算扣除目标预留的情景，校准后不再扣预留。"},
+        {"from":">","art":"branch","name":"判定优先提示","cue":"fundingAdvice","source":"financeCore","symbol":"fundingAdvice","rule":"用于首页和资金页入口。保留预留后更早短缺时，优先提示该情景。同日优先列账面缺口，并说明另一口径。"},
+        {"from":">","art":"screen","name":"进入试算","cue":"FundingEntry","source":"appScript","symbol":"FundingEntry","rule":"把入口的时间范围和初始预留选项传给弹窗。之后可自行切换口径，手填金额不改入口提示。"}
       ],
       [
-        {"from":"123","art":"grid","name":"合并区间排期","cue":"fundingSchedule","source":"financeCore","symbol":"fundingSchedule","rule":"用本月 remaining 替换原全月收付，合并后续月份、临时收付与排除标识，按日期过滤。"}
+        {"from":"3","art":"calendar","name":"选择试算区间","cue":"FundingDialog","source":"appScript","symbol":"FundingDialog","rule":"本月剩余、未来 30 天、下月起 12 个月或自定义区间。更换开始日清空手填金额。"},
+        {"from":"?3","art":"edit","name":"临时收付与排除","cue":"TemporaryPayment","source":"appScript","symbol":"TemporaryPayment","rule":"本次排除不删除计划。临时调整只在弹窗有效，关闭、刷新或跨日时清除。"}
+      ],
+      [
+        {"from":"12","art":"grid","name":"合并区间排期","cue":"fundingSchedule","source":"financeCore","symbol":"fundingSchedule","rule":"fundingEstimate 用 remaining 替换本月原排期，fundingSchedule 合并本次临时项并按范围和排除标记筛选。未来区间先衔接到开始日前一天。"}
       ],
       [
         {"from":"?1","art":"alert","name":"金额或日期不可靠","cue":"暂停精确估算","source":"financeCore","symbol":"fundingEstimate","rule":"有未排除的无日期固定项、无效固定金额、计划失配或金额越界时提示核对。"},
-        {"from":"1","art":"core","name":"逐笔更新余额","cue":"runCashPeriod","source":"financeCore","symbol":"runCashPeriod","rule":"fundingProjection 把区间期初与收付按分传给 runCashPeriod，同日先付后收。记录逐笔余额、低点与恢复日。纯排期从零起算时只表示计划需求。"}
+        {"from":"1","art":"core","name":"逐笔更新余额","cue":"runCashPeriod","source":"financeCore","symbol":"runCashPeriod","rule":"fundingProjection 将期初换算为分，传入 runCashPeriod。期初和已覆盖缺口以分计，收付明细以元传入，逐笔用 planCents 转分。同日先付后收。缺少起点时从零起算仅表示计划需求。"}
       ],
       [
-        {"from":"2","art":"cash","name":"全部现金口径","cue":"plan","source":"financeCore","symbol":"plan","rule":"按估算起点或手填金额运行。已有校准时沿用可动用余额。"},
-        {"from":"?2","art":"shield","name":"保留目标资金","cue":"protectedPlan","source":"financeCore","symbol":"protectedPlan","rule":"仅自动起点有可靠预留时比较。按同一来源月份计算可动用余额，预留不会被重复扣减。"}
+        {"from":"2","art":"cash","name":"自动或校准余额","cue":"plan","source":"financeCore","symbol":"fundingEstimate","rule":"使用系统估算的区间起点，或已校准的可动用金额。自动结果保留在 estimate.plan。"},
+        {"from":"?2","art":"shield","name":"保留目标资金","cue":"protectedPlan","source":"financeCore","symbol":"fundingEstimate","rule":"仅在自动起点、预留可靠且大于零时提供切换。预留按同一来源月份计算，只扣减一次。"},
+        {"from":"?2","art":"edit","name":"手填起点重算","cue":"fundingProjection","source":"appScript","symbol":"FundingDialog","rule":"自动排期通过检查后可手填可动用金额。弹窗独立调用 fundingProjection 重算，沿用本次收付，不再扣目标预留。无效输入不出结果。"}
       ],
       [
-        {"from":"12","art":"branch","name":"判定优先提示","cue":"fundingAdvice","source":"financeCore","symbol":"fundingAdvice","rule":"保留预留后更早短缺则优先提示该情景。同日优先列账面缺口，说明另一个口径。"}
+        {"from":"123","art":"branch","name":"使用当前试算结果","cue":"FundingDialog","source":"appScript","symbol":"FundingDialog","rule":"按当前选择取自动结果、保留预留结果或手填重算结果。摘要、曲线和分次安排共用 result，试算不写账本。"}
       ],
       [
         {"from":"1","art":"trend","name":"余额曲线","cue":"FundingChart","source":"appScript","symbol":"FundingChart","rule":"显示实际推演余额与缺口恢复区间。建议补款不作为收入写回曲线。"},
@@ -10420,19 +10492,20 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"alert","name":"已结但待复核","cue":"没有可靠期初","source":"financeCore","symbol":"closedCash","rule":"暂停真实现金判断，不回退上月或按零充当本月现金。"}
       ],
       [
-        {"from":"12","art":"cash","name":"预计下月初现金","cue":"CashPage","source":"appScript","symbol":"CashPage","rule":"比较近期核对后的预计月末与预测期初，提示校准、延期收入或结账造成的差异。"}
+        {"from":"123","art":"cash","name":"核对预测起点","cue":"PlanPreview","source":"appScript","symbol":"PlanPreview","rule":"比较近期核对后的预计月末与自动预测期初，说明差异。无可靠期初时暂停自动余额判断，仍可在预测中手填。"}
       ],
       [
-        {"from":"1","art":"shield","name":"预留对照","cue":"cashAfterReserve","source":"financeCore","symbol":"cashAfterReserve","rule":"使用来源月目标占用。冲突或资料不足时暂停扣预留口径，保留账面口径。"},
-        {"from":"1","art":"edit","name":"独立预测参数","cue":"CashOutlook","source":"appScript","symbol":"CashOutlook","rule":"试改期初现金与每月开支，状态只在预测组件内，不进入近期试算或账本。"}
+        {"from":"1","art":"bars","name":"自动预测摘要","cue":"ForecastEntry","source":"appScript","symbol":"ForecastEntry","rule":"入口按系统提供的期初推演。首个缺口月和最低余额月份可不同，缺期初时提示手填。缺少扣款日期时只能确定缺口下限。"},
+        {"from":"1","art":"edit","name":"独立预测参数","cue":"CashOutlook","source":"appScript","symbol":"CashOutlook","rule":"自动或手填期初均可试改每月额外开支。手填后不再扣预留，输入只在弹窗有效。"},
+        {"from":"?1","art":"calendar","name":"纯排期","cue":"不带期初或额外支出","source":"appScript","symbol":"CashOutlook","rule":"切换到还款视图时，以零为起点按排期单独推演，不沿用余额试算参数。"}
       ],
       [
-        {"from":"12","art":"core","name":"逐月滚动现金","cue":"cashForecast","source":"financeCore","symbol":"cashForecast","rule":"cashForecast 从下月起滚动，月初应用调整，再调用 runCashPeriod 逐笔推演。保留期初、期末、低点、还款合计及首次突破既有缺口的日期。"}
+        {"from":"?2","art":"shield","name":"预留对照","cue":"cashAfterReserve","source":"financeCore","symbol":"cashAfterReserve","rule":"仅在未手填期初且预留可靠时，用同一来源月的预留和当前试算开支另算对照。冲突时保留账面口径。"},
+        {"from":"2","art":"core","name":"逐月滚动现金","cue":"cashForecast","source":"financeCore","symbol":"cashForecast","rule":"cashForecast 从下月起滚动，月初应用调整，再调用 runCashPeriod 逐笔推演。保留期初、期末、低点、还款合计及首次突破既有缺口的日期。"},
+        {"from":"3","art":"calendar","name":"还款集中度","cue":"RepaymentView","source":"appScript","symbol":"RepaymentView","rule":"repaymentEnds 结合关联计划与到期信息。还款按支出只扣一次，负债余额独立录入。"}
       ],
       [
-        {"from":"1","art":"bars","name":"首次与最大缺口","cue":"ForecastEntry","source":"appScript","symbol":"ForecastEntry","rule":"首个不足月与最低余额月份可能不同。缺少付款日期时只能确定缺口下限。"},
-        {"from":"1","art":"trend","name":"月度现金曲线","cue":"CashTrend","source":"appScript","symbol":"CashTrend","rule":"点月份查看该月明细，再进入收付日历。备款建议不抬高预测余额。"},
-        {"from":"1","art":"calendar","name":"还款集中度","cue":"RepaymentView","source":"appScript","symbol":"RepaymentView","rule":"repaymentEnds 结合关联计划与到期信息。还款按支出只扣一次，负债余额独立录入。"}
+        {"from":"12","art":"trend","name":"月度现金曲线","cue":"CashTrend","source":"appScript","symbol":"CashTrend","rule":"按选定期初和额外开支绘制曲线，另列预留对照。选择月份可查看明细并进入日历，备款建议不抬高余额。"}
       ]
     ]
   },
@@ -10447,12 +10520,12 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"1","art":"shield","name":"筛出正式月份","cue":"isOfficialMonth","source":"financeCore","symbol":"isOfficialMonth","rule":"buildOfficialSeries 先用 isOfficialMonth 查询 monthStanding。只保留已结账、未重开且无待复核标记的月份，再重算基线。"}
       ],
       [
-        {"from":"1","art":"time","name":"最新录入进度","cue":"latestInputSummary","source":"appScript","symbol":"latestInputSummary","rule":"按最新实录统计待处理项、最早重开月和复核队列，允许预览草稿。"},
-        {"from":"2","art":"core","name":"重建比较基线","cue":"buildMonthlySeries","source":"financeCore","symbol":"buildMonthlySeries","rule":"重新计算期末、上次正式月、结余、非收支变化和账户驱动。保留 previousMonth，另挂逐月投资归因。"}
+        {"from":"1","art":"time","name":"最新录入进度","cue":"latestInputSummary","source":"appScript","symbol":"useFinanceSummary","rule":"按最新实录统计待处理项。最早重开月和待复核月份另行计算，均可包含正式序列之外的记录。"},
+        {"from":"2","art":"core","name":"重建比较基线","cue":"buildMonthlySeries","source":"financeCore","symbol":"buildOfficialSeries","rule":"在正式序列上重算期末、上次正式月、结余、非收支变化和账户驱动。保留 previousMonth，再逐月挂载投资归因。"}
       ],
       [
         {"from":"1","art":"screen","name":"页首与月结","cue":"PageHeading","source":"appScript","symbol":"PageHeading","rule":"最新记录月份可以晚于最近正式月。首页给出继续处理入口，月结按全量记录录入。"},
-        {"from":"2","art":"bars","name":"长期指标","cue":"official","source":"appScript","symbol":"chartData","rule":"正式数据生成图表、财务自由、年度汇总与固定支出覆盖，首页与目标读最近正式月。"},
+        {"from":"2","art":"bars","name":"长期指标","cue":"official","source":"appScript","symbol":"useFinanceSummary","rule":"图表按范围截取正式记录。财务自由、年度汇总和固定支出覆盖各自以完整正式序列为输入，切换图表范围不改变基线。"},
         {"from":"2","art":"trend","name":"历史分析","cue":"Analysis","source":"appScript","symbol":"Analysis","rule":"资产、投资、收支共同截到指定正式月，年度独立选年。所选月份失效时回退最新。"}
       ],
       [
@@ -10474,12 +10547,12 @@ rootEl.render(React.createElement(PasswordGate));
       ],
       [
         {"from":"1","art":"bars","name":"资料完整","cue":"分户投资损益","source":"financeCore","symbol":"sumAmounts","rule":"同一投资账户相邻两期余额齐全且净投入明确时，按期末减期初再减净投入计算损益。按原精度汇总，显示时才舍入。"},
-        {"from":"?1","art":"alert","name":"缺月或缺项","cue":"保留可用结果","source":"financeCore","symbol":"change","rule":"缺期初或期末不猜测余额。两端有效但跨月时仍可说明余额变化，不推断损益。"},
+        {"from":"?1","art":"alert","name":"缺月或缺项","cue":"保留可用结果","source":"financeCore","symbol":"investmentAttribution","rule":"缺期初或期末不猜测余额。两端有效但跨月时仍可说明余额变化，不推断损益。"},
         {"from":"?1","art":"compare","name":"账户转出投资类","cue":"previousFlow","source":"financeCore","symbol":"reclassified","rule":"旧净投入保留。归属未核对前不显示完整净投入合计。可按月确认排除或撤销。"}
       ],
       [
-        {"from":"12","art":"bars","name":"分列汇总","cue":"investmentTotal","source":"financeCore","symbol":"investmentTotal","rule":"损益和净投入各自检查完整性。新增、退出、改类等导致投资范围不齐时，仍保留可算账户的结果。"},
-        {"from":"3","art":"write","name":"记录复核选择","cue":"reviewScope","source":"appScript","symbol":"reviewScope","rule":"只更新当月 excludedInvestmentFlowIds，原金额保留。若仍有期初投资余额，排除不恢复损益合计。"}
+        {"from":"123","art":"bars","name":"分列汇总","cue":"investmentTotal","source":"financeCore","symbol":"investmentTotal","rule":"损益和净投入各自检查完整性。新增、退出、改类等导致投资范围不齐时，仍保留可算账户的结果。"},
+        {"from":"3","art":"write","name":"记录复核选择","cue":"reviewScope","source":"appScript","symbol":"reviewScope","rule":"确认排除或撤销后更新当月 excludedInvestmentFlowIds 并重算，原金额保留。若仍有期初投资余额，排除不恢复损益合计。"}
       ],
       [
         {"from":"12","art":"trend","name":"截止月汇总与账户贡献","cue":"InvestmentPanel","source":"appScript","symbol":"InvestmentPanel","rule":"顶部按截止月显示余额、变化、净投入和损益。贡献按所选月绝对损益排序，默认前三户，资料不足的账户不排名。"}
@@ -10508,7 +10581,7 @@ rootEl.render(React.createElement(PasswordGate));
       ],
       [
         {"from":"?1","art":"alert","name":"暂不判断","cue":"缺分类或分母","source":"financeCore","symbol":"comparable","rule":"存在未分类正余额、没有正余额或未设置目标时，不生成偏离判断。即使未分类金额不足半分也要保留。"},
-        {"from":"1","art":"bars","name":"目标金额与差额","cue":"targetAmount","source":"financeCore","symbol":"targetAmount","rule":"正余额合计按目标比例折算，最后才四舍五入到分。金额差为实际减目标，权重差以百分点表达。"}
+        {"from":"1","art":"bars","name":"目标金额与差额","cue":"targetAmount","source":"financeCore","symbol":"investmentBreakdown","rule":"按正余额合计乘目标比例，最后四舍五入到分。金额差为实际减目标，权重差以百分点表达。总额超出安全范围时不显示目标金额与金额差。"}
       ],
       [
         {"from":"2","art":"screen","name":"首页最大偏离","cue":"largestDeviation","source":"appScript","symbol":"largestDeviation","rule":"取绝对偏离最大的有效类别，保留原方向。与余额、损益、净投入分列。"},
@@ -10531,15 +10604,15 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"?1","art":"alert","name":"记录中断","cue":"跨期未拆分","source":"financeCore","symbol":"growthGapStart","rule":"只扣本条记录当月结余。其余差额可能含缺月收支，不归为当月投资收益。"}
       ],
       [
-        {"from":"123","art":"book","name":"逐月数据与比较基线","cue":"official","source":"appScript","symbol":"official","rule":"月度分析和年度复盘都基于正式记录，结合前一条记录的月份进行比较。"}
+        {"from":"123","art":"book","name":"逐月数据与比较基线","cue":"official","source":"appScript","symbol":"useFinanceSummary","rule":"月度分析和年度复盘都基于正式记录，结合前一条记录的月份进行比较。"}
       ],
       [
         {"from":"1","art":"trend","name":"月度趋势","cue":"NetWorthTrendPanel","source":"appScript","symbol":"NetWorthTrendPanel","rule":"月度图直接使用正式序列派生值，跨月处断开。与年度图共用月度事实，不从年度合计反推。"},
-        {"from":"1","art":"core","name":"按记录月份汇总","cue":"buildAnnualSummary","source":"financeCore","symbol":"buildAnnualSummary","rule":"年度保留首末值、可比较的增长、收支与跨期差额。gapChange 是差额中的一部分，不重复加到总增长。"},
+        {"from":"1","art":"core","name":"按记录月份汇总","cue":"buildAnnualSummary","source":"financeCore","symbol":"buildAnnualSummary","rule":"保留年度起止月份、期末值、增长与收支。跨期差额已计入总变化，不重复相加。"},
         {"from":"1","art":"bars","name":"收支与变化来源","cue":"OverviewAnalysis","source":"appScript","symbol":"OverviewAnalysis","rule":"按范围展示现金流和增长拆解，跨期柱与提示单列。资产视图另含行动、成员及结构变化。"}
       ],
       [
-        {"from":"2","art":"report","name":"年度复盘","cue":"Annual","source":"appScript","symbol":"Annual","rule":"独立切年，标记不完整年度、实际记录月数与缺失月份。期初净资产非正时不显示增长率。"}
+        {"from":"2","art":"report","name":"年度复盘","cue":"Annual","source":"appScript","symbol":"Annual","rule":"独立切年，标注起止月、记录月数及区间内缺失月份。增长率以之前有记录年度的期末净资产为基线，缺失或非正时不显示。"}
       ]
     ]
   },
@@ -10556,18 +10629,19 @@ rootEl.render(React.createElement(PasswordGate));
       ],
       [
         {"from":"?1","art":"alert","name":"资金来源冲突","cue":"暂停相关判断","source":"financeCore","symbol":"goalSourceConflicts","rule":"不把冲突金额重复分给目标。相应进度、情景或新快照暂停，保留原分配等待核对。"},
-        {"from":"1","art":"cash","name":"可用目标金额","cue":"resolveGoalCurrentAmount","source":"financeCore","symbol":"resolveGoalCurrentAmount","rule":"使用当月实录和有效资产来源。整户读取余额，部分分配按金额计入，手填金额不额外占用现金。"}
+        {"from":"1","art":"cash","name":"可用目标金额","cue":"resolveGoalCurrentAmount","source":"financeCore","symbol":"resolveGoalCurrentAmount","rule":"当前进度跳过不合资格的来源。有效来源按当月实录取整户余额或分配金额，缺余额时暂停。手填金额不额外占用现金。"}
       ],
       [
         {"from":"2","art":"goal","name":"当前进度与月需","cue":"getGoalProgress","source":"financeCore","symbol":"getGoalProgress","rule":"按目标金额、当前准备额、目标年月计算差额和月需。应急保障另按近期正式支出核对。"},
-        {"from":"2","art":"copy","name":"结账留档","cue":"buildGoalSnapshots","source":"financeCore","symbol":"buildGoalSnapshots","rule":"保存能核算的目标。重结时 historicalGoalBalance 检查原有全部来源。缺失、失效或冲突时保留整份快照，暂停比较。"},
+        {"from":"2","art":"copy","name":"新月留档","cue":"buildGoalSnapshots","source":"financeCore","symbol":"buildGoalSnapshots","rule":"普通新月仅保存能核算的目标。历史补录或重结不按今天的目标补写。"},
         {"from":"2","art":"shield","name":"预留对照","cue":"reservedCash","source":"financeCore","symbol":"reservedCash","rule":"启用现金来源影响现金预留，投资来源由 fireAfterGoals 单独扣减，不把手填目标重复扣除。"}
       ],
       [
-        {"from":"2","art":"compare","name":"复查原快照","cue":"reviewGoalHistory","source":"financeCore","symbol":"reviewGoalHistory","rule":"复核正式月份、原资金来源和余额。仅当 matchesLegacyGoalSum 能按旧算法重现浮点尾差时使用精确合计，保留原始快照。"}
+        {"from":"2","art":"compare","name":"复查原快照","cue":"reviewGoalHistory","source":"financeCore","symbol":"reviewGoalHistory","rule":"核对正式月份及原资金来源。只有 matchesLegacyGoalSum 能重现旧算法尾差时才采用精确合计，不修改原始快照。"},
+        {"from":"","art":"copy","name":"历史重新结账","cue":"closingSnapshots","source":"financeCore","symbol":"closingSnapshots","rule":"沿用原快照的分配及当月账户归属，不依赖当前目标。historicalGoalBalance 逐户复核，缺失、失效或冲突时保留原快照并暂停比较。无原快照不补写。"}
       ],
       [
-        {"from":"1","art":"report","name":"按快照间隔比较","cue":"compareGoalSnapshots","source":"financeCore","symbol":"compareGoalSnapshots","rule":"GoalProgressHistory 展示实际与计划。sumAmounts 计算实际变化，到期前交叉相乘比较进度。跨过到期月又缺当月快照时不推断是否按期完成。"}
+        {"from":"12","art":"report","name":"按快照间隔比较","cue":"compareGoalSnapshots","source":"financeCore","symbol":"compareGoalSnapshots","rule":"仅在复核通过的快照之间比较。sumAmounts 计算实际变化，到期前交叉相乘比较进度。跨过到期月又缺当月快照时不推断是否按期完成。"}
       ]
     ]
   },
@@ -10576,17 +10650,18 @@ rootEl.render(React.createElement(PasswordGate));
     "rows": [
       [
         {"from":"","art":"book","name":"历史结余","cue":"正式月均值","source":"financeCore","symbol":"goalScenarioBase","rule":"截至当前自然月取最近至多 12 条正式记录。使用当前计划和最新可用实录来核对目标。"},
-        {"from":"","art":"goal","name":"待推进目标","cue":"资金来源与月需","source":"financeCore","symbol":"active","rule":"排除低优先级，核对已准备额、日期、目标缺口和资金占用。缺失或冲突保留待核对提示。"},
-        {"from":"","art":"calendar","name":"未来收付","cue":"下月起 12 个月","source":"financeCore","symbol":"months","rule":"起点来自 cashBasis。核对收付日期、固定项及目标现金预留，不把今日校准当作未来期初。"}
+        {"from":"","art":"goal","name":"待推进目标","cue":"资金来源与月需","source":"financeCore","symbol":"goalScenarioBase","rule":"低优先级目标不参与新增投入分配，现金预留仍按全部目标计算。来源缺失或冲突时提示核对。"},
+        {"from":"","art":"calendar","name":"未来收付","cue":"下月起 12 个月","source":"financeCore","symbol":"goalScenarioBase","rule":"起点来自 cashBasis。核对收付日期、固定项及目标现金预留，不把今日校准当作未来期初。"}
       ],
       [
         {"from":"123","art":"core","name":"构造基础情景","cue":"goalScenarioBase","source":"financeCore","symbol":"goalScenarioBase","rule":"目标投入与未来现金是两套独立计算。历史结余已含原有支出，不再重复扣除完整计划。"}
       ],
       [
-        {"from":"1","art":"edit","name":"试改收入、支出、还款与日期","cue":"GoalScenarioDialog","source":"appScript","symbol":"GoalScenarioDialog","rule":"仅在对话框中保留输入。检查金额精度、日期和计算范围，不更改原计划、目标或实录。"}
+        {"from":"1","art":"trend","name":"先展示基线","cue":"projectGoalScenario","source":"appScript","symbol":"GoalScenario","rule":"先按原条件展示结果。仅在有最新数据、有待推进目标且基线无错误时提供调整入口。"},
+        {"from":"?1","art":"edit","name":"试改收入、支出、还款与日期","cue":"GoalScenarioDialog","source":"appScript","symbol":"GoalScenarioDialog","rule":"仅在对话框中保留输入。检查金额精度、日期和计算范围，不更改原计划、目标或实录。"}
       ],
       [
-        {"from":"1","art":"branch","name":"重新计算情景","cue":"projectGoalScenario","source":"financeCore","symbol":"projectGoalScenario","rule":"以变化额调整月均结余和每月初现金。与未改动的基础情景对照。"}
+        {"from":"12","art":"branch","name":"原始或调整后结果","cue":"projectGoalScenario","source":"financeCore","symbol":"projectGoalScenario","rule":"原始结果无需手填，调整后以净变化额修正月均结余和每月初现金，并与原始情景比较。"}
       ],
       [
         {"from":"1","art":"goal","name":"预计完成日期","cue":"按月需分配结余","source":"financeCore","symbol":"onTime","rule":"用未舍入的月需与结余判断能否按期完成。按最初的月需占比分配正结余，摘要、日期和颜色共用判断结果。忽略投资收益与完成后的再分配。"},
@@ -10605,7 +10680,7 @@ rootEl.render(React.createElement(PasswordGate));
     "rows": [
       [
         {"from":"","art":"book","name":"正式月度记录","cue":"official","source":"financeCore","symbol":"buildOfficialSeries","rule":"取最近正式月的投资余额及至多 12 条正式记录的月均支出、月均结余。"},
-        {"from":"","art":"goal","name":"目标占用投资","cue":"fireAfterGoals","source":"financeCore","symbol":"fireAfterGoals","rule":"明确分配按金额，整户按正余额原精度。sumAmounts 汇总后扣除专项，现金与手填额不另扣。冲突或缺余额时暂停此口径。"}
+        {"from":"","art":"goal","name":"目标占用投资","cue":"fireAfterGoals","source":"financeCore","symbol":"fireAfterGoals","rule":"明确分配按金额，整户按正余额原精度。扣除已占用投资，现金与手填额不再扣减。分配冲突、来源失效或所需投资余额不明时暂停该口径。"}
       ],
       [
         {"from":"1","art":"bars","name":"全部投资本金","cue":"calculateFire","source":"financeCore","symbol":"calculateFire","rule":"读取最近正式月投资净额，含负余额。按提取率、年支出与年结余推算。"},
@@ -10620,12 +10695,12 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"1","art":"check","name":"本金非负且支出有效","cue":"含零本金","source":"financeCore","symbol":"calculateFire","rule":"按提取率得到目标本金与进度，估算可提取金额和覆盖月数。线性估算不计未来收益。"}
       ],
       [
-        {"from":"3","art":"core","name":"逐月复利与支出增长","cue":"projectFireScenario","source":"appScript","symbol":"projectFireScenario","rule":"最长模拟 80 年。每月先计算投资回报及净投入，再更新支出目标。以下依次标注假设年回报与年支出增长。"}
+        {"from":"3","art":"core","name":"逐月复利与支出增长","cue":"projectFireScenario","source":"appScript","symbol":"projectFireScenario","rule":"最长模拟 80 年。每月先计算回报，再加上最近最多 12 条正式记录的月均结余。结余为负时相应取出，本金最低为零。随后按支出增长率更新目标。下方依次标注年回报与年支出增长假设。"}
       ],
       [
-        {"from":"1","art":"trend","name":"保守","cue":"2% · 3%","source":"appScript","symbol":"annualReturn","rule":"年回报假设 2%，年支出增长假设 3%。"},
-        {"from":"1","art":"trend","name":"基准","cue":"4% · 2%","source":"appScript","symbol":"annualReturn","rule":"年回报假设 4%，年支出增长假设 2%。"},
-        {"from":"1","art":"trend","name":"乐观","cue":"6% · 2%","source":"appScript","symbol":"annualReturn","rule":"年回报假设 6%，年支出增长假设 2%。情景参数不写入实录。"}
+        {"from":"1","art":"trend","name":"保守","cue":"2% · 3%","source":"appScript","symbol":"fireScenarios","rule":"年回报假设 2%，年支出增长假设 3%。"},
+        {"from":"1","art":"trend","name":"基准","cue":"4% · 2%","source":"appScript","symbol":"fireScenarios","rule":"年回报假设 4%，年支出增长假设 2%。"},
+        {"from":"1","art":"trend","name":"乐观","cue":"6% · 2%","source":"appScript","symbol":"fireScenarios","rule":"年回报假设 6%，年支出增长假设 2%。情景参数不写入实录。"}
       ]
     ]
   },
@@ -10636,9 +10711,9 @@ rootEl.render(React.createElement(PasswordGate));
         {"from":"","art":"page","name":"应用唯一部署文件","cue":"docs/index.html","source":"docs/index.html","symbol":"app-version","rule":"项目内其余脚本用于维护、验证与版本检查，正式页面无需运行 Node 服务。"}
       ],
       [
-        {"from":"1","art":"test","name":"核心回归","cue":"Node VM 与 Babel","source":"scripts/check-finance.mjs","symbol":"appDeclarations","rule":"按脚本 ID 执行 financeCore、financeStorage 和 appLoader。内嵌 Babel 编译界面，appDeclarations 按所在函数和声明名定位测试对象。checkArchitectureFlows 检查架构图的节点、连线来源与源码引用。"},
+        {"from":"1","art":"test","name":"核心回归","cue":"Node VM 与 Babel","source":"scripts/check-finance.mjs","symbol":"checkArchitectureFlows","rule":"按脚本 ID 运行核心回归。Babel 编译界面并索引声明。checkArchitectureFlows 按所在脚本匹配唯一声明，检查上游节点和重复连线。"},
         {"from":"1","art":"network","name":"隔离验收服务","cue":"127.0.0.1","source":"scripts/serve-acceptance.mjs","symbol":"startAcceptanceServer","rule":"本机随机端口注入合成场景。按运行标识隔离，多数场景使用 sessionStorage，双页使用隔离键共享本地存储。"},
-        {"from":"1","art":"shield","name":"版本回归","cue":"临时 Git 工作库","source":"scripts/check-version.mjs","symbol":"mkdtempSync","rule":"在临时目录和本机裸库检查首次版本、递增、重试、部分暂存和同版本拦截。"}
+        {"from":"1","art":"shield","name":"版本回归","cue":"临时 Git 工作库","source":"scripts/check-version.mjs","symbol":"assertPage","rule":"在临时目录和本机裸库检查首次版本、递增、重试、部分暂存和同版本拦截。"}
       ],
       [
         {"from":"2","art":"app","name":"浏览器场景","cue":"390px 与 1280px","source":"scripts/check-browser-flows.mjs","symbol":"runFinanceFlows","rule":"浏览器驱动访问隔离地址。检查操作结果、存储快照、控制台和页面布局。"}
@@ -10646,7 +10721,7 @@ rootEl.render(React.createElement(PasswordGate));
       [
         {"from":"1","art":"edit","name":"录入与资金","cue":"runFinanceFlows","source":"scripts/check-browser-flows.mjs","symbol":"runFinanceFlows","rule":"录入、建账、计划、资金安排、备份与恢复。"},
         {"from":"1","art":"compare","name":"历史与冲突","cue":"runAuditFlows","source":"scripts/check-browser-flows.mjs","symbol":"runAuditFlows","rule":"历史复核、目标快照、读写失败、保护记录损坏和双标签冲突。"},
-        {"from":"1","art":"trend","name":"首页与分析","cue":"runOverviewFlows","source":"scripts/check-browser-flows.mjs","symbol":"runOverviewFlows","rule":"总览、图表、年度切换、投资和跨成员录入。通过更多菜单检查架构流程图的切换、节点说明与焦点返回，确认浏览不写账本。"}
+        {"from":"1","art":"trend","name":"首页与分析","cue":"runOverviewFlows","source":"scripts/check-browser-flows.mjs","symbol":"runOverviewFlows","rule":"总览、图表、投资和跨成员录入。checkArchitectureDialog 逐图核对可见节点、箭头、分支及规则，验证首尾翻页可直接按 Esc 退出，浏览不写账本。"}
       ],
       [
         {"from":"123","art":"report","name":"验收记录","cue":"ROADMAP.md","source":"ROADMAP.md","symbol":"最近验证","rule":"按变更选择流程，在 390px、1280px 检查交互和截图。实际范围、结果与限制写入最近验证。版本钩子不自动执行工程测试。"}

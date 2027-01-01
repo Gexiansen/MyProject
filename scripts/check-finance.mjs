@@ -15,34 +15,69 @@ function inlineScript(id) {
 // 用页面内同版本 Babel 在编译 JSX 时索引声明，避免依赖相邻代码的顺序、缩进和注释。
 const appSource = inlineScript('appScript');
 
-// 按流程图标注的位置检查引用，排除图本身，防止删掉实现后仍命中图中的同名文字。
-function checkArchitectureFlows() {
-  const raw = inlineScript('architectureFlows');
-  const sources = new Map([['docs/index.html', source.replace(raw, '')], ['appScript', appSource]]);
-  for (const id of ['appLoader', 'financeCore', 'financeStorage']) sources.set(id, inlineScript(id));
-  for (const file of ['check-finance', 'serve-acceptance', 'check-version', 'check-browser-flows', 'app-version']) {
-    sources.set(`scripts/${file}.mjs`, fs.readFileSync(new URL(`./${file}.mjs`, import.meta.url), 'utf8'));
+// 按所在脚本查找声明。调用点、同名前缀、注释和图表文字都不能代替实现。
+function countSymbol(counts, name) {
+  if (name) counts.set(name, (counts.get(name) || 0) + 1);
+}
+function declarationVisitor(counts) {
+  return () => ({ visitor: {
+    'FunctionDeclaration|VariableDeclarator'({ node }) { countSymbol(counts, node.id?.name); },
+  } });
+}
+function checkArchitectureFlows(Babel, appSymbols) {
+  const sources = new Map([['appScript', appSymbols]]);
+  function indexScript(location, code) {
+    const counts = new Map();
+    Babel.transform(code, {
+      filename: location, code: false, parserOpts: { plugins: ['jsx'] },
+      plugins: [declarationVisitor(counts)],
+    });
+    sources.set(location, counts);
   }
-  sources.set('ROADMAP.md', fs.readFileSync(new URL('../ROADMAP.md', import.meta.url), 'utf8'));
-  for (const { title, rows } of JSON.parse(raw)) {
+  for (const id of ['appLoader', 'financeCore', 'financeStorage']) indexScript(id, inlineScript(id));
+  for (const file of ['check-finance', 'serve-acceptance', 'check-version', 'check-browser-flows', 'app-version']) {
+    indexScript(`scripts/${file}.mjs`, fs.readFileSync(new URL(`./${file}.mjs`, import.meta.url), 'utf8'));
+  }
+  const roadmap = fs.readFileSync(new URL('../ROADMAP.md', import.meta.url), 'utf8');
+  const htmlNames = new Map(), headings = new Map();
+  const markup = source.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1');
+  for (const [, name] of markup.matchAll(/<(?:script\b[^>]*\bid|meta\b[^>]*\bname)=["']([^"']+)["']/gi)) countSymbol(htmlNames, name);
+  for (const [, name] of roadmap.matchAll(/^## (.+)$/gm)) countSymbol(headings, name);
+  sources.set('docs/index.html', htmlNames);
+  sources.set('ROADMAP.md', headings);
+
+  function checkPage({ title, group, rows }) {
+    assert.ok(group && title && rows.length, '架构图缺少分组、标题或内容');
     const names = new Set();
     for (const [i, row] of rows.entries()) {
-      for (const [j, { name, from, symbol, source: location }] of row.entries()) {
+      assert.ok(row.length > 0 && row.length <= 3, title + ' 每行应有一至三个节点');
+      for (const [j, { name, from, symbol, source: location, art, cue, rule }] of row.entries()) {
         const label = `${title} · ${name}`;
+        assert.ok([name, symbol, art, cue, rule].every(value => typeof value === 'string' && value.trim()), label + ' 缺少节点说明');
         assert.ok(!names.has(name), label + ' 节点重名');
         names.add(name);
-        assert.ok(symbol && sources.get(location)?.includes(symbol), `${label} 的 ${location} 找不到 ${symbol}`);
+        assert.equal(sources.get(location)?.get(symbol), 1, `${label} 需要唯一声明 ${location} · ${symbol}`);
         if (from === '') continue;
         if (from === '>') assert.ok(j > 0, label + ' 缺少左侧节点');
         else {
-          assert.match(from, /^\??[1-9]+$/, label);
-          for (const digit of from.replace('?', '')) assert.ok(rows[i - 1]?.[Number(digit) - 1], label + ' 缺少上游节点 ' + digit);
+          assert.match(from, /^\??[1-3]+$/, label);
+          const digits = from.replace('?', '');
+          assert.equal(new Set(digits).size, digits.length, label + ' 重复连线');
+          for (const digit of digits) assert.ok(rows[i - 1]?.[Number(digit) - 1], label + ' 缺少上游节点 ' + digit);
         }
       }
     }
   }
+  const pages = JSON.parse(inlineScript('architectureFlows'));
+  assert.equal(new Set(pages.map(page => page.title)).size, pages.length, '架构图标题应唯一');
+  pages.forEach(checkPage);
+  const sample = { ...pages[0].rows[0][0], source: 'appScript', symbol: 'drawArchitectureFlow' };
+  const probe = changes => checkPage({ ...pages[0], rows: [[{ ...sample, ...changes }]] });
+  assert.throws(() => probe({ symbol: 'drawArchitecture' }), /需要唯一声明/);
+  assert.throws(() => probe({ symbol: 'verifyFinancialWrite' }), /需要唯一声明/);
+  assert.throws(() => probe({ from: '?1' }), /缺少上游节点/);
+  assert.throws(() => probe({ from: '>' }), /缺少左侧节点/);
 }
-checkArchitectureFlows();
 
 const declarations = new Map();
 function indexDeclaration(path) {
@@ -77,10 +112,12 @@ for (const [i, name] of libraries.entries()) {
     // 使用页面同一份编译器及预设检查整段 JSX，不执行应用或访问浏览器存储。
     const sandbox = {};
     vendor.runInNewContext(sandbox);
+    const appSymbols = new Map();
     const app = sandbox.Babel.transform(appSource, {
       filename: 'appScript.jsx', presets: ['react'],
-      plugins: [() => ({ visitor: { FunctionDeclaration: indexDeclaration, VariableDeclaration: indexDeclaration } })],
+      plugins: [declarationVisitor(appSymbols), () => ({ visitor: { FunctionDeclaration: indexDeclaration, VariableDeclaration: indexDeclaration } })],
     });
+    checkArchitectureFlows(sandbox.Babel, appSymbols);
     new vm.Script(app.code, { filename: 'appScript.js' });
   }
 }

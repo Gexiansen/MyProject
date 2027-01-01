@@ -6,9 +6,11 @@
 
 解锁[家庭财务](../index.html)后，打开「更多 → 架构流程图」。总图和 21 张分图按主题分组，图下的「源码与处理规则」按节点列出脚本 ID 或文件路径、源码符号与异常分支。另存的 [v1.0.7 历史快照](family-finance-architecture-v1.0.7.html)仅对应提交 `d0e388b`，保留当时的行号。
 
-`FamilyFinance` 管理弹窗开关，打开时 `ArchitectureDialog` 才解析内嵌的 `architectureFlows`。切图及宽度变化时，`drawArchitectureFlow` 按可用宽度重排当前 SVG。图表只使用静态说明和应用版本，不接收账本，不依赖外部图表文件。
+`FamilyFinance` 管理弹窗开关，打开时 `ArchitectureDialog` 才解析内嵌的 `architectureFlows`。切图及宽度变化时，`drawArchitectureFlow` 按可用宽度重排当前 SVG。图面窄于 460px 时，横向连续步骤改为纵向。分支和汇合使用独立连接点，横向范围重叠的折线分层绘制。图表只使用静态说明和应用版本，不接收账本，不依赖外部图表文件。
 
-维护时在 `architectureFlows` 中按 `group` 和 `title` 找到受影响的图。`rows` 从上到下排列，每行节点从左到右。节点的 `from` 留空表示起点，`>` 接左侧节点，数字从 1 起标识上一行的列号，如 `12` 表示第一、二列汇合，`?2` 表示来自第二列的条件分支。改动流程时同时核对总图、相关分图和下方说明，按[项目规范](../../AGENTS.md)检查源码引用与显示。
+维护时在 `architectureFlows` 中按 `group` 和 `title` 找到受影响的图。`rows` 从上到下排列，每行节点从左到右。节点的 `from` 留空表示起点，`>` 接左侧节点，数字从 1 起标识上一行的列号，如 `12` 表示第一、二列汇合，`?2` 表示来自第二列的条件分支。
+
+`cue` 是图中短说明，`rule` 是展开后的处理规则。`source` 和 `symbol` 指向实现所在的脚本或文件及唯一声明，HTML 用脚本 ID 或元数据名称，进度文档用二级标题。浏览器验收通过 `data-flow-node`、`data-from` 和 `data-to` 对照可见节点及连线。改动流程时按[项目规范](../../AGENTS.md)核对总图、分图和说明，人工复查单位、条件顺序与例外分支。
 
 ## 从界面找到实现
 
@@ -72,7 +74,7 @@
 | 操作 | 执行顺序与失败处理 |
 | --- | --- |
 | 打开 | `loadSaved` 读取原文，经 `normalizeImportedData` 校验。没有账本时使用 `buildDemo`。读取或校验失败时进入恢复页，`loadError` 阻止自动保存。 |
-| 自动保存 | 状态变化生成 `payload`。`persistPayload` 跳过排队期间已过时的版本，调用 `saveFinancialData` 比对 `savedRawRef` 记录的原文。写入前先用 `normalizeImportedData` 检查待保存内容能否重读，写后再次核对原文。成功后才更新已保存标记。 |
+| 自动保存 | 状态变化生成 `payload`。`persistPayload` 跳过排队期间已过时的版本，调用 `saveFinancialData` 比对 `savedRawRef` 记录的原文。原文不符时优先报冲突，即使本机内容已与待保存内容相同。通过比对后用 `normalizeImportedData` 检查能否重读，按需整理恢复点。内容相同时跳过主账本写入，发生写入时再次读回核对。成功后才更新已保存标记。 |
 | 冲突与错误 | `storage` 事件或写前比对发现其他页面修改时，`writeBlockedRef` 阻止覆盖。冲突时可导出本页副本并重新加载，普通写入错误可重试。 |
 | 导出 | `exportData` 调用 `createLedgerBackup` 在文件副本标注格式版本。发起下载后，正常导出需保存成功才会更新本机导出时间。浏览器生成文件内容与系统下载落盘需分别确认。 |
 | 导入 | `prepareImport` 解析文件，`normalizeBackupData` 校验版本后复用账本校验。`getImportComparison` 比较正式统计范围、账户、计划、目标分配、快照和设置。`ImportImpactSummary` 展开详情。`getImportRecordComparison` 逐月比较缺失项、同月实录和投资净投入，`compareImportAmounts` 对齐十进制精度，按两份账本的当月归属显示差额。用户确认后，`confirmImport` 先保存并读回，成功才替换页面状态。失败保留原页和预览。 |
@@ -128,12 +130,13 @@
 - **备款核对。** `FundingReview` 通过 `setFundingReview` 保存本月确认或延期状态。校准时在 `balance` 保存日期、金额及当时的状态快照。按 `countedInCash` 锁定已含的项目，防止提前到账、延后付款或同日收付重复加减。进入新月份不沿用旧校准和状态，不回填历史。
 - **排期变化。** `fundingRows` 根据账户、方向、日期、金额、关联负债、额外收付说明、重复笔数及序号区分每笔。停用保留标记。账户或计划变更时，`reconcileFunding` 比较校准日已包含的启用收付集合，包含未手动标记但按日期计入的项目。集合改变或显式状态失配时保留原校准金额、移除失配标记并设 `needsReview`，核对后再估算。旧校准首次变更前按原计划推算集合。导入校验月份、项目引用、状态和校准快照，旧账本无此字段仍可直接使用。
 - **资金安排的范围。** `fundingSchedule(months, start, end, temporary, done)` 读取日历的排期并合并临时收付，按起止日期筛选。默认从今天至月底。勾选「本次排除」的项目保留在列表但不再推演。`fundingEstimate` 供首页、资金和弹窗共用，区间涉及的月份有未排除且缺日期的固定支出或无效固定金额时，暂停精确估算。
-- **资金安排的计算。** `fundingProjection(start, items, opening = 0)` 从区间起点按分逐笔推演，同日先付后收。默认从预计可用现金起算。起始日晚于今天时，先计入截至起始日前一天的待收付，包括临时收付和排除操作。仅在缺少可靠起点时用零估算纯排期需求。弹窗内手填金额直接覆盖区间起点。仅追加超出此前最大缺口的部分，同日合并。从负数恢复到非负时结束一段缺口，周转天数取日期差。曲线不计入建议补款。
+- **资金安排的计算。** `fundingProjection(start, items, opening = 0)` 从区间起点按分逐笔推演，同日先付后收。默认从预计可用现金起算。起始日晚于今天时，先计入截至起始日前一天的待收付，包括临时收付和排除操作。仅在缺少可靠起点时用零估算纯排期需求。`FundingDialog` 在排期可算且手填金额有效时，用同一组 `items` 和手填的区间起点单独调用 `fundingProjection`，摘要、曲线和分次安排共用 `result`。仅追加超出此前最大缺口的部分，同日合并。从负数恢复到非负时结束一段缺口，周转天数取日期差。曲线不计入建议补款。
+- **金额单位。** `fundingProjection` 和 `cashForecast` 接收以元为单位的期初余额。传给 `runCashPeriod` 的期初余额 `opening` 与已覆盖缺口 `covered` 均为分，收付明细 `item.amount` 仍为元，逐笔通过 `planCents` 转为分。回调收到的前后余额和新增缺口均为分。
 - **临时调整。** `FundingDialog` 只在起始日不变时沿用手填现金。更换起始日清空金额并重新衔接此前收付。临时收付及排除标记跨区间保留，关闭、跨日或刷新后丢弃。试算不回写计划，不进入 `useLedgerStorage` 的 `payload` 或导出备份。
 - **近期缺口。** 首页把距今天不超过 7 天的首次缺口前置。本月没有缺口且提醒期跨月时，另查未来 30 天的排期并打开对应试算。`PlanPreview` 在资金页共用同一份排期展示 `FundingReview`、30 天摘要和本月收付。摘要与试算按 `fundingAdvice` 选择初始口径，保留预留后的缺口更早时先提示，同日优先显示账面缺口。资金页比较本月核对后的预计期末与 `cashBasis` 的下月期初，显示差额和延期、校准或结账依据，两条推演仍独立计算。
 - **固定支出覆盖。** `cashflow` 使用最近至多 3 条收入记录估算下月固定支出覆盖，和日历共用 `fixedExpenseAmount` 排除无效固定金额。
 - **未来预测的期初。** `closedCash` 读取指定结账月已核对的启用现金账户，保留零值和负数，不自动扣除目标预留款。`cashBasis` 优先取本月结账现金。只有本月未结账时，才通过 `monthOpening` 取紧邻上月的结账现金，加上本月完整计划净额。已结账但待复核时缺少可靠期初，不沿用上月余额或当作零。
-- **未来备款与试算。** `cashForecast` 从下月起按分累计，缺日期时缺口只给下限。还款按支出全额计一次，负债余额另录。分次备款建议不回填曲线，未来 12 个月试算只保存在 `CashOutlook` 内，与「资金安排」相互独立。 `fundingProjection` 和 `cashForecast` 共用 `runCashPeriod` 处理逐笔收付、最低余额与缺口，两者仍分别确定期初余额和区间。
+- **未来备款与试算。** `cashForecast` 从下月起按分累计，缺日期时缺口只给下限。还款按支出全额计一次，负债余额另录。分次备款建议不回填曲线，未来 12 个月试算只保存在 `CashOutlook` 内，与「资金安排」相互独立。`CashOutlook` 的还款视图调用 `cashForecast(months, 0)`，只按排期计算，不带入手填现金或每月开销。`fundingProjection` 和 `cashForecast` 共用 `runCashPeriod` 处理逐笔收付、最低余额与缺口，两者仍分别确定期初余额和区间。
 
 ## 验证入口
 

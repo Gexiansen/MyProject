@@ -1291,6 +1291,113 @@ export async function runAuditFlows(browser, { baseUrl, password, width }) {
   }
 }
 
+// 只核对实际绘出的文字、插图和箭头。SVG 的 desc 仅供读屏使用。
+function inspectArchitectureDrawing(dialog) {
+  const graph = dialog.querySelector('.architecture-sheet svg[role="img"]');
+  const body = dialog.querySelector('.ui-dialog-body');
+  const visible = element => {
+    if (!element) return false;
+    const rect = element.getBoundingClientRect();
+    if (!rect.width && !rect.height) return false;
+    for (let el = element; el && el !== dialog; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.visibility !== 'visible' || style.display === 'none' || Number(style.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const bounds = graph.getBoundingClientRect();
+  const labels = Array.from(graph.querySelectorAll('text'));
+  const nodes = Array.from(graph.querySelectorAll('[data-flow-node]'), group => {
+    const parts = Array.from(group.querySelectorAll('text'));
+    const drawing = group.querySelector('g[transform]');
+    return [group.dataset.flowNode, parts.map(part => part.textContent).join('').replace(/\s/g, ''),
+      visible(drawing) && parts.length > 0 && parts.every(visible)];
+  });
+  const links = Array.from(graph.querySelectorAll('path[data-from][data-to]'), path => {
+    const style = getComputedStyle(path);
+    return [path.dataset.from, path.dataset.to, style.strokeDasharray !== 'none',
+      visible(path) && style.stroke !== 'none' && parseFloat(style.strokeWidth) > 0
+        && style.markerEnd.includes('#architecture-arrow') && !!graph.querySelector('marker#architecture-arrow path[d]')];
+  });
+  const rules = Array.from(dialog.querySelectorAll('dl > div'), rule =>
+    [rule.querySelector('strong').textContent, rule.querySelector('code').textContent, rule.querySelector('dd').textContent]);
+  const boxes = labels.map(label => label.getBoundingClientRect());
+  const clipped = boxes.some(r => r.left < bounds.left - 1 || r.right > bounds.right + 1
+    || r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1);
+  const overlap = boxes.some((r, i) => boxes.slice(i + 1).some(other =>
+    Math.min(r.right, other.right) - Math.max(r.left, other.left) > 1 &&
+    Math.min(r.bottom, other.bottom) - Math.max(r.top, other.top) > 2));
+  return { title: graph.getAttribute('aria-label'), nodes, links, rules, clipped, overlap,
+    overflow: Math.max(body.scrollWidth - body.clientWidth, dialog.scrollWidth - dialog.clientWidth) };
+}
+
+async function checkArchitectureDialog(view, width, output) {
+  const { p, tab, observe, button, click, stored } = view;
+  const writes = () => p.evaluate(() => document.documentElement.dataset.acceptanceWrites);
+  const before = await stored(), beforeWrites = await writes();
+  const dialog = p.getByRole('dialog', { name: '架构流程图', exact: true });
+  const select = p.getByRole('combobox', { name: '架构视图', exact: true });
+  const focused = el => document.activeElement === el;
+  const open = async () => {
+    await click('更多');
+    await p.getByRole('menuitem', { name: '架构流程图', exact: true }).click();
+    await observe();
+    assert.equal(await select.evaluate(focused), true, '打开后应聚焦架构视图');
+    assert.equal(await select.evaluate(el => el.selectedIndex), 0);
+  };
+  const closed = async () => {
+    await observe();
+    assert.equal(await dialog.count(), 0);
+    assert.equal(await button('更多').evaluate(focused), true);
+  };
+  await open();
+  const source = await fs.readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const pages = JSON.parse(source.match(/<script\b[^>]*\bid="architectureFlows"[^>]*>([\s\S]*?)<\/script>/)[1]);
+  const views = await select.evaluate(el => Array.from(el.options, option => [option.value, option.text]));
+  assert.match(views[0][1], /^总图/);
+  assert.ok(views.length >= 22 && new Set(views.map(([, title]) => title)).size === views.length);
+  assert.deepEqual(views.map(([, title]) => title), pages.map(page => page.title));
+  assert.equal(await p.locator('.architecture-heading small').innerText(), await p.locator('.app-brand .app-version').innerText());
+  for (const [value, title] of views) {
+    await select.selectOption(value);
+    await observe();
+    const state = await dialog.evaluate(inspectArchitectureDrawing);
+    const { rows } = pages[Number(value)];
+    const nodes = rows.flat();
+    const edges = rows.flatMap((row, i) => row.flatMap(({ name, from }, j) => {
+      if (from === '>') return [[row[j - 1].name, name, false, true]];
+      return Array.from(from.replace('?', ''), digit => [rows[i - 1][Number(digit) - 1].name, name, from.startsWith('?'), true]);
+    }));
+    assert.equal(state.title, title);
+    assert.deepEqual(state.nodes, nodes.map(node => [node.name, (node.name + node.cue).replace(/\s/g, ''), true]), title + ' 的可见节点');
+    assert.deepEqual(state.links, edges, title + ' 的连线、条件分支和箭头');
+    assert.deepEqual(state.rules, nodes.map(node => [node.name, node.source + ' · ' + node.symbol, node.rule]), title + ' 的源码与规则');
+    assert.ok(!state.clipped && !state.overlap && state.overflow <= 1, title + ' 文字重叠、裁切或横向溢出');
+    if (value === '0') await fs.writeFile(path.join(output, `architecture-${width}.jpg`), await tab.screenshot({ fullPage: false }));
+  }
+  await p.locator('.architecture-dialog summary').click();
+  await observe();
+  assert.equal(await dialog.evaluate(el => el.querySelector('details').open && el.querySelector('dd').getBoundingClientRect().height > 0), true);
+  await click('关闭架构流程图');
+  await closed();
+
+  // 先检查实际焦点，再向当前获得焦点的控件发键，避免测试主动重新定位。
+  for (const [index, direction, target] of [[1, '上一张图', 0], [views.length - 2, '下一张图', views.length - 1]]) {
+    await open();
+    await select.selectOption(views[index][0]);
+    await observe();
+    await button(direction).press('Enter');
+    await observe();
+    assert.equal(await select.evaluate(el => el.selectedIndex), target);
+    assert.equal(await button(direction).evaluate(el => el.disabled), true);
+    assert.equal(await select.evaluate(focused), true, '翻到边界后仍须聚焦弹窗内的选择框');
+    await p.locator(':focus').press('Escape');
+    await closed();
+  }
+  assert.equal(await writes(), beforeWrites, '查看架构流程图不应触发自动保存');
+  assert.equal(await stored(), before);
+}
+
 export async function runOverviewFlows(browser, { baseUrl, password, width }) {
   const url = new URL(baseUrl);
   assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol === 'http:', '只允许独立本机验收服务');
@@ -1395,44 +1502,8 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     const screenshot = path.join(output, `overview-${width}.jpg`);
     await fs.writeFile(screenshot, await overview.tab.screenshot({ fullPage: false }));
 
-    const writes = () => overview.p.evaluate(() => document.documentElement.dataset.acceptanceWrites);
-    const beforeMap = await overview.stored(), beforeWrites = await writes();
-    await overview.click('更多');
-    await overview.p.getByRole('menuitem', { name: '架构流程图', exact: true }).click();
-    await overview.observe();
-    const mapDialog = overview.p.getByRole('dialog', { name: '架构流程图', exact: true });
-    const mapSelect = overview.p.getByRole('combobox', { name: '架构视图', exact: true });
-    const views = await mapSelect.evaluate(el => Array.from(el.options, option => [option.value, option.text]));
-    assert.match(views[0][1], /^总图/);
-    assert.ok(views.length >= 22 && new Set(views.map(([, title]) => title)).size === views.length);
-    assert.equal(await overview.p.locator('.architecture-heading small').innerText(), await overview.p.locator('.app-brand .app-version').innerText());
-    await overview.click('下一张图');
-    assert.equal(await mapSelect.evaluate(el => el.value), views[1][0]);
-    await overview.click('上一张图');
-    assert.equal(await mapSelect.evaluate(el => el.value), views[0][0]);
-    for (const [value, title] of views) {
-      await mapSelect.selectOption(value);
-      await overview.observe();
-      const state = await mapDialog.evaluate(dialog => {
-        const graph = dialog.querySelector('svg[role="img"]');
-        const body = dialog.querySelector('.ui-dialog-body');
-        const rules = Array.from(dialog.querySelectorAll('dl > div'));
-        return { title: graph.getAttribute('aria-label'), overflow: body.scrollWidth - body.clientWidth,
-          complete: rules.length > 0 && rules.every(node => graph.textContent.includes(node.querySelector('strong').textContent)
-            && node.querySelector('code').textContent && node.querySelector('dd').textContent) };
-      });
-      assert.equal(state.title, title);
-      assert.ok(state.complete && state.overflow <= 1, title + ' 应完整显示图形及节点规则，无横向溢出');
-    }
-    await overview.p.locator('.architecture-dialog summary').click();
-    await overview.observe();
-    assert.equal(await mapDialog.evaluate(el => el.querySelector('details').open), true);
-    await mapSelect.press('Escape'); await overview.observe();
-    assert.equal(await mapDialog.count(), 0);
-    assert.equal(await overview.button('更多').evaluate(el => document.activeElement === el), true);
-    assert.equal(await writes(), beforeWrites, '查看架构流程图不应触发自动保存');
-    assert.equal(await overview.stored(), beforeMap);
-    passed.push('架构总图与分图切换、源码规则、焦点返回及只读浏览');
+    await checkArchitectureDialog(overview, width, output);
+    passed.push('架构图可见节点、箭头、分支与源码，首尾翻页焦点、退出及只读浏览');
 
     await overview.click('目标');
     assert.equal(await overview.p.locator('#overview-withdrawal-rate').count(), 0);
