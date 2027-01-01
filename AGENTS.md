@@ -4,7 +4,7 @@
 
 - 家庭财务应用的样式、计算、存储和界面都在 [`docs/index.html`](docs/index.html) 中。
 - 固定版本的 React、ReactDOM、PropTypes、Recharts、Tailwind CSS 和 Babel 内嵌在页面末尾，解压或加载失败时回退到 CDN。保留许可声明、来源和校验值，不引入本地构建流程。
-- 默认保持单文件部署方式，除非用户明确批准拆分或引入构建工具。
+- 保持应用主体单 HTML、无构建，除非用户明确批准拆分或引入构建工具。iPhone 主屏幕图标 [apple-touch-icon.png](docs/apple-touch-icon.png) 与 HTML 同目录部署，缺少图标时应用仍须独立运行。
 
 ## 按任务查阅
 

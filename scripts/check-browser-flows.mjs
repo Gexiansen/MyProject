@@ -1484,6 +1484,18 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
   };
   try {
     const overview = await session('overview');
+    const icons = await overview.p.evaluate(() => Array.from(document.head.querySelectorAll('link[rel="apple-touch-icon"]'),
+      link => [link.getAttribute('href'), link.getAttribute('sizes')]));
+    assert.deepEqual(icons, [['./apple-touch-icon.png', '180x180']]);
+    const icon = await fetch(new URL(icons[0][0], url), { redirect: 'error' });
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get('content-type'), 'image/png');
+    const png = Buffer.from(await icon.arrayBuffer());
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', '主屏幕图标应为 PNG');
+    assert.equal(png.toString('ascii', 12, 16), 'IHDR');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [180, 180]);
+    passed.push('iPhone 主屏幕图标的相对路径、响应类型与 PNG 尺寸');
+
     const initialData = JSON.parse(await overview.stored());
     assert.equal(Object.keys(initialData.records).length, 15);
     assert.match(await overview.text('asset-status-title'), /截至 2026年4月末/);

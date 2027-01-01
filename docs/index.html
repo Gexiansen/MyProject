@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="家庭财务">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-version" content="1.0.10">
+<meta name="app-version" content="1.0.11">
 <title>家庭财务</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='13' fill='%23115849'/%3E%3Cpath d='M8 23 22 10 36 23' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='22' cy='23' r='4' fill='%23ffd18c'/%3E%3C/svg%3E">
 <style>
@@ -10066,7 +10067,7 @@ rootEl.render(React.createElement(PasswordGate));
     "group": "系统全貌", "title": "总图 · 单文件里的数据流",
     "rows": [
       [
-        {"from":"","art":"page","name":"浏览器打开","cue":"docs/index.html","source":"docs/index.html","symbol":"app-version","rule":"唯一应用交付文件。样式、脚本、内嵌依赖与许可同页，版本来自 meta。"},
+        {"from":"","art":"page","name":"浏览器打开","cue":"docs/index.html","source":"docs/index.html","symbol":"app-version","rule":"应用主体为单个 HTML，样式、脚本、运行依赖与许可同页，版本来自 meta。iPhone 主屏幕图标单独提供，缺失不影响启动。"},
         {"from":">","art":"box","name":"加载与编译","cue":"appLoader","source":"docs/index.html","symbol":"appLoader","rule":"先试内嵌依赖，必要时转 CDN。Babel 在浏览器端编译 React 界面。"},
         {"from":">","art":"lock","name":"页面解锁","cue":"PasswordGate","source":"appScript","symbol":"PasswordGate","rule":"本机页面锁。首次解锁后挂载应用，重新锁定保留内存状态。"}
       ],
@@ -10101,7 +10102,8 @@ rootEl.render(React.createElement(PasswordGate));
       ],
       [
         {"from":"1","art":"box","name":"内嵌依赖","cue":"appVendors","source":"docs/index.html","symbol":"appVendors","rule":"六个 gzip 压缩包，以 Base64 内嵌。appVendorNotices 记录版本、来源、许可及 SHA-256，校验在回归脚本完成。"},
-        {"from":"?1","art":"network","name":"无流式解压","cue":"预载首选 CDN","source":"appLoader","symbol":"canUnpack","rule":"缺少 DecompressionStream 或 Blob.stream 时，预加载尚未就绪的首选地址。"}
+        {"from":"?1","art":"network","name":"无流式解压","cue":"预载首选 CDN","source":"appLoader","symbol":"canUnpack","rule":"缺少 DecompressionStream 或 Blob.stream 时，预加载尚未就绪的首选地址。"},
+        {"from":"?1","art":"app","name":"添加到主屏幕","cue":"apple-touch-icon","source":"docs/index.html","symbol":"apple-touch-icon","rule":"iPhone 主屏幕名称默认为「家庭财务」。apple-touch-icon 指向同目录的 180 × 180 像素 PNG，不参与运行依赖加载。"}
       ],
       [
         {"from":"12","art":"branch","name":"DOM 就绪后顺序装载","cue":"loadAll","source":"appLoader","symbol":"loadAll","rule":"Tailwind 3.4.17 → React 18.3.1 → ReactDOM 18.3.1 → PropTypes 15.8.1 → Recharts 2.12.7 → Babel 7.24.7。已就绪项跳过。"}
@@ -10708,11 +10710,11 @@ rootEl.render(React.createElement(PasswordGate));
     "group": "工程边界", "title": "工程 · 回归、隔离验收与版本钩子",
     "rows": [
       [
-        {"from":"","art":"page","name":"应用唯一部署文件","cue":"docs/index.html","source":"docs/index.html","symbol":"app-version","rule":"项目内其余脚本用于维护、验证与版本检查，正式页面无需运行 Node 服务。"}
+        {"from":"","art":"page","name":"应用入口","cue":"docs/index.html","source":"docs/index.html","symbol":"app-version","rule":"HTML 可独立运行。要显示 iPhone 主屏幕图标，部署时将 apple-touch-icon.png 放在同一目录。正式页面无需运行 Node 服务。"}
       ],
       [
         {"from":"1","art":"test","name":"核心回归","cue":"Node VM 与 Babel","source":"scripts/check-finance.mjs","symbol":"checkArchitectureFlows","rule":"按脚本 ID 运行核心回归。Babel 编译界面并索引声明。checkArchitectureFlows 按所在脚本匹配唯一声明，检查上游节点和重复连线。"},
-        {"from":"1","art":"network","name":"隔离验收服务","cue":"127.0.0.1","source":"scripts/serve-acceptance.mjs","symbol":"startAcceptanceServer","rule":"本机随机端口注入合成场景。按运行标识隔离，多数场景使用 sessionStorage，双页使用隔离键共享本地存储。"},
+        {"from":"1","art":"network","name":"隔离验收服务","cue":"127.0.0.1","source":"scripts/serve-acceptance.mjs","symbol":"startAcceptanceServer","rule":"本机随机端口只提供合成页面与主屏幕图标。按运行标识隔离，多数场景使用 sessionStorage，双页使用隔离键共享本地存储。"},
         {"from":"1","art":"shield","name":"版本回归","cue":"临时 Git 工作库","source":"scripts/check-version.mjs","symbol":"assertPage","rule":"在临时目录和本机裸库检查首次版本、递增、重试、部分暂存和同版本拦截。"}
       ],
       [
@@ -10721,7 +10723,7 @@ rootEl.render(React.createElement(PasswordGate));
       [
         {"from":"1","art":"edit","name":"录入与资金","cue":"runFinanceFlows","source":"scripts/check-browser-flows.mjs","symbol":"runFinanceFlows","rule":"录入、建账、计划、资金安排、备份与恢复。"},
         {"from":"1","art":"compare","name":"历史与冲突","cue":"runAuditFlows","source":"scripts/check-browser-flows.mjs","symbol":"runAuditFlows","rule":"历史复核、目标快照、读写失败、保护记录损坏和双标签冲突。"},
-        {"from":"1","art":"trend","name":"首页与分析","cue":"runOverviewFlows","source":"scripts/check-browser-flows.mjs","symbol":"runOverviewFlows","rule":"总览、图表、投资和跨成员录入。checkArchitectureDialog 逐图核对可见节点、箭头、分支及规则，验证首尾翻页可直接按 Esc 退出，浏览不写账本。"}
+        {"from":"1","art":"trend","name":"首页与分析","cue":"runOverviewFlows","source":"scripts/check-browser-flows.mjs","symbol":"runOverviewFlows","rule":"检查主屏幕图标声明与 PNG、总览、图表、投资和跨成员录入。checkArchitectureDialog 逐图核对可见节点、箭头、分支及规则，验证首尾翻页可直接按 Esc 退出，浏览不写账本。"}
       ],
       [
         {"from":"123","art":"report","name":"验收记录","cue":"ROADMAP.md","source":"ROADMAP.md","symbol":"最近验证","rule":"按变更选择流程，在 390px、1280px 检查交互和截图。实际范围、结果与限制写入最近验证。版本钩子不自动执行工程测试。"}

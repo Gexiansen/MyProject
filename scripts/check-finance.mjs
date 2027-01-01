@@ -41,7 +41,7 @@ function checkArchitectureFlows(Babel, appSymbols) {
   const roadmap = fs.readFileSync(new URL('../ROADMAP.md', import.meta.url), 'utf8');
   const htmlNames = new Map(), headings = new Map();
   const markup = source.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1');
-  for (const [, name] of markup.matchAll(/<(?:script\b[^>]*\bid|meta\b[^>]*\bname)=["']([^"']+)["']/gi)) countSymbol(htmlNames, name);
+  for (const [, name] of markup.matchAll(/<(?:script\b[^>]*\bid|meta\b[^>]*\bname|link\b[^>]*\brel)=["']([^"']+)["']/gi)) countSymbol(htmlNames, name);
   for (const [, name] of roadmap.matchAll(/^## (.+)$/gm)) countSymbol(headings, name);
   sources.set('docs/index.html', htmlNames);
   sources.set('ROADMAP.md', headings);

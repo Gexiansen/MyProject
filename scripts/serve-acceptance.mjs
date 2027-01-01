@@ -109,6 +109,14 @@ const overviewSeed = {
 export function startAcceptanceServer() {
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
+    if (url.pathname === '/apple-touch-icon.png') {
+      fs.readFile(new URL('../docs/apple-touch-icon.png', import.meta.url), (error, icon) => {
+        if (error) { response.writeHead(404); response.end(); return; }
+        response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        response.end(icon);
+      });
+      return;
+    }
     if (url.pathname !== '/') { response.writeHead(404); response.end(); return; }
     let html = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
     const caseName = ['corrupt', 'shared', 'write-error', 'guard-error', 'review', 'overview', 'investor'].includes(url.searchParams.get('case')) ? url.searchParams.get('case') : 'normal';

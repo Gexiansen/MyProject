@@ -1,6 +1,8 @@
 # 家庭财务技术架构
 
-[应用源码](../index.html)是唯一部署文件。定位实现时在文件内搜索下表中的符号。用户可见的计算口径见[使用说明](../../README.md)，操作与确认规则见 [UX 交互文档](../product/UX_INTERACTION.md)。
+[应用源码](../index.html)可作为单个 HTML 独立运行。定位实现时在文件内搜索下表中的符号。用户可见的计算口径见[使用说明](../../README.md)，操作与确认规则见 [UX 交互文档](../product/UX_INTERACTION.md)。
+
+iPhone 主屏幕名称取自 `apple-mobile-web-app-title`，图标由页头的 `link[rel="apple-touch-icon"]` 通过相对路径引用同目录的 [apple-touch-icon.png](../apple-touch-icon.png)。它沿用 `BrandMark` 的图形，尺寸为 180 × 180 像素，背景不透明。页面标签仍使用内嵌 SVG。PNG 不属于 `appLoader` 的运行依赖，缺失不影响启动或账本。
 
 ## 当前架构流程图
 
@@ -10,7 +12,7 @@
 
 维护时在 `architectureFlows` 中按 `group` 和 `title` 找到受影响的图。`rows` 从上到下排列，每行节点从左到右。节点的 `from` 留空表示起点，`>` 接左侧节点，数字从 1 起标识上一行的列号，如 `12` 表示第一、二列汇合，`?2` 表示来自第二列的条件分支。
 
-`cue` 是图中短说明，`rule` 是展开后的处理规则。`source` 和 `symbol` 指向实现所在的脚本或文件及唯一声明，HTML 用脚本 ID 或元数据名称，进度文档用二级标题。浏览器验收通过 `data-flow-node`、`data-from` 和 `data-to` 对照可见节点及连线。改动流程时按[项目规范](../../AGENTS.md)核对总图、分图和说明，人工复查单位、条件顺序与例外分支。
+`cue` 是图中短说明，`rule` 是展开后的处理规则。`source` 和 `symbol` 指向实现所在的脚本或文件及唯一声明，HTML 用脚本 ID、元数据名称或链接的 `rel` 值，进度文档用二级标题。浏览器验收通过 `data-flow-node`、`data-from` 和 `data-to` 对照可见节点及连线。改动流程时按[项目规范](../../AGENTS.md)核对总图、分图和说明，人工复查单位、条件顺序与例外分支。
 
 ## 从界面找到实现
 
