@@ -12,7 +12,7 @@
 | --- | --- |
 | `runFinanceFlows` | 录入、结账、刷新、备份恢复、收付计划、资金安排与现金流预测 |
 | `runAuditFlows` | 历史补录与复核、投资连续录入与选户填零、目标快照与来源、保存失败及多标签页冲突 |
-| `runOverviewFlows` | 总览、投资趋势与配置、增长拆解、年度切换、账户搜索及跨成员键盘录入 |
+| `runOverviewFlows` | 总览、架构流程图、投资趋势与配置、增长拆解、年度切换、账户搜索及跨成员键盘录入 |
 
 例如，改动现金流预测时先做计算检查，再用 `runFinanceFlows` 验证试算，用 `runOverviewFlows` 复查总览布局与跳转。
 
@@ -152,6 +152,8 @@ Node 检查还覆盖同一目标和快照内的重复来源、失效来源解除
 
 ### 首页、分析与键盘操作
 
+`runOverviewFlows` 从「更多」打开架构流程图，核对版本、前后翻页、全部视图及节点说明，检查展开规则、关闭后焦点返回和合成账本原文及写入次数不变。调整架构图时，另在两种宽度下查看总图与改动分图的实际截图，核对条件分支、箭头、换行与源码规则。
+
 `runOverviewFlows` 在解锁前后核对页面版本声明、标签页标题、解锁页和顶栏的版本号一致。确认个人视图显示净资产及净投入，家庭视图保留深度分析的成员摘要。结账检查中余额为空的投资账户只列一次，其他有效账户仍能单独选择无净投入。
 
 Node 检查正负投资余额相抵、扣除专项后恰好为零及真实微小负数，核对高精度月度记录的目标金额舍入和未分类保护。
@@ -166,6 +168,8 @@ Node 检查正负投资余额相抵、扣除专项后恰好为零及真实微小
 
 ## 调整单文件源码时
 
-`check-finance.mjs` 的 `inlineScript()` 按唯一 ID 读取 `financeCore`、`financeStorage`、`appLoader`、`appScript`、`appVendors` 和 `appVendorNotices`。新增核心计算时优先直接调用 `financeCore` 中的函数。部分 React 表单与异步保存场景通过 `appDeclarations()` 使用 Babel 语法树按所在函数和声明名定位。更名或改变所在函数时同步检查脚本。
+`check-finance.mjs` 的 `inlineScript()` 按唯一 ID 读取 `financeCore`、`financeStorage`、`appLoader`、`appScript`、`architectureFlows`、`appVendors` 和 `appVendorNotices`。新增核心计算时优先直接调用 `financeCore` 中的函数。部分 React 表单与异步保存场景通过 `appDeclarations()` 使用 Babel 语法树按所在函数和声明名定位。更名或改变所在函数时同步检查脚本。
+
+`checkArchitectureFlows()` 检查图内节点重名、连线来源及指定脚本或文件能否找到对应符号。新增工程文件引用时同步更新允许读取的文件列表。文本匹配无法判断业务含义，功能变化仍须对照实现复核总图、分图与说明。
 
 `serve-acceptance.mjs` 按原文替换存储键声明，并在 `<head>` 和 `</body>` 处注入验收代码。改动这些文本时，复查双标签页场景确实共享合成数据，普通场景仍按会话隔离。

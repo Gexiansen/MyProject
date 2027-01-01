@@ -2,17 +2,23 @@
 
 [应用源码](../index.html)是唯一部署文件。定位实现时在文件内搜索下表中的符号。用户可见的计算口径见[使用说明](../../README.md)，操作与确认规则见 [UX 交互文档](../product/UX_INTERACTION.md)。
 
-[架构总图与 21 张流程分图（v1.0.7）](family-finance-architecture-v1.0.7.html)可在本地用浏览器打开。通过顶部菜单切换视图，展开图下方的「源码与处理规则」可查看节点的函数、行号及异常分支。此快照对应提交 `d0e388b`，行号不随后续版本更新。
+## 当前架构流程图
+
+解锁[家庭财务](../index.html)后，打开「更多 → 架构流程图」。总图和 21 张分图按主题分组，图下的「源码与处理规则」按节点列出脚本 ID 或文件路径、源码符号与异常分支。另存的 [v1.0.7 历史快照](family-finance-architecture-v1.0.7.html)仅对应提交 `d0e388b`，保留当时的行号。
+
+`FamilyFinance` 管理弹窗开关，打开时 `ArchitectureDialog` 才解析内嵌的 `architectureFlows`。切图及宽度变化时，`drawArchitectureFlow` 按可用宽度重排当前 SVG。图表只使用静态说明和应用版本，不接收账本，不依赖外部图表文件。
+
+维护时在 `architectureFlows` 中按 `group` 和 `title` 找到受影响的图。`rows` 从上到下排列，每行节点从左到右。节点的 `from` 留空表示起点，`>` 接左侧节点，数字从 1 起标识上一行的列号，如 `12` 表示第一、二列汇合，`?2` 表示来自第二列的条件分支。改动流程时同时核对总图、相关分图和下方说明，按[项目规范](../../AGENTS.md)检查源码引用与显示。
 
 ## 从界面找到实现
 
-单文件内有四个可执行脚本区，末尾另有两个 JSON 数据块。`appLoader` 管理启动依赖，`financeCore` 集中计算和校验，`financeStorage` 负责浏览器存储读写，`appScript` 包含 React 状态和界面。计算和存储脚本使用普通 JavaScript，Node 可在合成环境中直接执行。
+单文件内有四个可执行脚本区，末尾另有三个 JSON 数据块，分别存放架构图、运行依赖和许可声明。`appLoader` 管理启动依赖，`financeCore` 集中计算和校验，`financeStorage` 负责浏览器存储读写，`appScript` 包含 React 状态和界面。计算和存储脚本使用普通 JavaScript，Node 可在合成环境中直接执行。
 
 支持 gzip 流式解压的浏览器先从 `appVendors` 读取六个固定版本依赖。DOM 解析结束后，`loadAll` 和 `loadOne` 逐一解压并执行，检测样式和各库是否就绪。解压失败或超时才切换对应的 CDN 地址。不支持解压的浏览器会预载首选地址并按需回退到镜像。`start` 最后触发 Babel 编译。React 从 `PasswordGate` 启动，解锁后挂载 `FamilyFinance`。页面锁独立于账本，只限制本机页面访问。
 
 不需要构建。维护依赖时，核对首选地址与对应包的发行文件、许可证和版本，将原始字节用 gzip 压缩后转为 Base64 放入 `appVendors`，同步更新 `appVendorNotices` 中的原始文件 SHA-256、下载地址、版本及完整许可声明。检查脚本会逐项解压核对，再用隔离服务验证断网启动。页面内嵌只解决运行依赖，使用线上地址仍需先取得 HTML。
 
-应用版本只在 HTML 的 `<meta name="app-version">` 中声明。解锁页、顶栏和标签页标题共用 `APP_VERSION`，不读写账本或备份。仓库使用 [版本脚本](../../scripts/app-version.mjs) 在提交时更新这一行，在推送前校验提交中的版本。启用和验证步骤见[回归验证约定](../../scripts/README.md)。
+应用版本只在 HTML 的 `<meta name="app-version">` 中声明。解锁页、顶栏、架构图和标签页标题共用 `APP_VERSION`，不读写账本或备份。仓库使用 [版本脚本](../../scripts/app-version.mjs) 在提交时更新这一行，在推送前校验提交中的版本。启用和验证步骤见[回归验证约定](../../scripts/README.md)。
 
 `FamilyFinance` 负责页面装配，`useMoreMenu` 管理菜单键盘与焦点，`LedgerNotices` 呈现保存结果与恢复警示，`ImportDialog` 负责替换确认。`useLedgerStorage` 协调读写、备份、冲突及重试。`useFinanceSummary` 缓存计算结果，供各页面使用。导航入口在 `primaryTabs`，页面标题和全局月份提示在 `PageHeading`。
 

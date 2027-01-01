@@ -1395,6 +1395,45 @@ export async function runOverviewFlows(browser, { baseUrl, password, width }) {
     const screenshot = path.join(output, `overview-${width}.jpg`);
     await fs.writeFile(screenshot, await overview.tab.screenshot({ fullPage: false }));
 
+    const writes = () => overview.p.evaluate(() => document.documentElement.dataset.acceptanceWrites);
+    const beforeMap = await overview.stored(), beforeWrites = await writes();
+    await overview.click('更多');
+    await overview.p.getByRole('menuitem', { name: '架构流程图', exact: true }).click();
+    await overview.observe();
+    const mapDialog = overview.p.getByRole('dialog', { name: '架构流程图', exact: true });
+    const mapSelect = overview.p.getByRole('combobox', { name: '架构视图', exact: true });
+    const views = await mapSelect.evaluate(el => Array.from(el.options, option => [option.value, option.text]));
+    assert.match(views[0][1], /^总图/);
+    assert.ok(views.length >= 22 && new Set(views.map(([, title]) => title)).size === views.length);
+    assert.equal(await overview.p.locator('.architecture-heading small').innerText(), await overview.p.locator('.app-brand .app-version').innerText());
+    await overview.click('下一张图');
+    assert.equal(await mapSelect.evaluate(el => el.value), views[1][0]);
+    await overview.click('上一张图');
+    assert.equal(await mapSelect.evaluate(el => el.value), views[0][0]);
+    for (const [value, title] of views) {
+      await mapSelect.selectOption(value);
+      await overview.observe();
+      const state = await mapDialog.evaluate(dialog => {
+        const graph = dialog.querySelector('svg[role="img"]');
+        const body = dialog.querySelector('.ui-dialog-body');
+        const rules = Array.from(dialog.querySelectorAll('dl > div'));
+        return { title: graph.getAttribute('aria-label'), overflow: body.scrollWidth - body.clientWidth,
+          complete: rules.length > 0 && rules.every(node => graph.textContent.includes(node.querySelector('strong').textContent)
+            && node.querySelector('code').textContent && node.querySelector('dd').textContent) };
+      });
+      assert.equal(state.title, title);
+      assert.ok(state.complete && state.overflow <= 1, title + ' 应完整显示图形及节点规则，无横向溢出');
+    }
+    await overview.p.locator('.architecture-dialog summary').click();
+    await overview.observe();
+    assert.equal(await mapDialog.evaluate(el => el.querySelector('details').open), true);
+    await mapSelect.press('Escape'); await overview.observe();
+    assert.equal(await mapDialog.count(), 0);
+    assert.equal(await overview.button('更多').evaluate(el => document.activeElement === el), true);
+    assert.equal(await writes(), beforeWrites, '查看架构流程图不应触发自动保存');
+    assert.equal(await overview.stored(), beforeMap);
+    passed.push('架构总图与分图切换、源码规则、焦点返回及只读浏览');
+
     await overview.click('目标');
     assert.equal(await overview.p.locator('#overview-withdrawal-rate').count(), 0);
     await overview.click('财务自由');

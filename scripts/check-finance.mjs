@@ -14,6 +14,36 @@ function inlineScript(id) {
 }
 // 用页面内同版本 Babel 在编译 JSX 时索引声明，避免依赖相邻代码的顺序、缩进和注释。
 const appSource = inlineScript('appScript');
+
+// 按流程图标注的位置检查引用，排除图本身，防止删掉实现后仍命中图中的同名文字。
+function checkArchitectureFlows() {
+  const raw = inlineScript('architectureFlows');
+  const sources = new Map([['docs/index.html', source.replace(raw, '')], ['appScript', appSource]]);
+  for (const id of ['appLoader', 'financeCore', 'financeStorage']) sources.set(id, inlineScript(id));
+  for (const file of ['check-finance', 'serve-acceptance', 'check-version', 'check-browser-flows', 'app-version']) {
+    sources.set(`scripts/${file}.mjs`, fs.readFileSync(new URL(`./${file}.mjs`, import.meta.url), 'utf8'));
+  }
+  sources.set('ROADMAP.md', fs.readFileSync(new URL('../ROADMAP.md', import.meta.url), 'utf8'));
+  for (const { title, rows } of JSON.parse(raw)) {
+    const names = new Set();
+    for (const [i, row] of rows.entries()) {
+      for (const [j, { name, from, symbol, source: location }] of row.entries()) {
+        const label = `${title} · ${name}`;
+        assert.ok(!names.has(name), label + ' 节点重名');
+        names.add(name);
+        assert.ok(symbol && sources.get(location)?.includes(symbol), `${label} 的 ${location} 找不到 ${symbol}`);
+        if (from === '') continue;
+        if (from === '>') assert.ok(j > 0, label + ' 缺少左侧节点');
+        else {
+          assert.match(from, /^\??[1-9]+$/, label);
+          for (const digit of from.replace('?', '')) assert.ok(rows[i - 1]?.[Number(digit) - 1], label + ' 缺少上游节点 ' + digit);
+        }
+      }
+    }
+  }
+}
+checkArchitectureFlows();
+
 const declarations = new Map();
 function indexDeclaration(path) {
   const { node } = path;
